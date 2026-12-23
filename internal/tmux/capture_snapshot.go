@@ -4,17 +4,6 @@ import (
 	"strconv"
 )
 
-func capturePaneSnapshotData(paneID string, opts Options) ([]byte, error) {
-	// -p: output to stdout
-	// -e: include escape sequences (ANSI styling)
-	// -S -: start from beginning of history
-	// -N: preserve trailing spaces in each captured row
-	// -t: target pane by globally unique pane ID
-	cmd, cancel := tmuxCommand(opts, "capture-pane", "-p", "-e", "-N", "-S", "-", "-t", paneID)
-	defer cancel()
-	return runTmuxCmd(cmd)
-}
-
 func paneSnapshotInfoForPane(
 	paneID string,
 	opts Options,
@@ -42,51 +31,6 @@ func paneSnapshotInfoForPane(
 		return 0, 0, false, nil
 	}
 	return meta.Cols, meta.Rows, true, nil
-}
-
-func capturePaneSnapshotForPane(
-	paneID string,
-	opts Options,
-	captureData func(string, Options) ([]byte, error),
-	metadata func(string, Options) (PaneSnapshotMeta, error),
-) (PaneSnapshot, error) {
-	before, err := metadata(paneID, opts)
-	if err != nil {
-		return PaneSnapshot{}, err
-	}
-	if !before.HasSize || before.Cols <= 0 || before.Rows <= 0 {
-		return PaneSnapshot{}, errPaneSnapshotSizeMetadata
-	}
-	if !before.ModeState.HasState {
-		return PaneSnapshot{}, errPaneSnapshotModeState
-	}
-	output, err := captureData(paneID, opts)
-	if err != nil {
-		return PaneSnapshot{}, err
-	}
-	after, err := metadata(paneID, opts)
-	if err != nil {
-		return PaneSnapshot{}, err
-	}
-	if !after.HasSize || after.Cols <= 0 || after.Rows <= 0 {
-		return PaneSnapshot{}, errPaneSnapshotSizeMetadata
-	}
-	if !after.ModeState.HasState {
-		return PaneSnapshot{}, errPaneSnapshotModeState
-	}
-	if before != after {
-		return PaneSnapshot{}, errPaneSnapshotMetadataDrift
-	}
-	snapshot := PaneSnapshot{
-		Data:      output,
-		Cols:      before.Cols,
-		Rows:      before.Rows,
-		CursorX:   before.CursorX,
-		CursorY:   before.CursorY,
-		HasCursor: before.HasCursor,
-		ModeState: before.ModeState,
-	}
-	return snapshot, nil
 }
 
 func paneSnapshotMetadataForPane(paneID string, opts Options) (PaneSnapshotMeta, error) {

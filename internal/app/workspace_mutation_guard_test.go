@@ -201,7 +201,7 @@ func TestRunUnlessWorkspaceMutationInFlightBlocksDeleteMarkUntilCallbackReturns(
 // The pre-fix SyncWorkspaceTabs probed isMutationInFlight *inside* its store
 // transaction — a second RLock that blocks forever once a writer queues,
 // while the writer blocks on the still-held outer read. Go's RWMutex is
-// writer-preferring, so a single queued markMutating completes the deadlock.
+// writer-preferring, so a single queued mutation mark completes the deadlock.
 // The fix passes checkMutation=false: no in-transaction probe may run, so
 // the guarded call must complete even with a writer queued.
 func TestSyncWorkspaceTabsInsideGuardNeverReacquiresPhaseLock(t *testing.T) {

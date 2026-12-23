@@ -1,7 +1,6 @@
 package tmux
 
 import (
-	"errors"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -159,7 +158,7 @@ func TestCapturePane_PrefixCollisionSafety(t *testing.T) {
 	}
 }
 
-func TestCapturePaneSnapshot_PreservesTrailingSpaces(t *testing.T) {
+func TestCapturePaneFullData_PreservesTrailingSpaces(t *testing.T) {
 	skipIfNoTmux(t)
 	opts := testServer(t)
 
@@ -167,16 +166,16 @@ func TestCapturePaneSnapshot_PreservesTrailingSpaces(t *testing.T) {
 
 	// Wait for the printf to land in the pane buffer — the shell spawns
 	// asynchronously after new-session returns.
-	var snapshot PaneSnapshot
+	var full []byte
 	if !eventually(5*time.Second, func() bool {
-		snap, err := CapturePaneSnapshot("snapshot-trailing-spaces", opts)
+		paneID, err := sessionPaneID("snapshot-trailing-spaces", opts)
 		if err != nil {
 			return false
 		}
-		snapshot = snap
-		return strings.Contains(string(snap.Data), "pad   ")
+		full, err = CapturePaneFullData(paneID, opts)
+		return err == nil && strings.Contains(string(full), "pad   ")
 	}) {
-		t.Fatalf("printf output never appeared in pane, snapshot %q", snapshot.Data)
+		t.Fatalf("printf output never appeared in pane, capture %q", full)
 	}
 }
 
@@ -207,26 +206,9 @@ func TestCapturePane_PreservesTrailingSpaces(t *testing.T) {
 	}
 }
 
-func TestCapturePaneSnapshot_RejectsMultiPaneWindow(t *testing.T) {
-	skipIfNoTmux(t)
-	opts := testServer(t)
-
-	createSession(t, opts, "snapshot-multi-pane", "printf left; sleep 300")
-
-	args := tmuxArgs(opts, "split-window", "-d", "-t", "snapshot-multi-pane", "printf right; sleep 300")
-	cmd := exec.Command("tmux", args...)
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("split-window: %v\n%s", err, out)
-	}
-
-	_, err = CapturePaneSnapshot("snapshot-multi-pane", opts)
-	if !errors.Is(err, errPaneSnapshotNotWholeWindow) {
-		t.Fatalf("expected multi-pane snapshot rejection, got %v", err)
-	}
-}
-
-func TestCapturePaneSnapshot_RejectsZoomedSplitWindow(t *testing.T) {
+// A zoomed split still shares its window with a hidden sibling, so the reattach
+// bootstrap must not treat it as snapshot-eligible.
+func TestProbeSession_ZoomedSplitWindowNotSnapshotEligible(t *testing.T) {
 	skipIfNoTmux(t)
 	opts := testServer(t)
 
@@ -246,19 +228,15 @@ func TestCapturePaneSnapshot_RejectsZoomedSplitWindow(t *testing.T) {
 		t.Fatalf("resize-pane -Z: %v\n%s", err, out)
 	}
 
-	_, err = CapturePaneSnapshot("snapshot-zoomed-pane", opts)
-	if !errors.Is(err, errPaneSnapshotNotWholeWindow) {
-		t.Fatalf("expected zoomed split pane snapshot rejection, got %v", err)
+	probe, err := ProbeSession("snapshot-zoomed-pane", opts)
+	if err != nil {
+		t.Fatalf("ProbeSession: %v", err)
 	}
-}
-
-func TestCapturePaneSnapshot_MissingSessionReturnsUnavailableError(t *testing.T) {
-	skipIfNoTmux(t)
-	opts := testServer(t)
-
-	_, err := CapturePaneSnapshot("snapshot-missing-session", opts)
-	if !errors.Is(err, errPaneSnapshotUnavailable) {
-		t.Fatalf("expected missing session snapshot to fail with unavailable error, got %v", err)
+	if !probe.Exists || probe.PaneID == "" {
+		t.Fatalf("expected a live probe of the zoomed session, got %+v", probe)
+	}
+	if probe.SnapshotEligible() {
+		t.Fatalf("expected zoomed split pane to be snapshot-ineligible, got %+v", probe)
 	}
 }
 

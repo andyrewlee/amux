@@ -3,10 +3,26 @@ package app
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/andyrewlee/amux/internal/data"
 )
+
+// driftedIdentityPair returns two workspace values that share a root but no
+// identity form — the shape a mid-mutation ComputedID drift leaves behind, so
+// only the root bridge can connect a mark on one to a probe of the other.
+func driftedIdentityPair(t *testing.T, root string) (marked, drifted *data.Workspace) {
+	t.Helper()
+	marked = data.NewWorkspace("feat", "feat", "main", "/pre-drift-repo", root)
+	drifted = data.NewWorkspace("feat", "feat", "main", "/repo", root)
+	for _, id := range data.WorkspaceIdentityStrings(marked) {
+		if slices.Contains(data.WorkspaceIdentityStrings(drifted), id) {
+			t.Fatalf("fixture produced no drift: shared identity %q", id)
+		}
+	}
+	return marked, drifted
+}
 
 // TestRunUnlessMutatingWorkspaceIDsRootBridge covers the rescan race where
 // a mutation marked under one ID form must still block a callback
@@ -16,12 +32,9 @@ import (
 func TestRunUnlessMutatingWorkspaceIDsRootBridge(t *testing.T) {
 	st := newWorkspaceLifecycleState()
 	root := "/repo/managed/feat"
-	if !st.markMutatingWorkspace("drifted-mark-id", root, true) {
+	marked, ws := driftedIdentityPair(t, root)
+	if !st.markMutatingWorkspaceIDs(marked, true) {
 		t.Fatal("failed to mark mutation under drifted id")
-	}
-	ws := data.NewWorkspace("feat", "feat", "main", "/repo", root)
-	if string(ws.ID()) == "drifted-mark-id" {
-		t.Fatal("fixture produced no drift: ws.ID equals the marked key")
 	}
 	if st.runUnlessMutatingWorkspaceIDs(ws, func() {
 		t.Fatal("callback ran while the workspace was mutation-in-flight")
@@ -37,7 +50,8 @@ func TestRunUnlessMutatingWorkspaceIDsRootBridge(t *testing.T) {
 // workspace sharing neither identity form nor root with the mark must run.
 func TestRunUnlessMutatingWorkspaceIDsRunsWhenClear(t *testing.T) {
 	st := newWorkspaceLifecycleState()
-	if !st.markMutatingWorkspace("marked-id", "/repo/managed/feat", true) {
+	marked := data.NewWorkspace("feat", "feat", "main", "/repo", "/repo/managed/feat")
+	if !st.markMutatingWorkspaceIDs(marked, true) {
 		t.Fatal("failed to mark mutation")
 	}
 	other := data.NewWorkspace("other", "feat", "main", "/repo", "/repo/managed/other")
@@ -74,7 +88,7 @@ func TestClearCreatingWorkspaceDriftedMark(t *testing.T) {
 	}
 	// A later mutation mark under the post-drift identity must be accepted —
 	// proves the phase is fully settled.
-	if !st.markMutatingWorkspace(string(ws.ID()), root, true) {
+	if !st.markMutatingWorkspaceIDs(ws, true) {
 		t.Fatal("post-clear mutation mark rejected")
 	}
 }
@@ -149,7 +163,7 @@ func TestMarkMutatingWorkspaceIDsRejectsDriftedOverlap(t *testing.T) {
 func TestClearCreatingWorkspaceDoesNotStompMutation(t *testing.T) {
 	st := newWorkspaceLifecycleState()
 	ws := data.NewWorkspace("feat", "feat", "main", "/repo", "/repo/managed/feat")
-	if !st.markMutatingWorkspace(string(ws.ID()), ws.Root, true) {
+	if !st.markMutatingWorkspaceIDs(ws, true) {
 		t.Fatal("failed to mark mutation")
 	}
 	st.clearCreatingWorkspace(ws)

@@ -60,7 +60,7 @@ func TestFilterDeletedWorkspacesFromProjectLoad_DoesNotMutateBackingArray(t *tes
 	outstandingB := &project.Workspaces[1]
 
 	wsA := &project.Workspaces[0]
-	if !app.lifecycle.markMutatingWorkspace(string(wsA.ID()), wsA.Root, true) {
+	if !app.lifecycle.markMutatingWorkspaceIDs(wsA, true) {
 		t.Fatal("failed to mark workspace a as mutating")
 	}
 

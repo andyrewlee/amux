@@ -105,7 +105,7 @@ with persistence and rescan suppressed while it is set.
 
 1. `messages.CreateWorkspace` (dialog) → `handleCreateWorkspace`
    (`app_input_messages_workspace.go`): validates input, marks the pending
-   workspace `creating` via `lifecycle.markCreating`, shows the dashboard
+   workspace `creating` via `lifecycle.markCreatingWorkspace`, shows the dashboard
    spinner, and enqueues the async `workspacesvc.Service.CreateWorkspace` cmd.
 2. The service creates the worktree, waits for `.git`, and saves metadata.
    Any failure after the worktree exists rolls the worktree/branch back and
@@ -113,7 +113,7 @@ with persistence and rescan suppressed while it is set.
    setup or reload runs for a workspace that no longer exists.
 3. `messages.WorkspaceCreated` → `handleWorkspaceCreated`
    (`app_input_workspace.go`): settles the phase back to active
-   (`lifecycle.clearCreating`), clears the spinner, enqueues `runSetupAsync`
+   (`lifecycle.clearCreatingWorkspace`), clears the spinner, enqueues `runSetupAsync`
    and `loadProjects`.
 4. `messages.ProjectsLoaded` → `handleProjectsLoaded`: applies the freshest
    load generation only (stale `LoadToken`s are dropped) and rebinds the
@@ -129,7 +129,7 @@ settle it (see `TestLifecycleCreateWhileProjectsLoading`).
 
 1. `messages.DeleteWorkspace` (confirm dialog) → `handleDeleteWorkspace`
    (`app_input_workspace.go`): marks the workspace `mutating`
-   (`lifecycle.markMutating`), shows the dashboard "deleting" spinner
+   (`lifecycle.markMutatingWorkspaceIDs`), shows the dashboard "deleting" spinner
    (`dashboard.SetWorkspaceBusy` with `WorkspaceOpDelete`), and enqueues the
    async `workspacesvc.Service.DeleteWorkspace` cmd. Sessions are NOT killed here:
    a rejected/failed delete must leave live agents intact.

@@ -56,7 +56,7 @@ func (e lifecycleEvent) String() string {
 // lifecycleMachine is the workspace create/mutate lifecycle table: creating
 // and mutating are mutually exclusive, both entered only from active, and
 // both settle back to active. Same-phase moves are idempotent self-loops at
-// table level — the re-entry guard lives in markCreating/markMutating, which
+// table level — the re-entry guard lives in the mark* methods, which
 // reject a repeated mark before consulting this table.
 var lifecycleMachine = fsm.MustCompile(fsm.Machine[lifecyclePhase, lifecycleEvent]{
 	Name:    "workspace-lifecycle",
@@ -193,7 +193,7 @@ func (w *workspaceLifecycleState) phase(wsID string) lifecyclePhase {
 // the transition was accepted — rejected while the workspace is mid-mutation
 // AND while it is already creating: every caller is a lifecycle dispatch
 // guard, so a repeated mark is a re-entry, not an idempotent refresh (mirrors
-// markMutating's rejection).
+// markMutatingWorkspaceIDs' rejection).
 func (w *workspaceLifecycleState) markCreating(wsID string) bool {
 	if wsID == "" {
 		return false
@@ -207,77 +207,6 @@ func (w *workspaceLifecycleState) markCreating(wsID string) bool {
 		return false
 	}
 	return w.transitionLocked(wsID, lifecycleCreating)
-}
-
-// clearCreating settles a creating workspace back to active. A workspace in
-// any other phase is left untouched.
-func (w *workspaceLifecycleState) clearCreating(wsID string) {
-	w.phaseMu.Lock()
-	defer w.phaseMu.Unlock()
-	if w.phases[wsID] == lifecycleCreating {
-		delete(w.phases, wsID)
-	}
-}
-
-// markMutating sets or clears the mutation-in-flight phase for a workspace.
-// Setting is rejected while the workspace is mid-create AND while it is
-// already mutating — every caller is a lifecycle dispatch guard, so a
-// repeated mark is a re-entry, not an idempotent refresh. Clearing only
-// settles a mutating workspace (it never stomps another phase).
-func (w *workspaceLifecycleState) markMutating(wsID string, mutating bool) bool {
-	if mutating {
-		w.phaseMu.Lock()
-		defer w.phaseMu.Unlock()
-		if w.phases == nil {
-			w.phases = make(map[string]lifecyclePhase)
-		}
-		if w.phases[wsID] == lifecycleMutating {
-			return false
-		}
-		return w.transitionLocked(wsID, lifecycleMutating)
-	}
-	w.phaseMu.Lock()
-	defer w.phaseMu.Unlock()
-	if w.phases[wsID] == lifecycleMutating {
-		delete(w.phases, wsID)
-	}
-	return true
-}
-
-func (w *workspaceLifecycleState) markMutatingWorkspace(wsID, root string, mutating bool) bool {
-	if root == "" {
-		return w.markMutating(wsID, mutating)
-	}
-	w.phaseMu.Lock()
-	defer w.phaseMu.Unlock()
-	if w.phases == nil {
-		w.phases = make(map[string]lifecyclePhase)
-	}
-	if w.mutatingRootID == nil {
-		w.mutatingRootID = make(map[string]string)
-	}
-	if mutating {
-		if w.phases[wsID] == lifecycleMutating {
-			// Already in flight under this identity — the dispatch must be
-			// rejected, not treated as an idempotent re-mark (the generic
-			// transition table allows same-phase moves, which is exactly the
-			// re-entry this guard exists to stop).
-			return false
-		}
-		if !w.transitionLocked(wsID, lifecycleMutating) {
-			return false
-		}
-		w.mutatingRootID[root] = wsID
-		return true
-	}
-	if markedID := w.mutatingRootID[root]; markedID != "" {
-		delete(w.phases, markedID)
-		delete(w.mutatingRootID, root)
-	}
-	if w.phases[wsID] == lifecycleMutating {
-		delete(w.phases, wsID)
-	}
-	return true
 }
 
 // isMutating reports whether a workspace is currently mutation-in-flight.
@@ -333,7 +262,7 @@ func (w *workspaceLifecycleState) snapshotCreating() map[string]bool {
 
 // runUnlessMutating runs fn while holding the shared phase lock only when
 // wsID is not currently mutation-in-flight. Holding the lock across fn keeps
-// the check and side effect atomic with respect to markMutating.
+// the check and side effect atomic with respect to markMutatingWorkspaceIDs.
 func (w *workspaceLifecycleState) runUnlessMutating(wsID string, fn func()) bool {
 	w.phaseMu.RLock()
 	defer w.phaseMu.RUnlock()

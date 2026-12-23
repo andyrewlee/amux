@@ -31,13 +31,7 @@ type PaneModeState struct {
 	AltSavedCursorY   int
 }
 
-var (
-	errPaneSnapshotNotWholeWindow = errors.New("tmux pane snapshot does not cover full window")
-	errPaneSnapshotUnavailable    = errors.New("tmux pane snapshot unavailable")
-	errPaneSnapshotModeState      = errors.New("tmux pane snapshot missing mode metadata")
-	errPaneSnapshotSizeMetadata   = errors.New("tmux pane snapshot missing size metadata")
-	errPaneSnapshotMetadataDrift  = errors.New("tmux pane snapshot metadata changed during capture")
-)
+var errPaneSnapshotUnavailable = errors.New("tmux pane snapshot unavailable")
 
 // PaneSnapshotMeta is the pane metadata a full-pane snapshot is validated
 // against: the geometry it was taken at, the cursor position to restore, and the
@@ -330,35 +324,6 @@ func CapturePane(sessionName string, opts Options) ([]byte, error) {
 	// identical flags or the two halves of a restore would disagree. Sharing the
 	// one implementation is what guarantees that.
 	return CapturePaneHistoryData(paneID, opts)
-}
-
-// CapturePaneSnapshot captures the full tmux pane state (scrollback plus the
-// current visible screen) with ANSI escape codes preserved, along with the pane
-// cursor position when tmux reports it.
-func CapturePaneSnapshot(sessionName string, opts Options) (PaneSnapshot, error) {
-	if sessionName == "" {
-		return PaneSnapshot{}, nil
-	}
-	paneID, err := sessionPaneID(sessionName, opts)
-	if err != nil {
-		return PaneSnapshot{}, err
-	}
-	if paneID == "" {
-		return PaneSnapshot{}, errPaneSnapshotUnavailable
-	}
-	singlePane, err := paneCoversVisibleWindow(paneID, opts)
-	if err != nil {
-		return PaneSnapshot{}, err
-	}
-	if !singlePane {
-		return PaneSnapshot{}, errPaneSnapshotNotWholeWindow
-	}
-	return capturePaneSnapshotForPane(
-		paneID,
-		opts,
-		capturePaneSnapshotData,
-		paneSnapshotMetadataForPane,
-	)
 }
 
 // CapturePaneTail captures the last N lines of a session's active pane.

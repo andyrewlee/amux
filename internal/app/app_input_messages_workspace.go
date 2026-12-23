@@ -95,10 +95,6 @@ func projectLoadWorkspaceIdentities(projects []data.Project) map[string]bool {
 	return identities
 }
 
-func (a *App) rebindActiveSelection() []tea.Cmd {
-	return a.rebindActiveSelectionForLoad(0)
-}
-
 func (a *App) rebindActiveSelectionForLoad(loadToken projectsLoadToken) []tea.Cmd {
 	var cmds []tea.Cmd
 	if a.activeWorkspace != nil {

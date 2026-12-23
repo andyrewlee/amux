@@ -18,7 +18,7 @@ import (
 // reuse the same testServer/createSession harness as the sibling integration
 // tests and use real read-back assertions, never bare "did not crash" bodies.
 //
-// The exec-only happy paths for SessionPaneID, CapturePaneSnapshot and
+// The exec-only happy paths for SessionPaneID, CapturePaneFullData and
 // ResizePaneToSize already have dedicated coverage in
 // capture_integration_test.go; this file deliberately fills the remaining gaps
 // rather than duplicating them.

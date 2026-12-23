@@ -39,25 +39,29 @@ func TestLifecyclePhaseTransitionTable(t *testing.T) {
 
 func TestLifecycleRejectsCreateWhileMutating(t *testing.T) {
 	st := newWorkspaceLifecycleState()
-	st.markMutating("ws-1", true)
+	ws := data.NewWorkspace("feature", "feature", "main", "/repo", "/repo/feature")
+	wsID := string(ws.ID())
+	if !st.markMutatingWorkspaceIDs(ws, true) {
+		t.Fatal("expected delete marker to be accepted")
+	}
 
-	if st.markCreating("ws-1") {
+	if st.markCreating(wsID) {
 		t.Fatal("expected markCreating to be rejected while delete is in flight")
 	}
-	if !st.isMutating("ws-1") {
+	if !st.isMutating(wsID) {
 		t.Fatal("expected deleting phase preserved after rejected create")
 	}
-	// clearCreating must not stomp the mutating phase either.
-	st.clearCreating("ws-1")
-	if !st.isMutating("ws-1") {
-		t.Fatal("expected deleting phase preserved after clearCreating")
+	// clearCreatingWorkspace must not stomp the mutating phase either.
+	st.clearCreatingWorkspace(ws)
+	if !st.isMutating(wsID) {
+		t.Fatal("expected deleting phase preserved after clearCreatingWorkspace")
 	}
 
-	st.markMutating("ws-1", false)
-	if st.phase("ws-1") != lifecycleActive {
-		t.Fatalf("expected workspace settled back to active, got %s", st.phase("ws-1"))
+	st.markMutatingWorkspaceIDs(ws, false)
+	if st.phase(wsID) != lifecycleActive {
+		t.Fatalf("expected workspace settled back to active, got %s", st.phase(wsID))
 	}
-	if !st.markCreating("ws-1") {
+	if !st.markCreating(wsID) {
 		t.Fatal("expected markCreating accepted once the delete settled")
 	}
 }
@@ -65,20 +69,21 @@ func TestLifecycleRejectsCreateWhileMutating(t *testing.T) {
 func TestLifecycleClearsMutatingByWorkspaceRoot(t *testing.T) {
 	st := newWorkspaceLifecycleState()
 	root := "/repo/.amux/workspaces/feature"
+	marked, drifted := driftedIdentityPair(t, root)
 
-	if !st.markMutatingWorkspace("pre-delete-id", root, true) {
+	if !st.markMutatingWorkspaceIDs(marked, true) {
 		t.Fatal("expected delete marker to be accepted")
 	}
-	if !st.isMutatingWorkspace("different-id", root) {
+	if !st.isMutatingWorkspace(string(drifted.ID()), root) {
 		t.Fatal("expected root identity to report delete in flight")
 	}
-	if !st.markMutatingWorkspace("post-delete-id", root, false) {
+	if !st.markMutatingWorkspaceIDs(drifted, false) {
 		t.Fatal("expected delete marker clear to be accepted")
 	}
-	if st.isMutating("pre-delete-id") {
+	if st.isMutating(string(marked.ID())) {
 		t.Fatal("expected original delete phase to be cleared by root identity")
 	}
-	if st.isMutatingWorkspace("post-delete-id", root) {
+	if st.isMutatingWorkspace(string(drifted.ID()), root) {
 		t.Fatal("expected root identity to be settled after clear")
 	}
 }
@@ -204,7 +209,7 @@ func TestHandleCreateWorkspaceStopsWhenLifecycleRejectsCreate(t *testing.T) {
 		dashboard:        dashboard.New(),
 		workspaceService: service,
 	}
-	app.lifecycle.markMutating(string(pending.ID()), true)
+	app.lifecycle.markMutatingWorkspaceIDs(pending, true)
 
 	cmds := app.handleCreateWorkspace(messages.CreateWorkspace{
 		Project:   project,
@@ -262,7 +267,8 @@ func TestHandleDeleteWorkspaceStopsWhenLifecycleRejectsDelete(t *testing.T) {
 // goroutines while Update-handler transitions run); run with -race.
 func TestLifecycleMutationWhilePersisting(t *testing.T) {
 	st := newWorkspaceLifecycleState()
-	const wsID = "ws-race"
+	ws := data.NewWorkspace("race", "race", "main", "/repo", "/repo/race")
+	wsID := string(ws.ID())
 	st.markDirty(wsID)
 
 	var wg sync.WaitGroup
@@ -273,7 +279,7 @@ func TestLifecycleMutationWhilePersisting(t *testing.T) {
 			defer wg.Done()
 			<-start
 			for j := 0; j < 200; j++ {
-				st.markMutating(wsID, j%2 == 0)
+				st.markMutatingWorkspaceIDs(ws, j%2 == 0)
 			}
 		}()
 		wg.Add(1)
@@ -366,7 +372,7 @@ func TestMarkCreatingWorkspaceRetryAfterOwnerSettles(t *testing.T) {
 }
 
 // TestMarkCreatingRejectsRootlessReentry keeps the same-owner rule on the
-// rootless path — re-entry is refused there too, mirroring markMutating.
+// rootless path — re-entry is refused there too, mirroring the mutation mark.
 func TestMarkCreatingRejectsRootlessReentry(t *testing.T) {
 	st := newWorkspaceLifecycleState()
 	if !st.markCreating("ws-1") {

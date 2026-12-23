@@ -298,7 +298,7 @@ func TestRebindActiveSelectionRewatchesActiveWorkspaceRootOnCanonicalIDChange(t 
 		},
 	}
 
-	app.rebindActiveSelection()
+	app.rebindActiveSelectionForLoad(0)
 
 	if app.activeWorkspace == nil || app.activeWorkspace.Root != absRoot {
 		t.Fatalf("expected active workspace root %q, got %#v", absRoot, app.activeWorkspace)

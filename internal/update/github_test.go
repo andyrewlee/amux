@@ -50,7 +50,7 @@ func TestFetchLatestReleaseSuccess(t *testing.T) {
 	}
 
 	// The checksums asset URL must point back at the test server so a
-	// follow-up FetchChecksums call is exercisable end-to-end.
+	// follow-up FetchChecksumsRaw call is exercisable end-to-end.
 	var checksumURL string
 	for _, a := range rel.Assets {
 		if a.Name == "checksums.txt" {
@@ -207,10 +207,11 @@ func TestFetchChecksumsSuccess(t *testing.T) {
 		{Name: "checksums.txt", BrowserDownloadURL: srv.URL + "/dl/checksums.txt"},
 	}}
 
-	sums, err := c.FetchChecksums(rel)
+	raw, err := c.FetchChecksumsRaw(rel)
 	if err != nil {
-		t.Fatalf("FetchChecksums() error = %v", err)
+		t.Fatalf("FetchChecksumsRaw() error = %v", err)
 	}
+	sums := parseChecksums(string(raw))
 	if got := sums["amux_1.2.3_linux_amd64.tar.gz"]; got != "abc123" {
 		t.Errorf("linux checksum = %q, want %q", got, "abc123")
 	}
@@ -230,9 +231,9 @@ func TestFetchChecksumsRejectsOversizedBody(t *testing.T) {
 		{Name: "checksums.txt", BrowserDownloadURL: srv.URL + "/dl/checksums.txt"},
 	}}
 
-	_, err := c.FetchChecksums(rel)
+	_, err := c.FetchChecksumsRaw(rel)
 	if err == nil {
-		t.Fatal("FetchChecksums() expected oversized response error, got nil")
+		t.Fatal("FetchChecksumsRaw() expected oversized response error, got nil")
 	}
 	if got := err.Error(); !strings.Contains(got, "checksums exceeds") {
 		t.Errorf("error = %q, want oversized checksums", got)
@@ -246,9 +247,9 @@ func TestFetchChecksumsMissingAsset(t *testing.T) {
 		{Name: "amux_1.2.3_linux_amd64.tar.gz", BrowserDownloadURL: "http://unused.invalid/dl"},
 	}}
 
-	_, err := c.FetchChecksums(rel)
+	_, err := c.FetchChecksumsRaw(rel)
 	if err == nil {
-		t.Fatal("FetchChecksums() expected error when checksums.txt absent, got nil")
+		t.Fatal("FetchChecksumsRaw() expected error when checksums.txt absent, got nil")
 	}
 	if got := err.Error(); got != "checksums.txt not found in release" {
 		t.Errorf("error = %q, want %q", got, "checksums.txt not found in release")
@@ -258,9 +259,9 @@ func TestFetchChecksumsMissingAsset(t *testing.T) {
 func TestFetchChecksumsNilRelease(t *testing.T) {
 	c := newGitHubClientForTest("http://unused.invalid", http.DefaultClient)
 
-	_, err := c.FetchChecksums(nil)
+	_, err := c.FetchChecksumsRaw(nil)
 	if err == nil {
-		t.Fatal("FetchChecksums() expected error for nil release, got nil")
+		t.Fatal("FetchChecksumsRaw() expected error for nil release, got nil")
 	}
 	if got := err.Error(); got != "release is required" {
 		t.Errorf("error = %q, want %q", got, "release is required")
@@ -276,9 +277,9 @@ func TestFetchChecksumsNon200(t *testing.T) {
 		{Name: "checksums.txt", BrowserDownloadURL: srv.URL + "/dl/checksums.txt"},
 	}}
 
-	_, err := c.FetchChecksums(rel)
+	_, err := c.FetchChecksumsRaw(rel)
 	if err == nil {
-		t.Fatal("FetchChecksums() expected error for non-200, got nil")
+		t.Fatal("FetchChecksumsRaw() expected error for non-200, got nil")
 	}
 	if got := err.Error(); !strings.HasPrefix(got, "unexpected status:") {
 		t.Errorf("error = %q, want prefix %q", got, "unexpected status:")

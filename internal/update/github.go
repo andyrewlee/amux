@@ -148,15 +148,6 @@ func (c *GitHubClient) DownloadAsset(url string, w io.Writer) error {
 	return nil
 }
 
-// FetchChecksums downloads and returns the parsed checksums.txt content.
-func (c *GitHubClient) FetchChecksums(release *Release) (map[string]string, error) {
-	raw, err := c.FetchChecksumsRaw(release)
-	if err != nil {
-		return nil, err
-	}
-	return parseChecksums(string(raw)), nil
-}
-
 // FetchChecksumsRaw downloads the raw checksums.txt bytes from the release.
 // Callers that verify the release signature must use these exact bytes as the
 // signed message; parsing first would discard the signed input.

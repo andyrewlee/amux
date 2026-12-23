@@ -33,18 +33,17 @@ func TestPaneSizePropagatesTmuxError(t *testing.T) {
 	}
 }
 
-// TestCapturePaneSnapshotDataViaSeam confirms the unexported snapshot capture
-// helper now returns exactly what the seam yields, proving the capture path is
+// TestCapturePaneFullDataViaSeam confirms the full-pane capture returns exactly what the seam yields, proving the capture path is
 // reachable in tests without spawning tmux.
-func TestCapturePaneSnapshotDataViaSeam(t *testing.T) {
+func TestCapturePaneFullDataViaSeam(t *testing.T) {
 	want := []byte("line one\x1b[0m\nline two\n")
 	fakeRunTmuxCmd(t, want, nil)
 
-	got, err := capturePaneSnapshotData("%9", testOpts())
+	got, err := CapturePaneFullData("%9", testOpts())
 	if err != nil {
-		t.Fatalf("capturePaneSnapshotData error = %v", err)
+		t.Fatalf("CapturePaneFullData error = %v", err)
 	}
 	if string(got) != string(want) {
-		t.Fatalf("capturePaneSnapshotData = %q, want %q", got, want)
+		t.Fatalf("CapturePaneFullData = %q, want %q", got, want)
 	}
 }

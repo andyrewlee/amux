@@ -12,12 +12,16 @@ import (
 // plus the root bridge under a single lock hold — per-form probing would let
 // a request carrying a partially drifted set slip past an in-flight mark.
 
-// markMutatingWorkspaceIDs is the atomic identity-set form of
-// markMutatingWorkspace: reject when ANY identity form or the root bridge is
-// already mutating, and mark all-or-nothing (a failed transition rolls the
-// partial mark back). A per-form mark loop would accept a request carrying
-// the post-drift ComputedID alongside a marked storeID — running two
-// worktree mutations concurrently.
+// markMutatingWorkspaceIDs sets or clears the mutation-in-flight phase over
+// the workspace's full identity set. Setting rejects when ANY identity form or
+// the root bridge is already mutating — every caller is a dispatch guard, so a
+// repeated mark is a re-entry, not an idempotent refresh — and marks
+// all-or-nothing (a failed transition rolls the partial mark back). Clearing
+// only settles mutating forms; it never stomps another phase.
+//
+// A per-form mark loop would accept a request carrying the post-drift
+// ComputedID alongside a marked storeID — running two worktree mutations
+// concurrently.
 func (w *workspaceLifecycleState) markMutatingWorkspaceIDs(ws *data.Workspace, mutating bool) bool {
 	if ws == nil {
 		return false

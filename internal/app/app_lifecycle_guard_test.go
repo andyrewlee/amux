@@ -145,7 +145,7 @@ func TestLifecycleResultClearsInFlight(t *testing.T) {
 
 // TestLifecycleDispatchCrossOpGuard proves the phases are mutually exclusive:
 // a delete in flight blocks a shelve or restore dispatch for the same
-// workspace (and vice versa) — they share the markMutating phase.
+// workspace (and vice versa) — they share the mutating phase.
 func TestLifecycleDispatchCrossOpGuard(t *testing.T) {
 	ws, project := lifecycleTestWorkspace()
 	app := lifecycleTestApp(t)
@@ -231,7 +231,7 @@ func TestHandleWorkspaceShelved_TearsDownModels(t *testing.T) {
 func TestHandleWorkspaceRestored_Reloads(t *testing.T) {
 	ws, _ := lifecycleTestWorkspace()
 	app := lifecycleTestApp(t)
-	app.lifecycle.markMutatingWorkspace(string(ws.ID()), ws.Root, true)
+	app.lifecycle.markMutatingWorkspaceIDs(ws, true)
 
 	cmds := app.handleWorkspaceRestored(messages.WorkspaceRestored{Workspace: ws})
 	if app.isWorkspaceMutationInFlight(string(ws.ID())) {

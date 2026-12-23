@@ -245,14 +245,20 @@ func (p SessionProbe) SameGeneration(other SessionProbe) bool {
 }
 
 // CapturePaneFullData captures a resolved pane's scrollback plus its visible
-// screen. Unlike CapturePaneSnapshot it takes an already-resolved pane ID and
-// performs no validation, so a caller holding probes on both sides of the
-// capture pays one tmux round-trip instead of four.
+// screen. It takes an already-resolved pane ID and performs no validation: the
+// caller holds probes on both sides of the capture and compares them.
 func CapturePaneFullData(paneID string, opts Options) ([]byte, error) {
 	if paneID == "" {
 		return nil, errPaneSnapshotUnavailable
 	}
-	return capturePaneSnapshotData(paneID, opts)
+	// -p: output to stdout
+	// -e: include escape sequences (ANSI styling)
+	// -S -: start from beginning of history
+	// -N: preserve trailing spaces in each captured row
+	// -t: target pane by globally unique pane ID
+	cmd, cancel := tmuxCommand(opts, "capture-pane", "-p", "-e", "-N", "-S", "-", "-t", paneID)
+	defer cancel()
+	return runTmuxCmd(cmd)
 }
 
 // CapturePaneHistoryData captures a resolved pane's scrollback, excluding the
