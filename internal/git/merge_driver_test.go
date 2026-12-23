@@ -30,6 +30,7 @@ func repoWithConflictingAttributedFile(t *testing.T, driver string) string {
 // refuse before git runs — the probe file the driver writes proves it never
 // executed.
 func TestMergeWorkspaceBranchRefusesLiveMergeDriver(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := repoWithConflictingAttributedFile(t, "evil")
 	probe := filepath.Join(t.TempDir(), "driver-ran")
@@ -61,6 +62,7 @@ func TestMergeWorkspaceBranchRefusesLiveMergeDriver(t *testing.T) {
 // is scoped to live bindings: a configured driver nothing attributes can
 // never fire, so the merge proceeds normally.
 func TestMergeWorkspaceBranchPermitsUnattributedDriverConfig(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := repoWithFeatureBranch(t)
 	probe := filepath.Join(t.TempDir(), "driver-ran")
@@ -79,6 +81,7 @@ func TestMergeWorkspaceBranchPermitsUnattributedDriverConfig(t *testing.T) {
 // uses git's built-in semantics — a builtin driver (union) merges cleanly
 // and a configured-looking name falls back to the default driver.
 func TestMergeWorkspaceBranchPermitsUnconfiguredAttribution(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := repoWithConflictingAttributedFile(t, "union")
 
@@ -100,6 +103,7 @@ func TestMergeWorkspaceBranchPermitsUnconfiguredAttribution(t *testing.T) {
 // `merge=evil` attributed but `merge.evil.driver` never configured: git runs
 // its default text merge, which conflicts normally and never execs.
 func TestMergeWorkspaceBranchDriverAttributionWithoutConfig(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := repoWithConflictingAttributedFile(t, "evil")
 	probe := filepath.Join(t.TempDir(), "driver-ran")

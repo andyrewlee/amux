@@ -32,6 +32,7 @@ func mergeRefFixture(t *testing.T, tagArgs ...string) (root, branchTip string) {
 // same-named tag happens to point at — and a name with no local branch must
 // fail rather than silently merging a tag.
 func TestMergeWorkspaceBranchExactLocalBranch(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 
 	t.Run("lightweight tag collision", func(t *testing.T) {

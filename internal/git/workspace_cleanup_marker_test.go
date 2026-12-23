@@ -8,6 +8,7 @@ import (
 )
 
 func TestReadWorkspaceCleanupStateFallsBackToBackupMarker(t *testing.T) {
+	t.Parallel()
 	workspacePath := filepath.Join(t.TempDir(), "pending-cleanup")
 	markerPath := prunedWorkspaceRetryMarkerPath(workspacePath)
 	backupPath := retryMarkerBackupPath(markerPath)
@@ -33,6 +34,7 @@ func TestReadWorkspaceCleanupStateFallsBackToBackupMarker(t *testing.T) {
 // covered by fsatomic's own suite; what remains here is the contract the git
 // package itself owns: the marker round-trips through the durable path.
 func TestWriteWorkspaceCleanupRetryMetadataRoundTripsThroughAtomicPath(t *testing.T) {
+	t.Parallel()
 	workspacePath := t.TempDir()
 	got, err := ensureWorkspaceCleanupRetryMetadataWithContext(t.Context(), workspacePath, "/tmp/repo", true)
 	if err != nil {
@@ -55,6 +57,7 @@ func TestWriteWorkspaceCleanupRetryMetadataRoundTripsThroughAtomicPath(t *testin
 }
 
 func TestReadWorkspaceCleanupRetryMetadataRejectsEmptyFile(t *testing.T) {
+	t.Parallel()
 	workspacePath := filepath.Join(t.TempDir(), "pending-cleanup")
 	if err := os.MkdirAll(filepath.Dir(workspaceCleanupRetryMetadataPath(workspacePath)), 0o755); err != nil {
 		t.Fatalf("MkdirAll(metadata dir) error = %v", err)

@@ -28,6 +28,7 @@ func repoWithHostileBranchAttrs(t *testing.T, attr, driver string) string {
 // half: check-attr --source must surface a driver attributed only by the
 // branch tree being checked out — the current index reports nothing.
 func TestLiveFilterDrivers_TargetTreeAttributionDetected(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := repoWithHostileBranchAttrs(t, "filter", "pwn")
 	runGit(t, root, "config", "--local", "filter.pwn.clean", "cat >/dev/null")
@@ -56,6 +57,7 @@ func TestLiveFilterDrivers_TargetTreeAttributionDetected(t *testing.T) {
 // branch carrying attribution for a configured filter driver would exec
 // during the create-time checkout while the current tree stays clean.
 func TestCreateWorkspace_FilterDriverRefused_TargetTreeAttrs(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := repoWithHostileBranchAttrs(t, "filter", "pwn")
 	runGit(t, root, "config", "--local", "filter.pwn.smudge", "touch /tmp/amux-tt-pwned")
@@ -76,6 +78,7 @@ func TestCreateWorkspace_FilterDriverRefused_TargetTreeAttrs(t *testing.T) {
 // TestAttachWorkspace_FilterDriverRefused_TargetTreeAttrs covers the
 // sibling entry point — attach checks out the named branch the same way.
 func TestAttachWorkspace_FilterDriverRefused_TargetTreeAttrs(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := repoWithHostileBranchAttrs(t, "filter", "pwn")
 	runGit(t, root, "config", "--local", "filter.pwn.smudge", "true")
@@ -92,6 +95,7 @@ func TestAttachWorkspace_FilterDriverRefused_TargetTreeAttrs(t *testing.T) {
 // branch whose tree adds `.gitattributes` attribution writes files under
 // the merged attribute stack — the incoming tree's binding executes.
 func TestMergeWorkspaceBranch_FilterDriverRefused_IncomingTreeAttrs(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := repoWithHostileBranchAttrs(t, "filter", "pwn")
 	runGit(t, root, "config", "--local", "filter.pwn.clean", "cat >/dev/null")
@@ -108,6 +112,7 @@ func TestMergeWorkspaceBranch_FilterDriverRefused_IncomingTreeAttrs(t *testing.T
 // TestMergeWorkspaceBranch_MergeDriverRefused_IncomingTreeAttrs: the same
 // hole for merge.<name>.driver — the incoming tree attributes the driver.
 func TestMergeWorkspaceBranch_MergeDriverRefused_IncomingTreeAttrs(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := repoWithHostileBranchAttrs(t, "merge", "evil")
 	runGit(t, root, "config", "merge.evil.driver", "touch %P.evil")
@@ -125,6 +130,7 @@ func TestMergeWorkspaceBranch_MergeDriverRefused_IncomingTreeAttrs(t *testing.T)
 // control: the target tree attributes a driver name that no config defines
 // — nothing can execute, so the create proceeds.
 func TestCreateWorkspace_TargetTreeUnconfiguredDriver_Passes(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := repoWithHostileBranchAttrs(t, "filter", "ghost")
 

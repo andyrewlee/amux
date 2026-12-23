@@ -6,6 +6,7 @@ import (
 )
 
 func TestGetBranchFileDiff(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 
 	t.Run("returns diff for file changed on feature branch", func(t *testing.T) {
@@ -136,6 +137,7 @@ func TestGetBranchFileDiff(t *testing.T) {
 }
 
 func TestBranchChangesVsBase(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 
 	t.Run("lists added, modified, and deleted files vs base", func(t *testing.T) {

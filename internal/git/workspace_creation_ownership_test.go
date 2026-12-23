@@ -13,6 +13,7 @@ import (
 // already-exists fallback attaches (false), and failures never claim
 // ownership. State assertions use real refs, not just the returned flag.
 func TestCreateWorkspaceBranchOwnership(t *testing.T) {
+	t.Parallel()
 	repo := testutil.InitRepo(t)
 	managed := t.TempDir()
 

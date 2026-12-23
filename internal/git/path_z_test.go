@@ -12,6 +12,7 @@ import (
 // whole point of -z is that tabs, newlines, and non-ASCII names are never
 // C-quoted.
 func TestParseNameStatusZ(t *testing.T) {
+	t.Parallel()
 	t.Run("parses single-path and rename records with raw bytes", func(t *testing.T) {
 		out := []byte("M\x00src/caf\xc3\xa9.go\x00" +
 			"A\x00dir/with space.go\x00" +
@@ -80,6 +81,7 @@ func TestParseNameStatusZ(t *testing.T) {
 // a real repo whose paths need C-quoting under plain --name-status must come
 // back unmangled.
 func TestBranchChangesVsBaseNonASCIIPaths(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 
 	repo := initRepo(t)
@@ -113,6 +115,7 @@ func TestBranchChangesVsBaseNonASCIIPaths(t *testing.T) {
 // a conflicted path that plain --name-only would C-quote must surface as the
 // real filename.
 func TestMergeWorkspaceBranchConflictReportsNonASCIIPath(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := initRepo(t)
 	commitFile(t, root, "caf\u00e9 shared.txt", "base\n", "add shared")

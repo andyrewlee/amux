@@ -10,6 +10,7 @@ import (
 )
 
 func TestCreateAndRemoveWorkspace(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	repo := initRepo(t)
 
@@ -37,6 +38,7 @@ func TestCreateAndRemoveWorkspace(t *testing.T) {
 }
 
 func TestCreateWorkspaceReusesExistingBranch(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	repo := initRepo(t)
 
@@ -64,6 +66,7 @@ func TestCreateWorkspaceReusesExistingBranch(t *testing.T) {
 }
 
 func TestRemoveWorkspaceWithUntrackedFiles(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	repo := initRepo(t)
 
@@ -95,6 +98,7 @@ func TestRemoveWorkspaceWithUntrackedFiles(t *testing.T) {
 }
 
 func TestRemoveWorkspaceRefusesUnmanagedFallbackCleanup(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	repo := initRepo(t)
 
@@ -126,6 +130,7 @@ func TestRemoveWorkspaceRefusesUnmanagedFallbackCleanup(t *testing.T) {
 }
 
 func TestRemoveWorkspaceAlreadyRemovedExternallyIsIdempotent(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	repo := initRepo(t)
 

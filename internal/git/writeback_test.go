@@ -13,6 +13,7 @@ import (
 // commit lands with the given message and the working tree ends clean. It runs
 // against a real temp repo built by testutil.InitRepo.
 func TestCommitAllCreatesCommit(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := initRepo(t)
 
@@ -48,6 +49,7 @@ func TestCommitAllCreatesCommit(t *testing.T) {
 // TestCommitAllEmptyMessageRejected asserts a blank message is refused before
 // any git runs, so no commit is created.
 func TestCommitAllEmptyMessageRejected(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := initRepo(t)
 
@@ -79,6 +81,7 @@ func TestCommitAllEmptyMessageRejected(t *testing.T) {
 // structured git error surfaces. The UI pre-checks StatusResult.Clean to avoid
 // reaching this path; this test pins the fallback behavior.
 func TestCommitAllCleanTreeReturnsError(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := initRepo(t) // initRepo leaves a clean tree with one commit.
 
@@ -103,6 +106,7 @@ func TestCommitAllCleanTreeReturnsError(t *testing.T) {
 // message is the argv value of -m (never a shell string and never parsed as a
 // flag), it round-trips exactly.
 func TestCommitAllMessageNotShellInterpolated(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := initRepo(t)
 

@@ -15,6 +15,7 @@ import (
 // TestErrorUnwrap verifies that the structured git Error participates in the
 // standard errors.Unwrap/errors.Is chain by exposing its wrapped cause.
 func TestErrorUnwrap(t *testing.T) {
+	t.Parallel()
 	sentinel := errors.New("boom")
 
 	tests := []struct {
@@ -60,6 +61,7 @@ func TestErrorUnwrap(t *testing.T) {
 // TestErrorUnwrapEnablesErrorsIs confirms Unwrap lets a sentinel cause be
 // matched through an arbitrarily deep wrapping chain.
 func TestErrorUnwrapEnablesErrorsIs(t *testing.T) {
+	t.Parallel()
 	sentinel := errors.New("root cause")
 	gitErr := &Error{Command: "fetch", Stderr: "network down", Err: sentinel}
 
@@ -100,6 +102,7 @@ func writeDiffFixtures(t *testing.T) (left, right, identicalA, identicalB string
 // `git diff --no-index` when files differ) is treated as success, while a
 // genuine failure that only writes stderr surfaces a structured *Error.
 func TestRunGitAllowFailureCtx(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 
 	left, right, identicalA, identicalB := writeDiffFixtures(t)
@@ -172,6 +175,7 @@ func TestRunGitAllowFailureCtx(t *testing.T) {
 // returns a *Error carrying the exact argv, stderr, and a non-zero exit code so
 // callers can classify the failure.
 func TestRunGitAllowFailureCtxStructuredError(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 
 	repo := initRepo(t)
@@ -202,6 +206,7 @@ func TestRunGitAllowFailureCtxStructuredError(t *testing.T) {
 // metadata command (which writes only to stderr) in a non-repo directory is
 // reported as an error rather than swallowed.
 func TestRunGitAllowFailureCtxNonRepoMetadataCommand(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 
 	nonRepo := t.TempDir()
@@ -243,6 +248,7 @@ func TestRunGitAllowFailureCtxTimeout(t *testing.T) {
 // TestRunGitAllowFailureCtxNilContext confirms a nil context is tolerated: it
 // defaults to a background context with the package timeout and still runs.
 func TestRunGitAllowFailureCtxNilContext(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 
 	left, right, _, _ := writeDiffFixtures(t)
@@ -260,6 +266,7 @@ func TestRunGitAllowFailureCtxNilContext(t *testing.T) {
 // dispatcher wrapper directly, covering its nil-input guards and its delegation
 // to the GOOS-specific implementation on the host platform.
 func TestGitAllowFailureCommandContextErrorWithKill(t *testing.T) {
+	t.Parallel()
 	t.Run("nil context returns nil", func(t *testing.T) {
 		var nilCtx context.Context // intentionally nil to exercise the guard.
 		if err := gitAllowFailureCommandContextErrorWithKill(nilCtx, errors.New("x"), []string{"status"}, 0, false); err != nil {

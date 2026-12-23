@@ -11,6 +11,7 @@ import (
 // path may legally begin or end with spaces, and both worktree-list readers
 // (parseWorktreeList and isRegisteredWorktreeCtx) must classify identically.
 func TestWorktreeListPaths_LiteralBytes(t *testing.T) {
+	t.Parallel()
 	output := "worktree /repo\nbranch refs/heads/main\n\n" +
 		"worktree /ws/ padded \nHEAD abc123\ndetached\n\n" +
 		"worktree /repo2\nbare\n"

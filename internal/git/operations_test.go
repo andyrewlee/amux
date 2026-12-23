@@ -13,6 +13,7 @@ import (
 )
 
 func TestIsGitRepository(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 
 	t.Run("valid repo", func(t *testing.T) {
@@ -37,6 +38,7 @@ func TestIsGitRepository(t *testing.T) {
 }
 
 func TestGetCurrentBranch(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 
 	t.Run("main branch", func(t *testing.T) {
@@ -73,6 +75,7 @@ func TestGetCurrentBranch(t *testing.T) {
 }
 
 func TestGetStatus(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 
 	t.Run("clean repo", func(t *testing.T) {
@@ -129,6 +132,7 @@ func TestGetStatus(t *testing.T) {
 }
 
 func TestRunGitCtxTimeoutError(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 
 	repo := initRepo(t)
@@ -171,6 +175,7 @@ func TestRunGitCtxTimeoutErrorFromKilledProcess(t *testing.T) {
 }
 
 func TestGitCommandContextErrorDoesNotMaskExitErrorAfterLateCancel(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("shell exit status command is unix-specific")
 	}
@@ -190,6 +195,7 @@ func TestGitCommandContextErrorDoesNotMaskExitErrorAfterLateCancel(t *testing.T)
 }
 
 func TestGitAllowFailureCommandContextErrorForWindowsPreservesOutputExitOne(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 
 	tmp := t.TempDir()
@@ -224,6 +230,7 @@ func TestGitAllowFailureCommandContextErrorForWindowsPreservesOutputExitOne(t *t
 }
 
 func TestGitAllowFailureCommandContextErrorForWindowsWithoutKillDoesNotMapTimeout(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 
 	tmp := t.TempDir()
@@ -270,6 +277,7 @@ func envMap(env []string) map[string]string {
 }
 
 func TestGitAllowFailureCommandContextErrorForWindowsMapsTimeoutWhenKilled(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 
 	tmp := t.TempDir()
@@ -306,6 +314,7 @@ func TestGitAllowFailureCommandContextErrorForWindowsMapsTimeoutWhenKilled(t *te
 }
 
 func TestGitAllowFailureCommandContextErrorForWindowsDoesNotMapLateDeadlineWithoutKillWhenOutputCaptured(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 
 	tmp := t.TempDir()
@@ -342,6 +351,7 @@ func TestGitAllowFailureCommandContextErrorForWindowsDoesNotMapLateDeadlineWitho
 }
 
 func TestGitCommandContextErrorForWindowsWithoutKillDoesNotMapTimeout(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 
 	tmp := t.TempDir()
@@ -376,6 +386,7 @@ func TestGitCommandContextErrorForWindowsWithoutKillDoesNotMapTimeout(t *testing
 }
 
 func TestGitCommandContextErrorForWindowsMapsKilledExitOne(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 
 	tmp := t.TempDir()
@@ -410,6 +421,7 @@ func TestGitCommandContextErrorForWindowsMapsKilledExitOne(t *testing.T) {
 }
 
 func TestIsCommandContextTerminationExitCode(t *testing.T) {
+	t.Parallel()
 	if !isCommandContextTerminationExitCode(-1) {
 		t.Fatal("expected -1 to be treated as a command-context termination exit code")
 	}

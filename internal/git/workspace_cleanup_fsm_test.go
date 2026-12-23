@@ -17,6 +17,7 @@ func cleanupStagePath(workspacePath string) string {
 }
 
 func TestResumeWorkspaceCleanup_InterruptedBeforeStageRemoval(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	ws := filepath.Join(dir, "ws")
 	stage := cleanupStagePath(ws)
@@ -40,6 +41,7 @@ func TestResumeWorkspaceCleanup_InterruptedBeforeStageRemoval(t *testing.T) {
 }
 
 func TestResumeWorkspaceCleanup_InterruptedAfterStageRemoval(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	ws := filepath.Join(dir, "ws")
 	stage := cleanupStagePath(ws)
@@ -59,6 +61,7 @@ func TestResumeWorkspaceCleanup_InterruptedAfterStageRemoval(t *testing.T) {
 }
 
 func TestResumeWorkspaceCleanup_LegacyAmbiguousWorkspaceGone(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	ws := filepath.Join(dir, "ws")
 	if err := os.WriteFile(prunedWorkspaceRetryMarkerPath(ws), []byte("pruned workspace cleanup pending"), 0o600); err != nil {
@@ -78,6 +81,7 @@ func TestResumeWorkspaceCleanup_LegacyAmbiguousWorkspaceGone(t *testing.T) {
 }
 
 func TestResumeWorkspaceCleanup_LegacyAmbiguousWorkspaceAliveFails(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	ws := filepath.Join(dir, "ws")
 	if err := os.MkdirAll(ws, 0o755); err != nil {
@@ -99,6 +103,7 @@ func TestResumeWorkspaceCleanup_LegacyAmbiguousWorkspaceAliveFails(t *testing.T)
 // Outcome (1a): the unregister is satisfied and nothing else is pending, so
 // finalize clears the marker and declares the run done.
 func TestCleanupFinalizeStep_ClearsMarkerWhenDone(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	ws := filepath.Join(dir, "ws")
 	// A surviving marker from an earlier phase that finalize must clear.
@@ -130,6 +135,7 @@ func TestCleanupFinalizeStep_ClearsMarkerWhenDone(t *testing.T) {
 // still pending. A fresh resume from the persisted marker must then recompute
 // and retry instead of declaring the worktree gone.
 func TestCleanupFinalizeStep_PersistsDeferredUnregister(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	ws := filepath.Join(dir, "ws")
 
@@ -224,6 +230,7 @@ func TestCleanupFinalizeStep_WriteFailureLeavesDiskMarkerForRetry(t *testing.T) 
 }
 
 func TestResumeWorkspaceCleanup_RefusesForeignStagePath(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	ws := filepath.Join(dir, "ws")
 	foreign := filepath.Join(dir, "not-a-prune-dir")

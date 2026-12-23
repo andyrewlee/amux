@@ -9,6 +9,7 @@ import (
 )
 
 func TestIsBranchNotFoundError(t *testing.T) {
+	t.Parallel()
 	gitErr := func(stderr string, exitCode int) error {
 		return &Error{Command: "branch -D", ExitCode: exitCode, Stderr: stderr, Err: errors.New("exit status")}
 	}
@@ -38,6 +39,7 @@ func writeFile(t *testing.T, repo, name, content string) {
 }
 
 func TestGetBaseBranch(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 
 	tests := []struct {
@@ -172,6 +174,7 @@ func TestGetBaseBranch(t *testing.T) {
 // TestGetBaseBranchInvalidRepo verifies the error path when the path is not a
 // git repository at all (every git invocation fails).
 func TestGetBaseBranchInvalidRepo(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 
 	got, err := GetBaseBranch(t.TempDir())
@@ -187,6 +190,7 @@ func TestGetBaseBranchInvalidRepo(t *testing.T) {
 }
 
 func TestAheadBehind(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 
 	t.Run("counts commits ahead of base", func(t *testing.T) {

@@ -80,6 +80,7 @@ func TestHardenedGitArgs(t *testing.T) {
 // pre-push and friends into the current directory — i.e. into the root of every
 // new workspace.
 func TestNoHooksPathIsUnwritable(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("amux is Linux/macOS-only; /dev/null is unix-specific")
 	}

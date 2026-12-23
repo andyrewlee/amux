@@ -9,6 +9,7 @@ import (
 )
 
 func TestRunGitCtxStartErrorIncludesCause(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 
 	missingDir := filepath.Join(t.TempDir(), "missing")

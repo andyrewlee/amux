@@ -6,6 +6,7 @@ import "testing"
 // git worktree list --porcelain emits paths unquoted, and a POSIX path may
 // legally contain leading/trailing spaces.
 func TestParseWorktreeListPreservesPathBytes(t *testing.T) {
+	t.Parallel()
 	out := "worktree /repo/main\n" +
 		"HEAD abc123\n" +
 		"branch refs/heads/main\n" +
@@ -38,6 +39,7 @@ func TestParseWorktreeListPreservesPathBytes(t *testing.T) {
 // exist: a path carrying a literal newline survives NUL delimiters where the
 // line format corrupts it into a truncated record.
 func TestParseWorktreeListZPreservesNewlinePath(t *testing.T) {
+	t.Parallel()
 	path := "/repo/wt\nwith newline"
 	zed := "worktree " + path + "\x00" +
 		"HEAD abc123\x00" +

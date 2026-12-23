@@ -15,6 +15,7 @@ func writeMarker(t *testing.T, workspacePath, content string) {
 }
 
 func TestWorkspaceCleanupMarkerWritesVersionedJSON(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	ws := filepath.Join(dir, "ws")
 	cleanup := filepath.Join(dir, "ws.amux-cleanup")
@@ -48,6 +49,7 @@ func TestWorkspaceCleanupMarkerWritesVersionedJSON(t *testing.T) {
 }
 
 func TestWorkspaceCleanupMarkerReadsLegacyFormats(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	ws := filepath.Join(dir, "ws")
 	cleanup := filepath.Join(dir, "stage")
@@ -75,6 +77,7 @@ func TestWorkspaceCleanupMarkerReadsLegacyFormats(t *testing.T) {
 }
 
 func TestWorkspaceCleanupMarkerRejectsUnknownVersion(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	ws := filepath.Join(dir, "ws")
 	writeMarker(t, ws, `{"version":99,"cleanup_path":"/x","needs_unregister":true}`)
@@ -84,6 +87,7 @@ func TestWorkspaceCleanupMarkerRejectsUnknownVersion(t *testing.T) {
 }
 
 func TestWorkspaceCleanupMarkerRejectsIncompleteJSON(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	ws := filepath.Join(dir, "ws")
 
@@ -98,6 +102,7 @@ func TestWorkspaceCleanupMarkerRejectsIncompleteJSON(t *testing.T) {
 }
 
 func TestWorkspaceCleanupMarkerRejectsNonUTF8Paths(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	ws := filepath.Join(dir, "ws")
 	badPath := string([]byte{'/', 't', 'm', 'p', '/', 0xff})

@@ -8,6 +8,7 @@ import (
 )
 
 func TestParseStatusPorcelain(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name          string
 		input         []byte
@@ -189,6 +190,7 @@ func TestParseStatusPorcelain(t *testing.T) {
 }
 
 func TestStatusResult_GetStatusSummary(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name   string
 		status StatusResult
@@ -248,6 +250,7 @@ func TestStatusResult_GetStatusSummary(t *testing.T) {
 }
 
 func TestChange_KindString(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		kind ChangeKind
 		want string
@@ -271,6 +274,7 @@ func TestChange_KindString(t *testing.T) {
 }
 
 func TestChange_DisplayCode(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name   string
 		change Change
@@ -308,6 +312,7 @@ func TestChange_DisplayCode(t *testing.T) {
 }
 
 func TestCountUntrackedLines(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 
 	// Helper to create a file and return the Change entry

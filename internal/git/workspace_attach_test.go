@@ -13,6 +13,7 @@ import (
 // contract: the worktree lands on the existing branch tip, and the branch
 // ref itself is never moved or recreated.
 func TestAttachWorkspaceWorktree_AttachesKeptBranch(t *testing.T) {
+	t.Parallel()
 	repo := testutil.InitRepo(t)
 	managed := t.TempDir()
 	testutil.RunGit(t, repo, "checkout", "-b", "kept")
@@ -36,6 +37,7 @@ func TestAttachWorkspaceWorktree_AttachesKeptBranch(t *testing.T) {
 // deleted between shelve and restore must surface as an error, not recreate
 // the branch from a fabricated base. The worktree dir must not be created.
 func TestAttachWorkspaceWorktree_MissingBranchFailsHonestly(t *testing.T) {
+	t.Parallel()
 	repo := testutil.InitRepo(t)
 	managed := t.TempDir()
 
@@ -54,6 +56,7 @@ func TestAttachWorkspaceWorktree_MissingBranchFailsHonestly(t *testing.T) {
 // TestWorktreeIdentity reports the owning repo and checked-out branch for
 // real worktrees — the two facts restore verifies before adopting a dir.
 func TestWorktreeIdentity(t *testing.T) {
+	t.Parallel()
 	repo := testutil.InitRepo(t)
 	managed := t.TempDir()
 	testutil.RunGit(t, repo, "branch", "feature")

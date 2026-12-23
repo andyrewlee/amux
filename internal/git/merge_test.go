@@ -32,6 +32,7 @@ func repoWithFeatureBranch(t *testing.T) string {
 }
 
 func TestMergeWorkspaceBranchCreatesMergeCommit(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := repoWithFeatureBranch(t)
 
@@ -57,6 +58,7 @@ func TestMergeWorkspaceBranchCreatesMergeCommit(t *testing.T) {
 // when main has not moved (a fast-forward would be possible), the merge must
 // still record a merge commit so the topology stays auditable.
 func TestMergeWorkspaceBranchNeverFastForwards(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := repoWithFeatureBranch(t)
 
@@ -74,6 +76,7 @@ func TestMergeWorkspaceBranchNeverFastForwards(t *testing.T) {
 // base out implicitly" invariant: the merge lands on whatever HEAD is, and the
 // branch amux was told to merge is left untouched.
 func TestMergeWorkspaceBranchMergesIntoCheckedOutBranch(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := repoWithFeatureBranch(t)
 
@@ -97,6 +100,7 @@ func TestMergeWorkspaceBranchMergesIntoCheckedOutBranch(t *testing.T) {
 // reported as a conflict — with the paths that need resolving — rather than as
 // an opaque git failure, and that the merge is left in progress to resolve.
 func TestMergeWorkspaceBranchConflictReportsFiles(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := initRepo(t)
 	commitFile(t, root, "shared.txt", "base\n", "add shared")
@@ -135,6 +139,7 @@ func TestMergeWorkspaceBranchConflictReportsFiles(t *testing.T) {
 // TestAbortMergeRestoresPreMergeState asserts the escape hatch works: after a
 // conflict, AbortMerge returns the tree and HEAD to exactly where they were.
 func TestAbortMergeRestoresPreMergeState(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := initRepo(t)
 	commitFile(t, root, "shared.txt", "base\n", "add shared")
@@ -178,6 +183,7 @@ func TestAbortMergeRestoresPreMergeState(t *testing.T) {
 // abort the conflict dialog offers, so it must be reported as a conflict rather
 // than as an opaque failure the user cannot act on.
 func TestMergeWorkspaceBranchReportsAnInterruptedMerge(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := repoWithFeatureBranch(t)
 
@@ -210,6 +216,7 @@ func TestMergeWorkspaceBranchReportsAnInterruptedMerge(t *testing.T) {
 // not misreported as a conflict — there is nothing to resolve or abort, so the
 // UI must show the git error rather than a conflict modal.
 func TestMergeWorkspaceBranchUnknownRefIsNotAConflict(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := initRepo(t)
 
@@ -225,6 +232,7 @@ func TestMergeWorkspaceBranchUnknownRefIsNotAConflict(t *testing.T) {
 // TestMergeWorkspaceBranchRejectsEmptyBranch asserts the guard fires before git
 // runs, so an empty ref cannot turn into `git merge --no-ff --`.
 func TestMergeWorkspaceBranchRejectsEmptyBranch(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := initRepo(t)
 	before := runGit(t, root, "rev-parse", "HEAD")
@@ -242,6 +250,7 @@ func TestMergeWorkspaceBranchRejectsEmptyBranch(t *testing.T) {
 // TestMergeWorkspaceBranchDashTerminatesOptions asserts a branch name that
 // looks like a flag is treated as a ref, not reparsed by git as an option.
 func TestMergeWorkspaceBranchDashTerminatesOptions(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := initRepo(t)
 
@@ -260,6 +269,7 @@ func TestMergeWorkspaceBranchDashTerminatesOptions(t *testing.T) {
 }
 
 func TestCheckedOutBranch(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := initRepo(t)
 
@@ -280,6 +290,7 @@ func TestCheckedOutBranch(t *testing.T) {
 }
 
 func TestLocalBaseBranch(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 
 	// A repo whose default branch is a plain name. No remote is configured,
@@ -320,6 +331,7 @@ func TestLocalBaseBranch(t *testing.T) {
 // one case where they disagree: a repo holding both "release/2.0" and "2.0".
 // The exact match must win, or the merge lands on the wrong branch.
 func TestLocalBaseBranchPrefersExactLocalBranch(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := initRepoWithBranch(t, "release/2.0")
 	runGit(t, root, "branch", "2.0")
@@ -333,6 +345,7 @@ func TestLocalBaseBranchPrefersExactLocalBranch(t *testing.T) {
 // the case above: a repo on a slash-named default branch must be mergeable, not
 // refused because its base was mangled.
 func TestMergePreconditionAcceptsSlashedLocalBase(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := initRepoWithBranch(t, "release/2.0")
 	runGit(t, root, "checkout", "-b", "feature")

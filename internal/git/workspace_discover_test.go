@@ -19,6 +19,7 @@ func branchExists(t *testing.T, repo, branch string) bool {
 }
 
 func TestDeleteBranch(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 
 	tests := []struct {
@@ -160,6 +161,7 @@ func TestDeleteBranchClassifiesUnderlyingError(t *testing.T) {
 }
 
 func TestDiscoverWorkspaces(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 
 	t.Run("primary repo only", func(t *testing.T) {

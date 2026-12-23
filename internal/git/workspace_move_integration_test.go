@@ -8,6 +8,7 @@ import (
 )
 
 func TestMoveWorktreeMovesRealWorktree(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	repo := initRepo(t)
 	base := t.TempDir()
@@ -49,6 +50,7 @@ func TestMoveWorktreeMovesRealWorktree(t *testing.T) {
 }
 
 func TestMoveWorktreeRejectsUnregisteredDirectory(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	repo := initRepo(t)
 	base := t.TempDir()

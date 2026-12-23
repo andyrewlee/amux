@@ -136,6 +136,7 @@ func TestRemoveWorkspaceRejectsRecreatedWorktreeEvenWhenGitRefLooksTheSame(t *te
 }
 
 func TestWorkspaceCleanupRetryFingerprintRejectsEscapingGitSymlink(t *testing.T) {
+	t.Parallel()
 	tmpDir := t.TempDir()
 	workspacePath := filepath.Join(tmpDir, "workspace")
 	if err := os.MkdirAll(workspacePath, 0o755); err != nil {
@@ -287,6 +288,7 @@ func TestRemoveWorkspaceTimeoutCancelsRetryFingerprintWithinRecoveryBudget(t *te
 }
 
 func TestWorkspaceCleanupRetryFingerprintSkipsNestedDirectories(t *testing.T) {
+	t.Parallel()
 	workspacePath := filepath.Join(t.TempDir(), "workspace")
 	nestedDir := filepath.Join(workspacePath, "node_modules", "pkg")
 	if err := os.MkdirAll(nestedDir, 0o755); err != nil {

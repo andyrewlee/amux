@@ -9,6 +9,7 @@ import (
 )
 
 func TestParseDiff(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name        string
 		content     string
@@ -103,6 +104,7 @@ index abc123..def456 100644
 }
 
 func TestHunkParsing(t *testing.T) {
+	t.Parallel()
 	content := `diff --git a/file.txt b/file.txt
 index abc123..def456 100644
 --- a/file.txt
@@ -137,6 +139,7 @@ index abc123..def456 100644
 }
 
 func TestDiffLineKinds(t *testing.T) {
+	t.Parallel()
 	content := `diff --git a/file.txt b/file.txt
 --- a/file.txt
 +++ b/file.txt
@@ -181,6 +184,7 @@ func TestDiffLineKinds(t *testing.T) {
 }
 
 func TestGetUntrackedFileContent_TextFile(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	repo := initRepo(t)
 
@@ -226,6 +230,7 @@ func TestGetUntrackedFileContent_TextFile(t *testing.T) {
 }
 
 func TestGetUntrackedFileContent_BinaryFile(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	repo := initRepo(t)
 
@@ -254,6 +259,7 @@ func TestGetUntrackedFileContent_BinaryFile(t *testing.T) {
 }
 
 func TestDiffResult_HunkCount(t *testing.T) {
+	t.Parallel()
 	result := &DiffResult{
 		Hunks: []Hunk{{}, {}, {}},
 	}
@@ -269,6 +275,7 @@ func TestDiffResult_HunkCount(t *testing.T) {
 // every DiffMode arm (staged, unstaged, and the default fallthrough used by
 // DiffModeBoth/DiffModeBranch).
 func TestGetFileDiff_NoTextconv(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	if runtime.GOOS == "windows" {
 		t.Skip("sh textconv script is unix-specific")
@@ -346,6 +353,7 @@ func TestGetFileDiff_NoTextconv(t *testing.T) {
 // the patch text, and a textconv driver that would silently blank binary .dat
 // diffs. Neither may fire for any entry point.
 func TestDiffCallSitesSuppressRepoDrivers(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	if runtime.GOOS == "windows" {
 		t.Skip("sh driver scripts are unix-specific")

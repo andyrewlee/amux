@@ -14,6 +14,7 @@ import (
 // TestRunGitCtxStartErrorIncludesCause for the allow-failure helper: a bad
 // working directory is a launch failure, not a successful empty result.
 func TestRunGitAllowFailureCtxStartErrorIncludesCause(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 
 	missingDir := filepath.Join(t.TempDir(), "missing")
@@ -77,6 +78,7 @@ func TestRunGitAllowFailureCtxMissingExecutable(t *testing.T) {
 // warning alone, refusing merges via liveMergeDrivers and erroring
 // GetUntrackedFileContent on machines that emit any routine warning.
 func TestRunGitAllowFailureCtxExitZeroStderrIsSuccess(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	if runtime.GOOS == "windows" {
 		t.Skip("shell alias is unix-specific")
@@ -98,6 +100,7 @@ func TestRunGitAllowFailureCtxExitZeroStderrIsSuccess(t *testing.T) {
 // still a real failure (e.g. `config --get-regexp` failing mid-parse), not a
 // silent empty result.
 func TestRunGitAllowFailureCtxNonzeroExitStillErrorsOnStderr(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	if runtime.GOOS == "windows" {
 		t.Skip("shell alias is unix-specific")

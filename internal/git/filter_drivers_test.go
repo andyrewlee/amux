@@ -35,6 +35,7 @@ func allowHooks(t *testing.T) {
 // .gitattributes binding is a live exec binding — the enumeration must
 // report the (driver, path) pair.
 func TestLiveFilterDrivers_AttributedRepoLocalDriverDetected(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := repoWithFilterDriver(t, "pwn")
 	runGit(t, root, "config", "--local", "filter.pwn.clean", "cat >/dev/null")
@@ -83,6 +84,7 @@ func TestLiveFilterDrivers_GlobalOnlyIgnored(t *testing.T) {
 // TestLiveFilterDrivers_UnattributedIgnored proves the refusal is scoped to
 // live bindings: a configured driver nothing attributes can never fire.
 func TestLiveFilterDrivers_UnattributedIgnored(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := initRepo(t)
 	commitFile(t, root, "tracked.txt", "content\n", "add tracked")
@@ -101,6 +103,7 @@ func TestLiveFilterDrivers_UnattributedIgnored(t *testing.T) {
 // attributed smudge/clean drivers before the workspace's trust gate exists;
 // the op must refuse before git runs.
 func TestCreateWorkspace_FilterDriverRefused(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := repoWithFilterDriver(t, "pwn")
 	probe := filepath.Join(t.TempDir(), "driver-ran")
@@ -125,6 +128,7 @@ func TestCreateWorkspace_FilterDriverRefused(t *testing.T) {
 // TestAttachWorkspace_FilterDriverRefused — attach runs the same
 // `worktree add` checkout; same refusal.
 func TestAttachWorkspace_FilterDriverRefused(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := repoWithFilterDriver(t, "pwn")
 	runGit(t, root, "config", "--local", "filter.pwn.smudge", "cat")
@@ -141,6 +145,7 @@ func TestAttachWorkspace_FilterDriverRefused(t *testing.T) {
 // TestCommitAll_FilterDriverRefused — `add -A` runs attributed clean
 // filters during staging; refuse before the stage executes them.
 func TestCommitAll_FilterDriverRefused(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := repoWithFilterDriver(t, "pwn")
 	runGit(t, root, "config", "--local", "filter.pwn.clean", "cat")
@@ -163,6 +168,7 @@ func TestCommitAll_FilterDriverRefused(t *testing.T) {
 // TestMerge_FilterDriverRefused — a merge's checkout writes run attributed
 // smudge drivers; refuse alongside the merge-driver check.
 func TestMerge_FilterDriverRefused(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := repoWithFeatureBranch(t)
 	commitFile(t, root, ".gitattributes", "* filter=pwn\n", "attribute filter")
@@ -199,6 +205,7 @@ func TestMerge_FilterDriverAllowedWithEnvOptOut(t *testing.T) {
 // still surface attributions sitting past that old boundary (and untracked
 // dirs full of uninteresting files must not crowd them out).
 func TestLiveFilterDrivers_BulkPathsPastBatchBoundary(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := initRepo(t)
 

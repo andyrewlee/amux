@@ -9,6 +9,7 @@ import (
 )
 
 func TestIsSafeWorkspaceCleanupPath(t *testing.T) {
+	t.Parallel()
 	home, homeErr := os.UserHomeDir()
 
 	tests := []struct {
@@ -46,6 +47,7 @@ func TestIsSafeWorkspaceCleanupPath(t *testing.T) {
 // isLegacyManagedWorkspacePathForRepo when no managed-workspaces root aliases
 // resolve. A false here must keep the destructive cleanup path disabled.
 func TestHasManagedWorkspaceAncestorForRepo(t *testing.T) {
+	t.Parallel()
 	base := t.TempDir()
 	repoSegments := map[string]struct{}{"myrepo": {}}
 
@@ -127,6 +129,7 @@ func TestHasManagedWorkspaceAncestorForRepo(t *testing.T) {
 // the function dereferences err unconditionally and its only call site
 // (gitCommonDirWithContext) guards err != nil.
 func TestIsGitRepoUnavailableError(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		err  error

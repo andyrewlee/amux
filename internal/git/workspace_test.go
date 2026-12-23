@@ -10,6 +10,7 @@ import (
 )
 
 func TestParseWorktreeList(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name     string
 		output   string
@@ -95,6 +96,7 @@ branch refs/heads/main`,
 }
 
 func TestParseWorktreeList_Fields(t *testing.T) {
+	t.Parallel()
 	output := `worktree /home/user/myrepo
 HEAD abc123
 branch refs/heads/main
@@ -137,6 +139,7 @@ branch refs/heads/feature-branch
 }
 
 func TestIsBranchAlreadyExistsError(t *testing.T) {
+	t.Parallel()
 	gitErr := func(stderr string) error {
 		return &Error{Command: "worktree add", ExitCode: 128, Stderr: stderr, Err: errors.New("exit status 128")}
 	}
@@ -431,6 +434,7 @@ func TestCreateWorkspaceRejectsReusedPathDuringDeferredUnregisterRecovery(t *tes
 }
 
 func TestReadWorkspaceCleanupStateRejectsIncompleteMarker(t *testing.T) {
+	t.Parallel()
 	workspacePath := filepath.Join(t.TempDir(), "pending-cleanup")
 	markerPath := prunedWorkspaceRetryMarkerPath(workspacePath)
 	if err := os.WriteFile(markerPath, []byte("cleanup_path=/tmp/staged\n"), 0o600); err != nil {
@@ -450,6 +454,7 @@ func TestReadWorkspaceCleanupStateRejectsIncompleteMarker(t *testing.T) {
 }
 
 func TestWriteWorkspaceCleanupStateRoundTripsRepoPath(t *testing.T) {
+	t.Parallel()
 	workspacePath := filepath.Join(t.TempDir(), "pending-cleanup")
 	want := workspaceCleanupState{
 		RepoPath:        "/tmp/repo-a",

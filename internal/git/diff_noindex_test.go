@@ -10,6 +10,7 @@ import (
 // TestGetUntrackedFileContent_RegularFile is the positive control: a plain
 // untracked file still previews its content through --no-index.
 func TestGetUntrackedFileContent_RegularFile(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := initRepo(t)
 	if err := os.WriteFile(filepath.Join(root, "new.txt"), []byte("hello\n"), 0o644); err != nil {
@@ -31,6 +32,7 @@ func TestGetUntrackedFileContent_RegularFile(t *testing.T) {
 // repo-shipped untracked symlink renders its target's contents — the
 // preview must refuse non-regular files under the repo root.
 func TestGetUntrackedFileContent_SymlinkRefused(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := initRepo(t)
 	outside := filepath.Join(t.TempDir(), "secret.txt")
@@ -55,6 +57,7 @@ func TestGetUntrackedFileContent_SymlinkRefused(t *testing.T) {
 // TestGetUntrackedFileContent_DanglingSymlink: a symlink with no target
 // isn't regular — same skip, no panic.
 func TestGetUntrackedFileContent_DanglingSymlink(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := initRepo(t)
 	if err := os.Symlink(filepath.Join(t.TempDir(), "nope"), filepath.Join(root, "dangling")); err != nil {
@@ -72,6 +75,7 @@ func TestGetUntrackedFileContent_DanglingSymlink(t *testing.T) {
 // TestGetUntrackedFileContent_EscapingPath: a porcelain path that escapes
 // the repo root must not preview an outside file.
 func TestGetUntrackedFileContent_EscapingPath(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := initRepo(t)
 	outside := filepath.Join(t.TempDir(), "escape.txt")

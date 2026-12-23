@@ -52,6 +52,7 @@ var cleanupPhaseMachine = fsm.MustCompile(fsm.Machine[workspaceCleanupPhase, cle
 // every phase (an interrupted cleanup can always terminate, idempotently),
 // and nothing advances out of Done.
 func TestCleanupPhaseGraphFormallyChecked(t *testing.T) {
+	t.Parallel()
 	alphabet := []cleanupStepEvent{cleanupAdvance, cleanupHalt}
 	if err := cleanupPhaseMachine.Check(fsm.Checker[workspaceCleanupPhase, cleanupStepEvent]{
 		Alphabet:             alphabet,

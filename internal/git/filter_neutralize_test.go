@@ -12,6 +12,7 @@ import (
 // hide filter config behind `[include] path=...`; without --includes the
 // enumeration saw nothing while `git add` still executed the driver.
 func TestLiveFilterDrivers_IncludedConfigDetected(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := repoWithFilterDriver(t, "pwn")
 	included := filepath.Join(root, ".git", "inc.conf")
@@ -36,6 +37,7 @@ func TestLiveFilterDrivers_IncludedConfigDetected(t *testing.T) {
 // lets a delivered .git ship filter config in config.worktree, invisible to
 // a --local enumeration.
 func TestLiveFilterDrivers_WorktreeConfigDetected(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := repoWithFilterDriver(t, "pwn")
 	runGit(t, root, "config", "--local", "extensions.worktreeConfig", "true")
@@ -53,6 +55,7 @@ func TestLiveFilterDrivers_WorktreeConfigDetected(t *testing.T) {
 // TestCreateWorkspace_FilterDriverRefused_IncludedConfig — end-to-end: the
 // gate must refuse a worktree add when the driver hides behind include.path.
 func TestCreateWorkspace_FilterDriverRefused_IncludedConfig(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := repoWithFilterDriver(t, "pwn")
 	probe := filepath.Join(t.TempDir(), "driver-ran")
@@ -79,6 +82,7 @@ func TestCreateWorkspace_FilterDriverRefused_IncludedConfig(t *testing.T) {
 // refresh (the delivered index's stat data never matches). The neutralizing
 // -c overrides must suppress it.
 func TestNeutralize_StatusDoesNotExecute(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := repoWithFilterDriver(t, "pwn")
 	probe := filepath.Join(t.TempDir(), "driver-ran")
@@ -100,6 +104,7 @@ func TestNeutralize_StatusDoesNotExecute(t *testing.T) {
 // a config edit between calls: a driver added after the first call is
 // neutralized on the second.
 func TestNeutralize_CacheInvalidatesOnConfigChange(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := repoWithFilterDriver(t, "pwn")
 	ctx := context.Background()
@@ -124,6 +129,7 @@ func TestNeutralize_CacheInvalidatesOnConfigChange(t *testing.T) {
 // TestNeutralize_DiffDoesNotExecute — the unstaged diff read path runs the
 // same clean-filter mechanism.
 func TestNeutralize_DiffDoesNotExecute(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := repoWithFilterDriver(t, "pwn")
 	probe := filepath.Join(t.TempDir(), "driver-ran")
@@ -164,6 +170,7 @@ func TestNeutralize_GlobalFilterNotNeutralized(t *testing.T) {
 // TestAbortMerge_FilterDriverRefused — merge --abort's internal reset --hard
 // executes smudge filters; the gate must fire before git runs.
 func TestAbortMerge_FilterDriverRefused(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := repoWithFilterDriver(t, "pwn")
 	runGit(t, root, "config", "--local", "filter.pwn.smudge", "cat >/dev/null")

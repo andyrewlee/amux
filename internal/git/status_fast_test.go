@@ -7,6 +7,7 @@ import (
 )
 
 func TestGetStatusFast_CleanRepo(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	repo := initRepo(t)
 
@@ -26,6 +27,7 @@ func TestGetStatusFast_CleanRepo(t *testing.T) {
 }
 
 func TestGetStatusFast_DirtyRepo(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	repo := initRepo(t)
 
@@ -53,6 +55,7 @@ func TestGetStatusFast_DirtyRepo(t *testing.T) {
 }
 
 func TestGetStatusFast_MatchesFull_ChangeList(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	repo := initRepo(t)
 

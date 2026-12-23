@@ -17,10 +17,9 @@ import (
 // ptyio.DefaultBootstrap's rebuild-per-call contract), so an override takes
 // effect for the next git operation without touching init order.
 //
-// Tests that override any field must not use t.Parallel within this
-// package: ops is shared mutable state. Keeping the seams as fields rather
-// than bare vars is what makes a future per-test ops instance (and with it
-// t.Parallel) possible.
+// Tests that override any field must not use t.Parallel: ops is shared mutable
+// state. Tests that leave it alone should: Go resumes parallel tests only after
+// every serial test and its cleanups finish, so they never see an override.
 type seamOps struct {
 	worktreeTimeout         time.Duration
 	worktreeAddTimeout      time.Duration

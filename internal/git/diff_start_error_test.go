@@ -10,6 +10,7 @@ import (
 // DiffResult.Error — never as a successful empty diff. The outer error
 // stays nil: collection failures travel inside the result by design.
 func TestGetUntrackedFileContentStartFailure(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 
 	missingRepo := filepath.Join(t.TempDir(), "missing")

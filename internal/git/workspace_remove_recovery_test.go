@@ -12,6 +12,7 @@ import (
 // force failure, are unreachable from a proven-gone dir, and both decision
 // functions are exact over their whole input spaces.
 func TestWorkspaceRemovalMachineFormallyChecked(t *testing.T) {
+	t.Parallel()
 	if err := WorkspaceRemovalCheck(); err != nil {
 		t.Fatalf("workspace removal machine failed model checking: %v", err)
 	}
@@ -22,12 +23,14 @@ func TestWorkspaceRemovalMachineFormallyChecked(t *testing.T) {
 // .git for legacy markers, equal fingerprint otherwise), so a recreated
 // worktree is never pruned by an old marker.
 func TestRetryMetadataGuardFormallyChecked(t *testing.T) {
+	t.Parallel()
 	if err := retryGuardCheck(); err != nil {
 		t.Fatalf("retry-metadata guard failed model checking: %v", err)
 	}
 }
 
 func TestClassifyWorkspaceRemoval(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name   string
 		marker bool
@@ -96,6 +99,7 @@ func TestClassifyWorkspaceRemoval(t *testing.T) {
 }
 
 func TestClassifyForceFailure(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name     string
 		gitCtx   bool
@@ -149,6 +153,7 @@ func TestClassifyForceFailure(t *testing.T) {
 }
 
 func TestProbeSentinel(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	existing := filepath.Join(dir, "exists")
 	if err := os.WriteFile(existing, []byte("x"), 0o644); err != nil {

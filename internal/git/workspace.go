@@ -13,7 +13,7 @@ import (
 
 // The workspace/test seams (timeouts, runner indirections, filesystem hooks)
 // live as fields on the ops struct in seams.go — tests override them through
-// stubOps and must not use t.Parallel within this package.
+// stubOps and must not use t.Parallel (see seamOps).
 //
 // ops.worktreeAddTimeout bounds `worktree add`, which checks out the whole
 // tree: a large repo on a loaded machine can take minutes, and a killed
