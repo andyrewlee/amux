@@ -11,17 +11,7 @@ import (
 func (m *Model) handleWriteOutput(ev tabEvent) {
 	tab := ev.tab
 	processedBytes := len(ev.output)
-	var (
-		tagSessionName string
-		filteredLen    int
-		filterApplied  bool
-		requestFlush   bool
-		suppressRedraw bool
-		pendingClip    []byte
-		pendingBell    bool
-		initialTask    string
-		taskGen        uint64
-	)
+	var res actorWriteResult
 	staleWrite := false
 	withMu(&tab.mu, func() {
 		staleWrite = ev.writeEpoch != tab.actorWriteEpoch
@@ -34,7 +24,7 @@ func (m *Model) handleWriteOutput(ev tabEvent) {
 			// statement: a panic in the post-apply window must still read
 			// "accounting consumed", or reconcile decrements a second time.
 			tab.actorApplyInFlight = true
-			filteredLen, filterApplied, suppressRedraw, requestFlush, tagSessionName, pendingClip, pendingBell, initialTask, taskGen = m.applyActorWriteLocked(tab, ev, processedBytes)
+			res = m.applyActorWriteLocked(tab, ev, processedBytes)
 		}
 	})
 	if staleWrite {
@@ -43,7 +33,7 @@ func (m *Model) handleWriteOutput(ev tabEvent) {
 	if tab.testPostApplyHook != nil {
 		tab.testPostApplyHook()
 	}
-	if initialTask != "" {
+	if res.initialTask != "" {
 		// First write after the agent emitted a private-mode set: the input
 		// loop is live, so the queued launch task goes through the same input
 		// FIFO a user keystroke takes. The admission pins the generation
@@ -52,37 +42,37 @@ func (m *Model) handleWriteOutput(ev tabEvent) {
 		// retryable rejection — re-arm so a later write pass admits it, and
 		// only while the same binding still owns it; a failed, replaced, or
 		// missing binding drops it like a detached tab would.
-		res, _ := m.admitTabInputBound(tab, ev.workspaceID, taskGen, initialTask+"\r", "InitialTask", true)
-		if res == tabInputRejectedFull {
+		admission, _ := m.admitTabInputBound(tab, ev.workspaceID, res.taskGen, res.initialTask+"\r", "InitialTask", true)
+		if admission == tabInputRejectedFull {
 			withMu(&tab.mu, func() {
-				if tab.tabInput.gen == taskGen && !tab.isClosed() && !tab.Detached && tab.Terminal != nil {
-					tab.pendingInitialTask = initialTask
+				if tab.tabInput.gen == res.taskGen && !tab.isClosed() && !tab.Detached && tab.Terminal != nil {
+					tab.pendingInitialTask = res.initialTask
 				}
 			})
 		}
 	}
-	if pendingBell && m.msgSink != nil {
+	if res.pendingBell && m.msgSink != nil {
 		m.msgSink(TabBell{WorkspaceID: ev.workspaceID, TabID: ev.tabID})
 	}
 	perf.Count("pty_flush_bytes_processed", int64(processedBytes))
-	if filterApplied {
-		filteredBytes := processedBytes - filteredLen
+	if res.filterApplied {
+		filteredBytes := processedBytes - res.filteredLen
 		if filteredBytes > 0 {
 			perf.Count("pty_flush_bytes_filtered", int64(filteredBytes))
 		}
 	}
-	if tagSessionName != "" {
-		m.markActivityTagForFlush(tagSessionName)
+	if res.tagSessionName != "" {
+		m.markActivityTagForFlush(res.tagSessionName)
 	}
-	if clip, ok := common.OSC52ClipboardText(pendingClip); ok {
+	if clip, ok := common.OSC52ClipboardText(res.pendingClip); ok {
 		safego.Go("center.osc52_clipboard", func() {
 			common.CopyToClipboardWithLog(clip, "agent OSC52")
 		})
 	}
-	if requestFlush && m.msgSink != nil {
+	if res.requestFlush && m.msgSink != nil {
 		m.msgSink(PTYFlush{WorkspaceID: ev.workspaceID, TabID: ev.tabID, CatchUp: ev.catchUp})
 	}
-	if !suppressRedraw && m.msgSink != nil && m.shouldPostWriteRedraw(tab) {
+	if !res.suppressRedraw && m.msgSink != nil && m.shouldPostWriteRedraw(tab) {
 		// Only the visible tab needs a redraw after actor-applied terminal writes.
 		// Inactive tabs retain their vterm state and activity bookkeeping, but a
 		// redraw would rebuild an identical app frame.
@@ -97,15 +87,25 @@ func (m *Model) handleWriteOutput(ev tabEvent) {
 	withMu(&tab.mu, func() { tab.actorApplyInFlight = false })
 }
 
+// actorWriteResult is what one applied actor write leaves for its handler to
+// act on once tab.mu is released.
+type actorWriteResult struct {
+	filteredLen    int    // bytes left after the noise filter
+	filterApplied  bool   // false when the write never reached the terminal
+	suppressRedraw bool   // still catching up; skip the cursor refresh
+	requestFlush   bool   // more output is waiting for a follow-up flush
+	tagSessionName string // session whose activity tag to publish, if any
+	pendingClip    []byte // OSC 52 payload to drain
+	pendingBell    bool
+	initialTask    string // launch task to deliver now that the input loop is live
+	taskGen        uint64 // input generation captured with initialTask
+}
+
 // applyActorWriteLocked writes an actor-queued output chunk to the terminal,
 // updating visible-activity state, the actor pending/queued accounting, and
 // catch-up settlement, and emits the inside-lock flush counters. The caller
-// holds tab.mu and has verified tab.Terminal != nil. It returns the filtered
-// byte count, whether the filter ran, whether the redraw should be suppressed,
-// whether a follow-up flush is needed, the activity tag to publish, and any
-// clipboard payload captured from an OSC 52 write (to be drained off the lock)
-// plus the pending-bell flag for the same off-lock drain.
-func (m *Model) applyActorWriteLocked(tab *Tab, ev tabEvent, processedBytes int) (filteredLen int, filterApplied, suppressRedraw, requestFlush bool, tagSessionName string, pendingClip []byte, pendingBell bool, initialTask string, taskGen uint64) {
+// holds tab.mu and has verified tab.Terminal != nil.
+func (m *Model) applyActorWriteLocked(tab *Tab, ev tabEvent, processedBytes int) (res actorWriteResult) {
 	// Consume the enqueue accounting first: once the apply starts, this event
 	// owns nothing — reconcileActorEventPanic treats "apply started" as
 	// settled, so a panic mid-write cannot leak a phantom pending count.
@@ -128,33 +128,33 @@ func (m *Model) applyActorWriteLocked(tab *Tab, ev tabEvent, processedBytes int)
 	// removes a second full filter pass over the same chunk.
 	output := ev.filteredOutput
 	tab.NoiseTrailing = ev.noiseAfter
-	filteredLen = len(output)
-	filterApplied = true
+	res.filteredLen = len(output)
+	res.filterApplied = true
 	if len(output) > 0 {
 		flushDone := perf.Time("pty_flush")
 		tab.Terminal.Write(output)
 		flushDone()
 		perf.Count("pty_flush_bytes", int64(len(output)))
 	}
-	pendingClip = tab.Terminal.TakePendingClipboard()
-	pendingBell = tab.Terminal.TakePendingBell()
+	res.pendingClip = tab.Terminal.TakePendingClipboard()
+	res.pendingBell = tab.Terminal.TakePendingBell()
 	if tab.pendingInitialTask != "" && tab.Terminal.PrivateModesSeen() {
-		initialTask = tab.pendingInitialTask
+		res.initialTask = tab.pendingInitialTask
 		// The binding's input generation is captured beside the task so the
 		// admission off this lock can pin it: a reattach between here and the
 		// admit call must not deliver this stream's task to the new agent.
-		taskGen = tab.tabInput.gen
+		res.taskGen = tab.tabInput.gen
 		tab.pendingInitialTask = ""
 	}
 	// Activity state intentionally tracks visible terminal mutations only.
 	// Noise-only chunks are filtered above and must not update activity tags.
-	tagSessionName, _ = m.noteVisibleActivityLockedWithOutput(tab, ev.hasMoreBuffered, ev.visibleSeq, output)
+	res.tagSessionName, _ = m.noteVisibleActivityLockedWithOutput(tab, ev.hasMoreBuffered, ev.visibleSeq, output)
 	catchUpBefore, catchUpAfter := tab.settlePTYBytesLocked(processedBytes)
-	suppressRedraw = catchUpBefore && catchUpAfter
+	res.suppressRedraw = catchUpBefore && catchUpAfter
 	if tab.actorWritesPending == 0 {
-		requestFlush = finalizeActorWriteLocked(tab)
+		res.requestFlush = finalizeActorWriteLocked(tab)
 	}
-	return filteredLen, filterApplied, suppressRedraw, requestFlush, tagSessionName, pendingClip, pendingBell, initialTask, taskGen
+	return res
 }
 
 // enqueueActorWrite optimistically advances the actor-write accounting for a
