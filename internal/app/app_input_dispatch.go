@@ -48,17 +48,11 @@ import (
 func (a *App) updateUpgradeMsg(msg tea.Msg, cmds *[]tea.Cmd) bool {
 	switch msg := msg.(type) {
 	case messages.UpdateCheckComplete:
-		if cmd := a.handleUpdateCheckComplete(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleUpdateCheckComplete(msg))
 	case messages.TriggerUpgrade:
-		if cmd := a.handleTriggerUpgrade(); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleTriggerUpgrade())
 	case messages.UpgradeComplete:
-		if cmd := a.handleUpgradeComplete(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleUpgradeComplete(msg))
 	default:
 		return false
 	}
@@ -69,46 +63,30 @@ func (a *App) updateUpgradeMsg(msg tea.Msg, cmds *[]tea.Cmd) bool {
 func (a *App) updateTabMsg(msg tea.Msg, cmds *[]tea.Cmd) bool {
 	switch msg := msg.(type) {
 	case messages.OpenDiff:
-		if cmd := a.handleOpenDiff(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleOpenDiff(msg))
 	case messages.CloseTab:
 		*cmds = append(*cmds, a.center.CloseActiveTab())
 	case messages.LaunchAgent:
-		if cmd := a.handleLaunchAgent(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleLaunchAgent(msg))
 	case messages.TabCreated:
-		if cmd := a.handleTabCreated(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleTabCreated(msg))
 		*cmds = append(*cmds, a.enforceAttachedAgentTabLimit()...)
-		if cmd := a.persistActiveWorkspaceTabs(); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.persistActiveWorkspaceTabs())
 		// Eagerly rescan so a just-started agent's working indicator does not
 		// wait up to one ticker interval (~5s) to appear.
-		if cmd := a.eagerScanTmuxActivity(); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.eagerScanTmuxActivity())
 	case messages.TabClosed:
 		logging.Info("Tab closed: %d", msg.Index)
-		if cmd := a.persistActiveWorkspaceTabs(); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.persistActiveWorkspaceTabs())
 	case messages.TabDetached:
 		logging.Info("Tab detached: %d", msg.Index)
-		if cmd := a.handleTabDetached(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleTabDetached(msg))
 	case messages.TabReattached:
 		*cmds = append(*cmds, a.enforceAttachedAgentTabLimit()...)
 		*cmds = append(*cmds, a.persistWorkspaceTabs(msg.WorkspaceID))
 		// Eagerly rescan so a reattached agent's working indicator does not
 		// wait up to one ticker interval (~5s) to appear.
-		if cmd := a.eagerScanTmuxActivity(); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.eagerScanTmuxActivity())
 	case messages.TabStateChanged:
 		*cmds = append(*cmds, a.persistWorkspaceTabs(msg.WorkspaceID))
 	case messages.TabSelectionChanged:
@@ -137,9 +115,7 @@ func (a *App) updateTabMsg(msg tea.Msg, cmds *[]tea.Cmd) bool {
 func (a *App) updateTmuxMsg(msg tea.Msg, cmds *[]tea.Cmd) bool {
 	switch msg := msg.(type) {
 	case messages.CleanupTmuxSessions:
-		if cmd := a.cleanupAllTmuxSessions(); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.cleanupAllTmuxSessions())
 	case dashboard.SpinnerTickMsg:
 		*cmds = append(*cmds, a.handleSpinnerTick(msg)...)
 	case messages.GitStatusTick:
@@ -191,30 +167,18 @@ func (a *App) updateWorkspaceLifecycleMsg(msg tea.Msg, cmds *[]tea.Cmd) bool {
 	case messages.WorkspaceCreated:
 		*cmds = append(*cmds, a.handleWorkspaceCreated(msg)...)
 	case messages.WorkspaceSetupComplete:
-		if cmd := a.handleWorkspaceSetupComplete(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleWorkspaceSetupComplete(msg))
 	case messages.WorkspaceCreateFailed:
-		if cmd := a.handleWorkspaceCreateFailed(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleWorkspaceCreateFailed(msg))
 	case messages.GitStatusRequest:
-		if cmd := a.requestGitStatusFull(msg.Root); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.requestGitStatusFull(msg.Root))
 	case messages.GitStatusResult:
-		if cmd := a.handleGitStatusResult(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleGitStatusResult(msg))
 		if msg.Tracked {
-			if cmd := a.gitStatusFollowUp(msg.Root); cmd != nil {
-				*cmds = append(*cmds, cmd)
-			}
+			appendCmd(cmds, a.gitStatusFollowUp(msg.Root))
 		}
 	case messages.GitStatusBatchResult:
-		if cmd := a.handleGitStatusBatchResult(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleGitStatusBatchResult(msg))
 	case messages.CreateWorkspace:
 		*cmds = append(*cmds, a.handleCreateWorkspace(msg)...)
 	case messages.DeleteWorkspace:
@@ -234,63 +198,39 @@ func (a *App) updateWorkspaceLifecycleMsg(msg tea.Msg, cmds *[]tea.Cmd) bool {
 	case messages.ProjectRenamed:
 		*cmds = append(*cmds, a.handleProjectRenamed(msg)...)
 	case messages.WorkspaceDeleteFailed:
-		if cmd := a.handleWorkspaceDeleteFailed(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleWorkspaceDeleteFailed(msg))
 	case messages.ShelveWorkspace:
 		*cmds = append(*cmds, a.handleShelveWorkspace(msg)...)
 	case messages.WorkspaceShelved:
 		*cmds = append(*cmds, a.handleWorkspaceShelved(msg)...)
 	case messages.WorkspaceShelveFailed:
-		if cmd := a.handleWorkspaceShelveFailed(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleWorkspaceShelveFailed(msg))
 	case messages.RestoreWorkspace:
 		*cmds = append(*cmds, a.handleRestoreWorkspace(msg)...)
 	case messages.WorkspaceRestored:
 		*cmds = append(*cmds, a.handleWorkspaceRestored(msg)...)
 	case messages.WorkspaceRestoreFailed:
-		if cmd := a.handleWorkspaceRestoreFailed(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleWorkspaceRestoreFailed(msg))
 	case messages.WorkspaceRestoreSkipped:
 		*cmds = append(*cmds, a.handleWorkspaceRestoreSkipped(msg)...)
 	case messages.WorkspaceCommitted:
-		if cmd := a.handleWorkspaceCommitted(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleWorkspaceCommitted(msg))
 	case messages.MergeWorkspace:
-		if cmd := a.handleMergeWorkspace(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleMergeWorkspace(msg))
 	case messages.MergeWorkspaceRefused:
-		if cmd := a.handleMergeWorkspaceRefused(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleMergeWorkspaceRefused(msg))
 	case messages.WorkspaceMerged:
-		if cmd := a.handleWorkspaceMerged(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleWorkspaceMerged(msg))
 	case messages.WorkspaceMergeAborted:
-		if cmd := a.handleWorkspaceMergeAborted(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleWorkspaceMergeAborted(msg))
 	case messages.ToggleWorkspaceScript:
-		if cmd := a.handleToggleWorkspaceScript(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleToggleWorkspaceScript(msg))
 	case messages.RerunWorkspaceScript:
-		if cmd := a.handleRerunWorkspaceScript(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleRerunWorkspaceScript(msg))
 	case messages.WorkspaceScriptStateChanged:
-		if cmd := a.handleWorkspaceScriptStateChanged(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleWorkspaceScriptStateChanged(msg))
 	case messages.WorkspaceOnDoneResult:
-		if cmd := a.handleWorkspaceOnDoneResult(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleWorkspaceOnDoneResult(msg))
 	case messages.FileWatcherEvent:
 		*cmds = append(*cmds, a.handleFileWatcherEvent(msg)...)
 	case messages.StateWatcherEvent:
@@ -307,15 +247,11 @@ func (a *App) updateDialogShowMsg(msg tea.Msg, cmds *[]tea.Cmd) bool {
 	case messages.ShowWelcome:
 		a.goHome()
 	case messages.ShowCommandsPalette:
-		if cmd := a.openCommandsPalette(); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.openCommandsPalette())
 	case messages.ShowQuitDialog:
 		a.showQuitDialog()
 	case messages.ShowAddProjectDialog:
-		if cmd := a.handleShowAddProjectDialog(); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleShowAddProjectDialog())
 	case messages.ShowCreateWorkspaceDialog:
 		a.handleShowCreateWorkspaceDialog(msg)
 	case messages.ShowDeleteWorkspaceDialog:
@@ -327,9 +263,7 @@ func (a *App) updateDialogShowMsg(msg tea.Msg, cmds *[]tea.Cmd) bool {
 	case messages.ShowWorkspaceEnvDialog:
 		a.handleShowWorkspaceEnvDialog(msg)
 	case messages.ShowProjectEnvDialog:
-		if cmd := a.handleShowProjectEnvDialog(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleShowProjectEnvDialog(msg))
 	case messages.ShowShelveWorkspaceDialog:
 		a.handleShowShelveWorkspaceDialog(msg)
 	case messages.ShowBulkShelveWorkspaceDialog:
@@ -343,29 +277,17 @@ func (a *App) updateDialogShowMsg(msg tea.Msg, cmds *[]tea.Cmd) bool {
 	case messages.ShowWorkspaceScriptsDialog:
 		a.handleShowWorkspaceScriptsDialog(msg)
 	case messages.ShowRunScriptOutput:
-		if cmd := a.handleShowRunScriptOutput(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleShowRunScriptOutput(msg))
 	case messages.ShowScriptOutput:
-		if cmd := a.handleShowScriptOutput(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleShowScriptOutput(msg))
 	case messages.ShowWorkspaceStatus:
-		if cmd := a.handleShowWorkspaceStatus(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleShowWorkspaceStatus(msg))
 	case messages.ShowEventLog:
-		if cmd := a.handleShowEventLog(); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleShowEventLog())
 	case lifecycleScriptExitedMsg:
-		if cmd := a.handleLifecycleScriptExited(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleLifecycleScriptExited(msg))
 	case messages.RunScriptStatusResult:
-		if cmd := a.handleRunScriptStatusResult(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleRunScriptStatusResult(msg))
 	case messages.ShowCommitWorkspaceDialog:
 		a.handleShowCommitWorkspaceDialog(msg)
 	case messages.ShowMergeWorkspaceDialog:
@@ -383,83 +305,56 @@ func (a *App) updateDialogShowMsg(msg tea.Msg, cmds *[]tea.Cmd) bool {
 	case messages.ShowCleanupTmuxDialog:
 		a.handleShowCleanupTmuxDialog()
 	case common.ThemePreview:
-		if cmd := a.handleThemePreview(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleThemePreview(msg))
 	case common.SettingsResult:
-		if cmd := a.handleSettingsResult(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleSettingsResult(msg))
 	case common.EnvDialogResult:
 		// The two env editors share the widget; the scope stamped on the
 		// result (not which overlay pointer is live) routes it.
 		if msg.Scope == common.EnvScopeProject {
-			if cmd := a.handleProjectEnvDialogResult(msg); cmd != nil {
-				*cmds = append(*cmds, cmd)
-			}
+			appendCmd(cmds, a.handleProjectEnvDialogResult(msg))
 			return true
 		}
-		if cmd := a.handleEnvDialogResult(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleEnvDialogResult(msg))
 	case common.ScriptsDialogResult:
-		if cmd := a.handleScriptsDialogResult(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleScriptsDialogResult(msg))
 	case common.OutputDialogResult:
 		a.closeRunOutputDialog()
 	case runSessionsEnumeratedMsg:
-		if cmd := a.handleRunSessionsEnumerated(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleRunSessionsEnumerated(msg))
 	case runOutputOpenedMsg:
-		if cmd := a.handleRunOutputOpened(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleRunOutputOpened(msg))
 	case workspaceStatusReadyMsg:
-		if cmd := a.handleWorkspaceStatusReady(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleWorkspaceStatusReady(msg))
 	case reservationReleaseResultMsg:
-		if cmd := a.handleReservationReleaseResult(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleReservationReleaseResult(msg))
 	case untrustResultMsg:
-		if cmd := a.handleUntrustResult(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleUntrustResult(msg))
 	case runAttachTargetMsg:
-		if cmd := a.handleRunAttachTarget(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleRunAttachTarget(msg))
 	case runOutputTickMsg:
-		if cmd := a.handleRunOutputTick(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleRunOutputTick(msg))
 	case runOutputRefreshedMsg:
-		if cmd := a.handleRunOutputRefreshed(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleRunOutputRefreshed(msg))
 	case renameWorkspaceResultMsg:
-		if cmd := a.handleRenameWorkspaceResult(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleRenameWorkspaceResult(msg))
 	case workspaceScriptsSavedMsg:
-		if cmd := a.handleWorkspaceScriptsSaved(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleWorkspaceScriptsSaved(msg))
 	case workspaceEnvSavedMsg:
-		if cmd := a.handleWorkspaceEnvSaved(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleWorkspaceEnvSaved(msg))
 	case projectEnvReadyMsg:
 		a.handleProjectEnvReady(msg)
 	case projectEnvSavedMsg:
-		if cmd := a.handleProjectEnvSaved(msg); cmd != nil {
-			*cmds = append(*cmds, cmd)
-		}
+		appendCmd(cmds, a.handleProjectEnvSaved(msg))
 	default:
 		return false
 	}
 	return true
+}
+
+// appendCmd appends cmd unless it is nil.
+func appendCmd(cmds *[]tea.Cmd, cmd tea.Cmd) {
+	if cmd != nil {
+		*cmds = append(*cmds, cmd)
+	}
 }

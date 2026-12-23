@@ -151,12 +151,7 @@ func (a *App) composeSidebarTerminalPane(canvas *lipgloss.Canvas, sidebarX, bott
 	}
 	originX, originY := a.sidebarTerminal.TerminalOrigin()
 	termW, termH := a.sidebarTerminal.TerminalSize()
-	if termW > contentWidth {
-		termW = contentWidth
-	}
-	if termH > bottomContentHeight {
-		termH = bottomContentHeight
-	}
+	termW = min(termW, contentWidth)
 
 	// The three chrome builders are version-gated (see the model's
 	// TabBarVersion/StatusLineVersion/HelpVersion fingerprints). Gate
@@ -165,24 +160,7 @@ func (a *App) composeSidebarTerminalPane(canvas *lipgloss.Canvas, sidebarX, bott
 	// only be materialized after it. So each gate first produces just its
 	// string on a dirty frame; positions are applied afterwards.
 
-	// Tab bar (above terminal content) - compact single line
-	tabBarGate := &a.renderCache.sidebarBottomTabBarGate
-	tabBarGeom := [4]int{originX, bottomY, contentWidth, bottomContentHeight}
-	if version := a.sidebarTerminal.TabBarVersion(); !tabBarGate.clean(version, tabBarGeom) {
-		rendered := false
-		if tabBar := a.sidebarTerminal.TabBarView(); tabBar != "" {
-			tabBarContent := clampLines(tabBar, contentWidth, 1)
-			rendered = a.renderCache.sidebarBottomTabBar.get(tabBarContent, originX, bottomY+1) != nil
-		}
-		tabBarGate.record(version, tabBarGeom, rendered)
-	}
-	tabBarHeight := 0
-	if tabBarGate.rendered {
-		tabBarHeight = 1
-		if tabBarDrawable := a.renderCache.sidebarBottomTabBar.drawable; tabBarDrawable != nil {
-			canvas.Compose(tabBarDrawable)
-		}
-	}
+	tabBarHeight := a.composeSidebarTerminalTabBar(canvas, originX, bottomY, contentWidth, bottomContentHeight)
 
 	statusGate := &a.renderCache.sidebarBottomStatusGate
 	statusGeom := [4]int{originX, originY, contentWidth, bottomContentHeight}
@@ -203,10 +181,7 @@ func (a *App) composeSidebarTerminalPane(canvas *lipgloss.Canvas, sidebarX, bott
 	helpDirty := false
 	helpContent := ""
 	helpCount := helpGate.count
-	maxHelpHeight := bottomContentHeight - statusLines - tabBarHeight
-	if maxHelpHeight < 0 {
-		maxHelpHeight = 0
-	}
+	maxHelpHeight := max(bottomContentHeight-statusLines-tabBarHeight, 0)
 	helpVersion := a.sidebarTerminal.HelpVersion()
 	if !helpGate.clean(helpVersion, helpGeom) {
 		helpDirty = true
@@ -220,13 +195,7 @@ func (a *App) composeSidebarTerminalPane(canvas *lipgloss.Canvas, sidebarX, bott
 		}
 	}
 
-	maxTermHeight := bottomContentHeight - statusLines - helpCount - tabBarHeight
-	if maxTermHeight < 0 {
-		maxTermHeight = 0
-	}
-	if termH > maxTermHeight {
-		termH = maxTermHeight
-	}
+	termH = min(termH, max(bottomContentHeight-statusLines-helpCount-tabBarHeight, 0))
 	if sidebarOwnsCursor {
 		termLayer = delegateTerminalCursor(termLayer, originX, originY, termW, termH, setTerminalCursor)
 	}
@@ -266,6 +235,28 @@ func (a *App) composeSidebarTerminalPane(canvas *lipgloss.Canvas, sidebarX, bott
 			canvas.Compose(helpDrawable)
 		}
 	}
+}
+
+// composeSidebarTerminalTabBar draws the single-line tab bar above the sidebar
+// terminal and returns the rows it occupies (0 when there is no tab bar).
+func (a *App) composeSidebarTerminalTabBar(canvas *lipgloss.Canvas, originX, bottomY, contentWidth, bottomContentHeight int) int {
+	tabBarGate := &a.renderCache.sidebarBottomTabBarGate
+	tabBarGeom := [4]int{originX, bottomY, contentWidth, bottomContentHeight}
+	if version := a.sidebarTerminal.TabBarVersion(); !tabBarGate.clean(version, tabBarGeom) {
+		rendered := false
+		if tabBar := a.sidebarTerminal.TabBarView(); tabBar != "" {
+			tabBarContent := clampLines(tabBar, contentWidth, 1)
+			rendered = a.renderCache.sidebarBottomTabBar.get(tabBarContent, originX, bottomY+1) != nil
+		}
+		tabBarGate.record(version, tabBarGeom, rendered)
+	}
+	if !tabBarGate.rendered {
+		return 0
+	}
+	if tabBarDrawable := a.renderCache.sidebarBottomTabBar.drawable; tabBarDrawable != nil {
+		canvas.Compose(tabBarDrawable)
+	}
+	return 1
 }
 
 // delegateTerminalCursor moves a terminal pane's in-snapshot cursor onto the

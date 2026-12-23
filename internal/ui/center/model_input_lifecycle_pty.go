@@ -8,167 +8,44 @@ import (
 	"github.com/andyrewlee/amux/internal/logging"
 	"github.com/andyrewlee/amux/internal/perf"
 	"github.com/andyrewlee/amux/internal/ui/common"
-	"github.com/andyrewlee/amux/internal/ui/ptyio"
-	"github.com/andyrewlee/amux/internal/vterm"
 )
 
 // updatePTYOutput handles PTYOutput.
 func (m *Model) updatePTYOutput(msg PTYOutput) tea.Cmd {
-	var cmds []tea.Cmd
 	// Output read before a workspace rebind but delivered after it carries the
 	// old ID; the exact-key lookup would miss and silently drop the payload —
 	// a hole in the byte stream. Resolve like PTYFlush does.
 	tab, wsID := m.resolveTabForResult(msg.WorkspaceID, msg.TabID, "PTYOutput")
-	if tab != nil && !tab.isClosed() {
-		msg.WorkspaceID = wsID
-		var stale bool
-		withMu(&tab.mu, func() {
-			stale = tab.State.ReaderGen != msg.Gen
-		})
-		if stale {
-			logging.Debug("Dropping stale PTYOutput for tab %s: a newer reader already runs", msg.TabID)
-			return nil
-		}
-		m.tracePTYOutput(tab, msg.Data)
-		if detachCmd, consumed := m.handleBackgroundPTYPressure(msg, tab); consumed {
-			return detachCmd
-		}
-		// resetNow bridges the actor-aware trim seed (SeedForTrim) to the
-		// overflow noise-reset accounting (OnOverflowLocked): both run inside
-		// AppendOutput and both need to know whether the terminal parser was
-		// reset while computing the seed.
-		resetNow := false
-		res := tab.State.AppendOutput(&tab.mu, msg.Data, ptyMaxBufferedBytes, ptyio.OutputHooks{
-			OnCarryConsumed: func() {
-				tab.activityANSIState = ansiActivityText
-			},
-			AfterAppendLocked: func(appendedLen int) {
-				tab.pendingOutputBytes = len(tab.PendingOutput)
-				tab.ptyBytesReceived += uint64(appendedLen)
-			},
-			SeedForTrim: func() vterm.ParserCarryState {
-				seed := vterm.ParserCarryState{}
-				if m.isTabActorReady() {
-					withMu(&tab.mu, func() {
-						if tab.Terminal != nil {
-							if tab.actorWritesPending > 0 {
-								if tab.parserResetPending {
-									seed = vterm.ParserCarryState{}
-								} else {
-									seed = tab.actorQueuedCarry
-									tab.parserResetPending = true
-								}
-							} else {
-								seed = tab.Terminal.ParserCarryState()
-								tab.Terminal.ResetParserState()
-								resetNow = true
-							}
-						}
-					})
-				} else {
-					withMu(&tab.mu, func() {
-						if tab.Terminal != nil {
-							if tab.actorWritesPending > 0 {
-								seed = tab.Terminal.ParserCarryState()
-								tab.settlePTYBytesLocked(tab.actorQueuedBytes)
-								tab.actorQueuedBytes = 0
-								tab.actorWriteEpoch++
-								tab.actorWritesPending = 0
-								tab.parserResetPending = false
-								tab.actorQueuedCarry = vterm.ParserCarryState{}
-								tab.actorQueuedNoiseTrailing = tab.actorQueuedNoiseTrailing[:0]
-								tab.NoiseTrailing = nil
-							} else {
-								seed = tab.Terminal.ParserCarryState()
-							}
-							tab.Terminal.ResetParserState()
-							resetNow = true
-						}
-					})
-				}
-				return seed
-			},
-			OnOverflowLocked: func(overflow, retainedStart, prevPendingLen int) {
-				tab.pendingOutputBytes = len(tab.PendingOutput)
-				tab.settlePTYBytesLocked(overflow)
-				if resetNow && retainedStart > prevPendingLen {
-					tab.NoiseTrailing = nil
-					tab.actorQueuedNoiseTrailing = tab.actorQueuedNoiseTrailing[:0]
-				}
-			},
-			LogOverflow: func(droppedTotal int) {
-				logging.Warn("PTY output overflow for tab %s: dropped %d bytes (buffer cap %d)", tab.ID, droppedTotal, ptyMaxBufferedBytes)
-			},
-			DropBytesCounter: "pty_output_drop_bytes",
-			DropCounter:      "pty_output_drop",
-		})
-		data := res.Data
-		isChat := m.isChatTab(tab)
-		var activityData []byte
-		activitySeedFromTrim := false
-		if isChat {
-			// The activityData slicing exists only for the chat-tab
-			// ANSI-activity tracker — skip it for non-chat tabs.
-			activityData = data
-			if res.Overflowed {
-				chunkStart := res.PrevPendingLen
-				if res.RetainedStart > chunkStart {
-					dropFromMsg := res.RetainedStart - chunkStart
-					if dropFromMsg >= len(data) {
-						activityData = nil
-					} else {
-						activityData = data[dropFromMsg:]
-					}
-				}
-				// The trim boundary is always parser-clean: retained bytes
-				// begin in text (TrimOverflow only cuts at text/ESC-safe
-				// points, or drops everything and carries the in-flight
-				// sequence into the next append). Seed the new-bytes scan
-				// from text instead of rescanning the retained prefix (up
-				// to the full buffer cap) to reconstruct the activity state
-				// at activityData's interior start. When retained old bytes
-				// do sit ahead of activityData the true interior state may
-				// differ — the error only over-counts visibility
-				// (mid-sequence bytes read as text), the safe direction for
-				// an activity tracker.
-				perf.Count("pty_overflow_carry_seed", 1)
-				activitySeedFromTrim = true
-			}
-		}
-		perf.Count("pty_output_bytes", int64(len(msg.Data)))
-		now := time.Now()
-		tab.LastOutputAt = now
-		if isChat {
-			withMu(&tab.mu, func() {
-				if tab.bootstrapActivity &&
-					!tab.bootstrapLastOutputAt.IsZero() &&
-					now.Sub(tab.bootstrapLastOutputAt) >= bootstrapQuietGap {
-					tab.bootstrapActivity = false
-					tab.bootstrapLastOutputAt = time.Time{}
-				}
-				if activitySeedFromTrim {
-					tab.activityANSIState = ansiActivityText
-				}
-			})
-			hasVisibleOutput := tab.consumeActivityVisibility(activityData)
-			if hasVisibleOutput {
-				withMu(&tab.mu, func() {
-					tab.pendingVisibleOutput = true
-					tab.pendingVisibleSeq++
-				})
-			}
-		}
-		if !tab.FlushScheduled {
-			tab.FlushScheduled = true
-			tab.FlushPendingSince = tab.LastOutputAt
-			quiet, _ := m.flushTiming(tab, m.isActiveTab(msg.WorkspaceID, msg.TabID))
-			tabID := msg.TabID // Capture for closure
-			cmds = append(cmds, common.SafeTick(quiet, func(t time.Time) tea.Msg {
-				return PTYFlush{WorkspaceID: msg.WorkspaceID, TabID: tabID}
-			}))
-		}
+	if tab == nil || tab.isClosed() {
+		return nil
 	}
-	return common.SafeBatch(cmds...)
+	msg.WorkspaceID = wsID
+	var stale bool
+	withMu(&tab.mu, func() {
+		stale = tab.State.ReaderGen != msg.Gen
+	})
+	if stale {
+		logging.Debug("Dropping stale PTYOutput for tab %s: a newer reader already runs", msg.TabID)
+		return nil
+	}
+	m.tracePTYOutput(tab, msg.Data)
+	if detachCmd, consumed := m.handleBackgroundPTYPressure(msg, tab); consumed {
+		return detachCmd
+	}
+	res := m.appendPTYOutput(tab, msg.Data)
+	perf.Count("pty_output_bytes", int64(len(msg.Data)))
+	now := time.Now()
+	tab.LastOutputAt = now
+	if m.isChatTab(tab) {
+		tab.noteChatOutput(res, now)
+	}
+	if tab.FlushScheduled {
+		return nil
+	}
+	tab.FlushScheduled = true
+	tab.FlushPendingSince = tab.LastOutputAt
+	quiet, _ := m.flushTiming(tab, m.isActiveTab(msg.WorkspaceID, msg.TabID))
+	return common.SafeBatch(ptyFlushTick(msg.WorkspaceID, msg.TabID, quiet, false))
 }
 
 // handleBackgroundPTYPressure releases a hidden live view when its buffered
@@ -263,116 +140,65 @@ func (m *Model) handleBackgroundPTYPressure(msg PTYOutput, tab *Tab) (detachCmd 
 
 // updatePTYFlush handles PTYFlush.
 func (m *Model) updatePTYFlush(msg PTYFlush) tea.Cmd {
-	var cmds []tea.Cmd
 	// A flush tick stamped before a workspace rebind carries the old ID; the
 	// exact-key lookup would miss and leave FlushScheduled latched forever.
 	tab, wsID := m.resolveTabForResult(msg.WorkspaceID, msg.TabID, "PTYFlush")
-	if tab != nil && !tab.isClosed() {
-		msg.WorkspaceID = wsID
-		isActive := m.isActiveTab(msg.WorkspaceID, msg.TabID)
-		var catchUp bool
-		withMu(&tab.mu, func() {
-			if !isActive {
-				tab.clearCatchUpLocked()
-			} else {
-				tab.expireCatchUpLocked()
-			}
-			catchUp = isActive && tab.catchUpActiveLocked()
-		})
-		quiet, maxInterval := m.flushTiming(tab, isActive)
-		if delay, deferred := tab.State.FlushGate(time.Now(), quiet, maxInterval); deferred {
-			tabID := msg.TabID
-			cmds = append(cmds, common.SafeTick(delay, func(t time.Time) tea.Msg {
-				return PTYFlush{WorkspaceID: msg.WorkspaceID, TabID: tabID, CatchUp: catchUp}
-			}))
-			return common.SafeBatch(cmds...)
+	if tab == nil || tab.isClosed() {
+		return nil
+	}
+	msg.WorkspaceID = wsID
+	isActive := m.isActiveTab(msg.WorkspaceID, msg.TabID)
+	var catchUp bool
+	withMu(&tab.mu, func() {
+		if !isActive {
+			tab.clearCatchUpLocked()
+		} else {
+			tab.expireCatchUpLocked()
 		}
+		catchUp = isActive && tab.catchUpActiveLocked()
+	})
+	quiet, maxInterval := m.flushTiming(tab, isActive)
+	if delay, deferred := tab.State.FlushGate(time.Now(), quiet, maxInterval); deferred {
+		return common.SafeBatch(ptyFlushTick(msg.WorkspaceID, msg.TabID, delay, catchUp))
+	}
+	if len(tab.PendingOutput) == 0 {
+		return nil
+	}
 
-		if len(tab.PendingOutput) > 0 {
-			var chunk []byte
-			writeOutput := false
-			hasMoreBuffered := false
-			visibleSeq := uint64(0)
-			parserResetPending := false
-			actorWritesPending := 0
-			withMu(&tab.mu, func() {
-				if tab.Terminal != nil {
-					parserResetPending = tab.parserResetPending
-					actorWritesPending = tab.actorWritesPending
-					maxChunk := ptyio.PtyFlushChunkSize
-					if isActive {
-						maxChunk = ptyFlushChunkSizeActive
-					}
-					if catchUp && m.isTabActorReady() {
-						if ptyFlushChunkSizeCatchUp > maxChunk {
-							maxChunk = ptyFlushChunkSizeCatchUp
-						}
-					}
-					if !parserResetPending {
-						chunk = tab.State.TakeFlushChunkLocked(maxChunk)
-						if len(chunk) > 0 {
-							tab.pendingOutputBytes = len(tab.PendingOutput)
-							hasMoreBuffered = len(tab.PendingOutput) > 0
-							visibleSeq = tab.pendingVisibleSeq
-							writeOutput = true
-						}
-					}
-				}
-			})
-			if parserResetPending {
-				if actorWritesPending > 0 && m.isTabActorReady() {
-					tab.FlushScheduled = true
-					tab.FlushPendingSince = time.Now()
-					delay, _ := m.flushTiming(tab, m.isActiveTab(msg.WorkspaceID, msg.TabID))
-					if delay < time.Millisecond {
-						delay = time.Millisecond
-					}
-					tabID := msg.TabID
-					cmds = append(cmds, common.SafeTick(delay, func(t time.Time) tea.Msg {
-						return PTYFlush{WorkspaceID: msg.WorkspaceID, TabID: tabID, CatchUp: catchUp}
-					}))
-					return common.SafeBatch(cmds...)
-				}
-				withMu(&tab.mu, func() {
-					if tab.Terminal != nil {
-						if actorWritesPending > 0 {
-							tab.settlePTYBytesLocked(tab.actorQueuedBytes)
-							tab.actorQueuedBytes = 0
-							tab.actorWriteEpoch++
-							tab.NoiseTrailing = nil
-						}
-						tab.Terminal.ResetParserState()
-						tab.activityANSIState = ansiActivityText
-					}
-					tab.parserResetPending = false
-					tab.actorWritesPending = 0
-					tab.actorQueuedCarry = vterm.ParserCarryState{}
-					tab.actorQueuedNoiseTrailing = tab.actorQueuedNoiseTrailing[:0]
-				})
-			}
-			if writeOutput && len(chunk) > 0 {
-				cmds = append(cmds, m.dispatchFlushChunk(tab, msg, chunk, hasMoreBuffered, visibleSeq, catchUp)...)
-			}
-			var catchUpStillActive bool
-			withMu(&tab.mu, func() {
-				catchUpStillActive = tab.catchUpActiveLocked()
-			})
-			if tab.State.RearmFlush(time.Now(), func() {
-				withMu(&tab.mu, func() {
-					tab.pendingOutputBytes = 0
-				})
-			}) {
-				tabID := msg.TabID
-				quietNext, _ := m.flushTiming(tab, isActive)
-				delay := quietNext
-				if delay < time.Millisecond {
-					delay = time.Millisecond
-				}
-				cmds = append(cmds, common.SafeTick(delay, func(t time.Time) tea.Msg {
-					return PTYFlush{WorkspaceID: msg.WorkspaceID, TabID: tabID, CatchUp: catchUpStillActive}
-				}))
-			}
+	take := m.takeFlushChunk(tab, isActive, catchUp)
+	if take.parserResetPending {
+		if take.actorWritesPending > 0 && m.isTabActorReady() {
+			// The actor still owns writes parsed under the old state; retry
+			// once it has drained them.
+			tab.FlushScheduled = true
+			tab.FlushPendingSince = time.Now()
+			delay, _ := m.flushTiming(tab, isActive)
+			return common.SafeBatch(ptyFlushTick(msg.WorkspaceID, msg.TabID, max(delay, time.Millisecond), catchUp))
 		}
+		tab.finishParserReset(take.actorWritesPending)
+	}
+	var cmds []tea.Cmd
+	if len(take.chunk) > 0 {
+		cmds = m.dispatchFlushChunk(tab, msg, take.chunk, take.hasMoreBuffered, take.visibleSeq, catchUp)
+	}
+	var catchUpStillActive bool
+	withMu(&tab.mu, func() {
+		catchUpStillActive = tab.catchUpActiveLocked()
+	})
+	if tab.State.RearmFlush(time.Now(), func() {
+		withMu(&tab.mu, func() {
+			tab.pendingOutputBytes = 0
+		})
+	}) {
+		delay, _ := m.flushTiming(tab, isActive)
+		cmds = append(cmds, ptyFlushTick(msg.WorkspaceID, msg.TabID, max(delay, time.Millisecond), catchUpStillActive))
 	}
 	return common.SafeBatch(cmds...)
+}
+
+// ptyFlushTick schedules the next flush attempt for a tab.
+func ptyFlushTick(wsID string, tabID TabID, delay time.Duration, catchUp bool) tea.Cmd {
+	return common.SafeTick(delay, func(time.Time) tea.Msg {
+		return PTYFlush{WorkspaceID: wsID, TabID: tabID, CatchUp: catchUp}
+	})
 }
