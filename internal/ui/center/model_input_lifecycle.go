@@ -173,23 +173,7 @@ func (m *Model) updatePtyTabReattachResult(msg ptyTabReattachResult) (*Model, te
 	// blocked write has returned).
 	tab.joinRetiredInputWriters()
 
-	if tab.Terminal != nil && msg.Agent.Terminal != nil {
-		agentTerm := msg.Agent.Terminal
-		workspaceID := wsID
-		tabID := tab.ID
-		gen := inputGen
-		tab.Terminal.SetResponseWriter(func(data []byte) {
-			if len(data) == 0 || agentTerm == nil {
-				return
-			}
-			if err := agentTerm.SendString(string(data)); err != nil {
-				logging.Error("Response write failed for tab %s: %v", tabID, err)
-				if m.msgSink != nil {
-					m.msgSink(TabInputFailed{TabID: tabID, WorkspaceID: workspaceID, Err: err, Gen: gen})
-				}
-			}
-		})
-	}
+	m.installResponseWriter(tab, msg.Agent.Terminal, wsID, inputGen)
 
 	m.resizePTY(tab, rows, cols)
 
