@@ -24,7 +24,7 @@ func TestActivityContract_ReattachBootstrapSuppressedThenRealOutputMarksActive(t
 
 	tab.Terminal.Write([]byte("bootstrap prompt\n"))
 	tab.mu.Lock()
-	_, _, _ = m.noteVisibleActivityLocked(tab, false, 1)
+	_, _ = m.noteVisibleActivityLocked(tab, false, 1)
 	first := tab.lastVisibleOutput
 	tab.mu.Unlock()
 	if !first.IsZero() {
@@ -40,7 +40,7 @@ func TestActivityContract_ReattachBootstrapSuppressedThenRealOutputMarksActive(t
 
 	tab.Terminal.Write([]byte("real response\n"))
 	tab.mu.Lock()
-	_, _, _ = m.noteVisibleActivityLocked(tab, false, seq)
+	_, _ = m.noteVisibleActivityLocked(tab, false, seq)
 	second := tab.lastVisibleOutput
 	tab.mu.Unlock()
 	if second.IsZero() {
@@ -69,7 +69,7 @@ func TestActivityContract_TypingEchoSuppressedButRealOutputAfterWindowCounts(t *
 	recordLocalInputEchoWindow(tab, "é", now)
 	tab.Terminal.Write([]byte("é"))
 	tab.mu.Lock()
-	_, _, _ = m.noteVisibleActivityLocked(tab, false, 1)
+	_, _ = m.noteVisibleActivityLocked(tab, false, 1)
 	echoVisible := tab.lastVisibleOutput
 	tab.mu.Unlock()
 	if !echoVisible.IsZero() {
@@ -85,7 +85,7 @@ func TestActivityContract_TypingEchoSuppressedButRealOutputAfterWindowCounts(t *
 
 	tab.Terminal.Write([]byte("\nagent: done\n"))
 	tab.mu.Lock()
-	_, _, _ = m.noteVisibleActivityLocked(tab, false, seq)
+	_, _ = m.noteVisibleActivityLocked(tab, false, seq)
 	finalVisible := tab.lastVisibleOutput
 	tab.mu.Unlock()
 	if finalVisible.IsZero() {
@@ -111,7 +111,7 @@ func TestActivityContract_BracketedPasteDoesNotSuppressImmediateRealOutput(t *te
 	recordLocalInputEchoWindow(tab, "\x1b[200~pasted prompt\r\x1b[201~", now)
 	tab.Terminal.Write([]byte("agent: ready\n"))
 	tab.mu.Lock()
-	_, _, _ = m.noteVisibleActivityLockedWithOutput(tab, false, 1, []byte("agent: ready\n"))
+	_, _ = m.noteVisibleActivityLockedWithOutput(tab, false, 1, []byte("agent: ready\n"))
 	visibleAt := tab.lastVisibleOutput
 	echoAt := tab.lastUserInputAt
 	promptAt := tab.lastPromptInputAt
@@ -147,7 +147,7 @@ func TestActivityContract_SubmittedBracketedPasteEchoSuppressesPromptEchoActivit
 	tab.Terminal.Write([]byte("\r\x1b[Kfirst\r\nsecond"))
 	tab.mu.Lock()
 	expectedDigest := visibleScreenDigest(tab.Terminal)
-	_, _, _ = m.noteVisibleActivityLockedWithOutput(tab, false, 1, []byte("\r\x1b[Kfirst\r\nsecond"))
+	_, _ = m.noteVisibleActivityLockedWithOutput(tab, false, 1, []byte("\r\x1b[Kfirst\r\nsecond"))
 	visibleAt := tab.lastVisibleOutput
 	pending := tab.pendingVisibleOutput
 	echoAt := tab.lastUserInputAt
@@ -177,7 +177,7 @@ func TestActivityContract_SubmittedBracketedPasteEchoSuppressesPromptEchoActivit
 	tab.pendingVisibleOutput = true
 	tab.pendingVisibleSeq++
 	seq := tab.pendingVisibleSeq
-	_, _, _ = m.noteVisibleActivityLockedWithOutput(tab, false, seq, []byte("\nagent: ready\n"))
+	_, _ = m.noteVisibleActivityLockedWithOutput(tab, false, seq, []byte("\nagent: ready\n"))
 	visibleAt = tab.lastVisibleOutput
 	tab.mu.Unlock()
 	if visibleAt.IsZero() {
@@ -203,7 +203,7 @@ func TestActivityContract_PromptOnlyBracketedPasteSuppressesPromptEchoActivity(t
 	recordLocalInputEchoWindow(tab, "\x1b[200~wrapped prompt\x1b[201~", now)
 	tab.Terminal.Write([]byte("wrapped prompt"))
 	tab.mu.Lock()
-	_, _, _ = m.noteVisibleActivityLocked(tab, false, 1)
+	_, _ = m.noteVisibleActivityLocked(tab, false, 1)
 	visibleAt := tab.lastVisibleOutput
 	echoAt := tab.lastUserInputAt
 	promptAt := tab.lastPromptInputAt

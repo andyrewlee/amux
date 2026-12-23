@@ -89,7 +89,7 @@ func (m *Model) updatePtyTabReattachResult(msg ptyTabReattachResult) (*Model, te
 		}
 		return m, nil
 	}
-	if superseded, _ := m.reattachSuperseded(tab, msg.Epoch); superseded {
+	if m.reattachSuperseded(tab, msg.Epoch) {
 		// A newer reattach has started since this one was dispatched — possible
 		// once the stall sweep releases a lock. Applying this result would
 		// overwrite the newer attempt's agent with a stale one and leak the tmux
@@ -205,7 +205,7 @@ func (m *Model) updatePtyTabReattachFailed(msg ptyTabReattachFailed) (*Model, te
 	if tab == nil {
 		return m, nil
 	}
-	if superseded, _ := m.reattachSuperseded(tab, msg.Epoch); superseded {
+	if m.reattachSuperseded(tab, msg.Epoch) {
 		// A newer attempt owns the tab now; this one's failure says nothing
 		// about it and must not release its lock or toast over it.
 		return m, nil
@@ -238,20 +238,20 @@ func (m *Model) updatePtyTabReattachFailed(msg ptyTabReattachFailed) (*Model, te
 }
 
 // reattachSuperseded reports whether a reattach outcome belongs to an attempt
-// that a newer one has already replaced, along with the tab's current epoch.
+// that a newer one has already replaced.
 //
 // Epoch 0 means the outcome predates epoch tracking (or came from a tab that
 // never took the lock through beginReattachLocked); such an outcome is applied
 // as before rather than dropped, so the guard can only ever reject a message it
 // can positively identify as stale.
-func (m *Model) reattachSuperseded(tab *Tab, epoch uint64) (bool, uint64) {
+func (m *Model) reattachSuperseded(tab *Tab, epoch uint64) bool {
 	current := withMuVal(&tab.mu, func() uint64 {
 		return tab.reattachEpochLocked()
 	})
 	if epoch == 0 {
-		return false, current
+		return false
 	}
-	return epoch != current, current
+	return epoch != current
 }
 
 // SweepStalledReattaches releases reattach locks whose outcome never arrived.

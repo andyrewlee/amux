@@ -25,7 +25,7 @@ func TestNoteVisibleActivityLocked_StaleVisibleSeqKeepsPendingFlag(t *testing.T)
 	tab.mu.Lock()
 	tab.activityDigest = visibleScreenDigest(tab.Terminal)
 	tab.activityDigestInit = true
-	_, _, _ = m.noteVisibleActivityLocked(tab, false, 1)
+	_, _ = m.noteVisibleActivityLocked(tab, false, 1)
 	pending := tab.pendingVisibleOutput
 	tab.mu.Unlock()
 
@@ -62,7 +62,7 @@ func TestNoteVisibleActivityLocked_ScrolledViewportStillDetectsLiveOutput(t *tes
 	tab.pendingVisibleOutput = true
 	tab.pendingVisibleSeq = 2
 	before := tab.lastVisibleOutput
-	_, _, _ = m.noteVisibleActivityLocked(tab, false, 2)
+	_, _ = m.noteVisibleActivityLocked(tab, false, 2)
 	after := tab.lastVisibleOutput
 	tab.mu.Unlock()
 
@@ -96,7 +96,7 @@ func TestNoteVisibleActivityLocked_SuppressesBootstrapOutputAfterReattach(t *tes
 	term.Write([]byte("bootstrap\n"))
 	expectedDigest := visibleScreenDigest(term)
 	tab.mu.Lock()
-	_, _, tagged := m.noteVisibleActivityLocked(tab, false, 1)
+	_, tagged := m.noteVisibleActivityLocked(tab, false, 1)
 	last := tab.lastVisibleOutput
 	pending := tab.pendingVisibleOutput
 	digest := tab.activityDigest
@@ -133,7 +133,7 @@ func TestNoteVisibleActivityLocked_RecordsWhenBootstrapInactive(t *testing.T) {
 
 	term.Write([]byte("real-output\n"))
 	tab.mu.Lock()
-	_, _, _ = m.noteVisibleActivityLocked(tab, false, 1)
+	_, _ = m.noteVisibleActivityLocked(tab, false, 1)
 	last := tab.lastVisibleOutput
 	tab.mu.Unlock()
 
@@ -163,7 +163,7 @@ func TestNoteVisibleActivityLocked_SubmittedPasteSuppressionDoesNotLeakOnInvisib
 	expectedDigest := visibleScreenDigest(term)
 
 	tab.mu.Lock()
-	_, _, tagged := m.noteVisibleActivityLockedWithOutput(tab, true, 1, rawEcho)
+	_, tagged := m.noteVisibleActivityLockedWithOutput(tab, true, 1, rawEcho)
 	last := tab.lastVisibleOutput
 	pending := tab.pendingVisibleOutput
 	digest := tab.activityDigest
@@ -183,7 +183,7 @@ func TestNoteVisibleActivityLocked_SubmittedPasteSuppressionDoesNotLeakOnInvisib
 	}
 
 	tab.mu.Lock()
-	_, _, tagged = m.noteVisibleActivityLockedWithOutput(tab, false, 1, []byte("\x1b[?25l"))
+	_, tagged = m.noteVisibleActivityLockedWithOutput(tab, false, 1, []byte("\x1b[?25l"))
 	last = tab.lastVisibleOutput
 	pending = tab.pendingVisibleOutput
 	tab.mu.Unlock()

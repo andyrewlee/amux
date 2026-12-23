@@ -288,10 +288,6 @@ func RunGitRawStdinCtx(ctx context.Context, dir string, stdin []byte, args ...st
 	return stdout.Bytes(), nil
 }
 
-func gitCommandContextErrorWithKill(ctx context.Context, runErr error, args []string, killedByContext bool) error {
-	return gitCommandContextErrorWithKillForGOOS(ctx, runtime.GOOS, runErr, args, killedByContext)
-}
-
 func gitAllowFailureCommandContextErrorWithKill(
 	ctx context.Context,
 	runErr error,
@@ -320,12 +316,11 @@ func gitAllowFailureCommandContextErrorWithKillForGOOS(
 	if stdoutLen > 0 && isAmbiguousWindowsAllowFailureCanceledExit(ctx, goos, runErr, killedByContext) {
 		return nil
 	}
-	return gitCommandContextErrorWithKillForGOOS(ctx, goos, runErr, args, killedByContext)
+	return gitCommandContextErrorWithKill(ctx, runErr, args, killedByContext)
 }
 
-func gitCommandContextErrorWithKillForGOOS(
+func gitCommandContextErrorWithKill(
 	ctx context.Context,
-	goos string,
 	runErr error,
 	args []string,
 	killedByContext bool,

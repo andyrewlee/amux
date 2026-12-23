@@ -107,7 +107,7 @@ func (fp *FilePicker) renderLines() []string {
 		}
 
 		line := cursor + style.Render(name)
-		fp.addRowHit(i, lineIndex, line)
+		fp.addRowHit(i, lineIndex)
 		lines = append(lines, line)
 	}
 
@@ -181,7 +181,7 @@ func (fp *FilePicker) renderButtonsLine(baseLine int) string {
 	return strings.Join(parts, "  ")
 }
 
-func (fp *FilePicker) addRowHit(index, lineIndex int, line string) {
+func (fp *FilePicker) addRowHit(index, lineIndex int) {
 	width := filePickerContentWidth
 	if width <= 0 {
 		return

@@ -63,7 +63,7 @@ func neutralizeGitArgs(ctx context.Context, dir string, args []string) ([]string
 	if len(args) == 0 || args[0] == "config" {
 		return args, nil
 	}
-	overrides, err := neutralizingFilterArgs(ctx, dir)
+	overrides, err := neutralizingFilterArgs(dir)
 	if err != nil {
 		return nil, err
 	}
@@ -78,7 +78,7 @@ func neutralizeGitArgs(ctx context.Context, dir string, args []string) ([]string
 // that disable each one. The enumeration runs on its own bounded context —
 // a caller ctx about to expire must not mislabel the real command's error
 // (and a 5s local config read can't hold a canceled caller hostage).
-func neutralizingFilterArgs(ctx context.Context, dir string) ([]string, error) {
+func neutralizingFilterArgs(dir string) ([]string, error) {
 	gitdir, commondir := repoGitDirs(dir)
 	if gitdir == "" {
 		return nil, nil // not a repository — nothing repo-configured exists

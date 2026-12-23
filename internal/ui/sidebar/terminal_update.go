@@ -199,7 +199,7 @@ func (m *TerminalModel) handlePaste(msg tea.PasteMsg) (*TerminalModel, tea.Cmd) 
 		tabID = tab.ID
 	}
 	if res := m.admitSidebarInput(ts, tabID, bracketedText, "paste"); res == sidebarInputRejectedFull {
-		m.surfaceSidebarInputRejection(ts, tabID, "input queue full")
+		m.surfaceSidebarInputRejection("input queue full")
 	} else if res == sidebarInputAdmitted {
 		logging.Debug("Sidebar terminal pasted %d bytes via bracketed paste", len(text))
 	}
@@ -272,7 +272,7 @@ func (m *TerminalModel) handleKeyPress(msg tea.KeyPressMsg) (*TerminalModel, tea
 			tabID = tab.ID
 		}
 		if res := m.admitSidebarInput(ts, tabID, string(input), "key"); res == sidebarInputRejectedFull {
-			m.surfaceSidebarInputRejection(ts, tabID, "input queue full")
+			m.surfaceSidebarInputRejection("input queue full")
 		}
 	}
 	return m, nil

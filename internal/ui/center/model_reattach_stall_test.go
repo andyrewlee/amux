@@ -266,7 +266,7 @@ func TestZeroEpochResultStillApplies(t *testing.T) {
 	tab.Workspace = ws
 	m.tabs.ByWorkspace[string(ws.ID())] = []*Tab{tab}
 
-	if superseded, _ := m.reattachSuperseded(tab, 0); superseded {
+	if m.reattachSuperseded(tab, 0) {
 		t.Fatal("expected a zero epoch to be treated as untracked, not stale")
 	}
 }

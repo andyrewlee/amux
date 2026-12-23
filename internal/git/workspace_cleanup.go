@@ -184,7 +184,7 @@ func repoPathForWorkspaceCleanupUnregister(
 		}
 		_, adminDir, err := worktreeAdminDirForWorkspace(ctx, candidate, workspacePath)
 		if err != nil {
-			if canSkipUnregisterRetry(candidate, err) {
+			if canSkipUnregisterRetry(err) {
 				continue
 			}
 			return "", err
@@ -196,8 +196,8 @@ func repoPathForWorkspaceCleanupUnregister(
 	return state.RepoPath, nil
 }
 
-func canSkipUnregisterRetry(repoPath string, err error) bool {
-	return err != nil && errors.Is(err, errWorkspaceCleanupRepoUnavailable)
+func canSkipUnregisterRetry(err error) bool {
+	return errors.Is(err, errWorkspaceCleanupRepoUnavailable)
 }
 
 func isRegisteredWorktreeCtx(ctx context.Context, repoPath, workspacePath string) (bool, error) {

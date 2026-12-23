@@ -258,11 +258,10 @@ func (v *VTerm) transitionTrackedAltScreenCapture(lines [][]Cell) (int, [][]Cell
 	if len(lines) == 0 || !v.altCapture.tracked || v.altCapture.frameLen <= 0 {
 		return 0, nil, false
 	}
-	captureStart, captureEnd, dropStart, oldLines, ok := v.trackedAltScreenCapture()
+	captureEnd, dropStart, oldLines, ok := v.trackedAltScreenCapture()
 	if !ok {
 		return 0, nil, false
 	}
-	_ = captureStart
 
 	overlap := frameShiftOverlap(oldLines, lines)
 	minLen := len(oldLines)
@@ -316,23 +315,23 @@ func (v *VTerm) transitionTrackedAltScreenCapture(lines [][]Cell) (int, [][]Cell
 	return removed, removedRows, true
 }
 
-func (v *VTerm) trackedAltScreenCapture() (int, int, int, [][]Cell, bool) {
+func (v *VTerm) trackedAltScreenCapture() (captureEnd, dropStart int, lines [][]Cell, ok bool) {
 	if v.altCapture.frameLen <= 0 || !v.altCapture.tracked {
-		return 0, 0, 0, nil, false
+		return 0, 0, nil, false
 	}
 	if v.altCapture.dropLen <= 0 || v.altCapture.dropLen > v.altCapture.frameLen {
 		v.altCapture.resetInvalid("drop length out of range")
-		return 0, 0, 0, nil, false
+		return 0, 0, nil, false
 	}
 	total := v.altCapture.frameLen + v.altCapture.endOffset
 	if len(v.Scrollback) < total {
 		v.altCapture.resetInvalid("scrollback shrank below tracked frame")
-		return 0, 0, 0, nil, false
+		return 0, 0, nil, false
 	}
 	captureStart := len(v.Scrollback) - total
-	captureEnd := captureStart + v.altCapture.frameLen
-	dropStart := captureEnd - v.altCapture.dropLen
-	return captureStart, captureEnd, dropStart, v.Scrollback[captureStart:captureEnd], true
+	captureEnd = captureStart + v.altCapture.frameLen
+	dropStart = captureEnd - v.altCapture.dropLen
+	return captureEnd, dropStart, v.Scrollback[captureStart:captureEnd], true
 }
 
 // dedupScrollUpTrailing removes scrollUp lines from the scrollback that

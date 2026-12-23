@@ -14,7 +14,7 @@ const (
 	bootstrapQuietGap            = tabActiveWindow
 )
 
-func (m *Model) noteVisibleActivityLocked(tab *Tab, hasMoreBuffered bool, visibleSeq uint64) (string, int64, bool) {
+func (m *Model) noteVisibleActivityLocked(tab *Tab, hasMoreBuffered bool, visibleSeq uint64) (string, bool) {
 	return m.noteVisibleActivityLockedWithOutput(tab, hasMoreBuffered, visibleSeq, nil)
 }
 
@@ -133,15 +133,15 @@ func (m *Model) noteVisibleActivityLockedWithOutput(
 	hasMoreBuffered bool,
 	visibleSeq uint64,
 	output []byte,
-) (string, int64, bool) {
+) (string, bool) {
 	if tab == nil || tab.Terminal == nil || tab.DiffViewer != nil {
 		if tab != nil {
 			tab.pendingVisibleOutput = false
 		}
-		return "", 0, false
+		return "", false
 	}
 	if !tab.pendingVisibleOutput {
-		return "", 0, false
+		return "", false
 	}
 
 	now := time.Now()
@@ -153,7 +153,7 @@ func (m *Model) noteVisibleActivityLockedWithOutput(
 		// first post-window flush re-evaluates the accumulated change.
 		consumeSubmittedPasteEchoLocked(tab, output)
 		tab.pendingVisibleOutput = true
-		return "", 0, false
+		return "", false
 	}
 
 	digest := visibleScreenDigest(tab.Terminal)
@@ -163,7 +163,7 @@ func (m *Model) noteVisibleActivityLockedWithOutput(
 		tab.activityDigest = digest
 		tab.activityDigestInit = true
 		tab.pendingVisibleOutput = nextPending
-		return "", 0, false
+		return "", false
 	}
 
 	if tab.bootstrapActivity {
@@ -172,13 +172,13 @@ func (m *Model) noteVisibleActivityLockedWithOutput(
 		tab.activityDigest = digest
 		tab.activityDigestInit = true
 		tab.pendingVisibleOutput = nextPending
-		return "", 0, false
+		return "", false
 	}
 	if consumeSubmittedPasteEchoLocked(tab, output) {
 		tab.activityDigest = digest
 		tab.activityDigestInit = true
 		tab.pendingVisibleOutput = nextPending
-		return "", 0, false
+		return "", false
 	}
 	tab.activityDigest = digest
 	tab.activityDigestInit = true
@@ -190,13 +190,13 @@ func (m *Model) noteVisibleActivityLockedWithOutput(
 		sessionName = tab.Agent.Session
 	}
 	if sessionName == "" {
-		return "", 0, false
+		return "", false
 	}
 	if now.Sub(tab.lastActivityTagAt) < activityTagThrottle {
-		return "", 0, false
+		return "", false
 	}
 	tab.lastActivityTagAt = now
-	return sessionName, now.UnixMilli(), true
+	return sessionName, true
 }
 
 func visibleScreenDigest(term *vterm.VTerm) uint64 {

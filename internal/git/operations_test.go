@@ -364,9 +364,8 @@ func TestGitCommandContextErrorForWindowsWithoutKillDoesNotMapTimeout(t *testing
 	defer cancel()
 	<-ctx.Done()
 
-	ctxErr := gitCommandContextErrorWithKillForGOOS(
+	ctxErr := gitCommandContextErrorWithKill(
 		ctx,
-		"windows",
 		err,
 		[]string{"diff", "--no-index", "--no-color", "--", left, right},
 		false,
@@ -399,9 +398,8 @@ func TestGitCommandContextErrorForWindowsMapsKilledExitOne(t *testing.T) {
 	defer cancel()
 	<-ctx.Done()
 
-	ctxErr := gitCommandContextErrorWithKillForGOOS(
+	ctxErr := gitCommandContextErrorWithKill(
 		ctx,
-		"windows",
 		err,
 		[]string{"diff", "--no-index", "--no-color", "--", left, right},
 		true,

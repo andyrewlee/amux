@@ -305,17 +305,16 @@ func (m *TerminalModel) helpLinesForLayout(width int) []string {
 	return helpLines
 }
 
-func (m *TerminalModel) terminalViewportSize() (int, int, []string) {
+func (m *TerminalModel) terminalViewportSize() (int, int) {
 	width := m.width
 	if width < 1 {
 		width = 1
 	}
-	helpLines := m.helpLinesForLayout(width)
-	height := m.height - tabBarHeight - statusLineReserve - len(helpLines)
+	height := m.height - tabBarHeight - statusLineReserve - len(m.helpLinesForLayout(width))
 	if height < 1 {
 		height = 1
 	}
-	return width, height, helpLines
+	return width, height
 }
 
 func (m *TerminalModel) refreshTerminalSize() {
@@ -409,7 +408,7 @@ func (m *TerminalModel) TerminalOrigin() (int, int) {
 
 // TerminalSize returns the terminal render size.
 func (m *TerminalModel) TerminalSize() (int, int) {
-	width, height, _ := m.terminalViewportSize()
+	width, height := m.terminalViewportSize()
 	return width, height
 }
 

@@ -14,7 +14,7 @@ import (
 
 // terminalContentSize returns the terminal content dimensions (excluding tab bar)
 func (m *TerminalModel) terminalContentSize() (int, int) {
-	termWidth, termHeight, _ := m.terminalViewportSize()
+	termWidth, termHeight := m.terminalViewportSize()
 	if termWidth < 10 {
 		termWidth = 10
 	}
@@ -280,6 +280,6 @@ func (m *TerminalModel) SendToTerminal(s string) {
 		tabID = tab.ID
 	}
 	if res := m.admitSidebarInput(ts, tabID, s, "direct send"); res == sidebarInputRejectedFull {
-		m.surfaceSidebarInputRejection(ts, tabID, "input queue full")
+		m.surfaceSidebarInputRejection("input queue full")
 	}
 }

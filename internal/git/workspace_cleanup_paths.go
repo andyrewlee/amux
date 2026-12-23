@@ -122,16 +122,6 @@ func managedWorkspacesRootAliases() []string {
 	return result
 }
 
-// pathWithinManagedRoot returns candidate's path relative to root when it is
-// strictly nested under root (the root itself does not count).
-func pathWithinManagedRoot(root, candidate string) (string, bool) {
-	rel, inside := data.PathWithin(root, candidate)
-	if !inside || rel == "." {
-		return "", false
-	}
-	return rel, true
-}
-
 func isGitContextError(err error) bool {
 	return errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled)
 }
@@ -177,7 +167,7 @@ func removeWorkspacePathWithContext(ctx context.Context, workspacePath string) e
 	// the removal. Targets outside the managed root (worktree admin dirs)
 	// are checked by their callers, which know the trusted boundary.
 	for _, alias := range managedWorkspacesRootAliases() {
-		if _, inside := pathWithinManagedRoot(alias, workspacePath); inside {
+		if data.PathStrictlyWithin(alias, workspacePath) {
 			if err := lstatNoSymlinkComponents(alias, workspacePath); err != nil {
 				return err
 			}

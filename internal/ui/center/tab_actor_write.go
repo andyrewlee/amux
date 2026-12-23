@@ -34,7 +34,7 @@ func (m *Model) handleWriteOutput(ev tabEvent) {
 			// statement: a panic in the post-apply window must still read
 			// "accounting consumed", or reconcile decrements a second time.
 			tab.actorApplyInFlight = true
-			filteredLen, filterApplied, suppressRedraw, requestFlush, tagSessionName, _, pendingClip, pendingBell, initialTask, taskGen = m.applyActorWriteLocked(tab, ev, processedBytes)
+			filteredLen, filterApplied, suppressRedraw, requestFlush, tagSessionName, pendingClip, pendingBell, initialTask, taskGen = m.applyActorWriteLocked(tab, ev, processedBytes)
 		}
 	})
 	if staleWrite {
@@ -105,7 +105,7 @@ func (m *Model) handleWriteOutput(ev tabEvent) {
 // whether a follow-up flush is needed, the activity tag to publish, and any
 // clipboard payload captured from an OSC 52 write (to be drained off the lock)
 // plus the pending-bell flag for the same off-lock drain.
-func (m *Model) applyActorWriteLocked(tab *Tab, ev tabEvent, processedBytes int) (filteredLen int, filterApplied, suppressRedraw, requestFlush bool, tagSessionName string, tagTimestamp int64, pendingClip []byte, pendingBell bool, initialTask string, taskGen uint64) {
+func (m *Model) applyActorWriteLocked(tab *Tab, ev tabEvent, processedBytes int) (filteredLen int, filterApplied, suppressRedraw, requestFlush bool, tagSessionName string, pendingClip []byte, pendingBell bool, initialTask string, taskGen uint64) {
 	// Consume the enqueue accounting first: once the apply starts, this event
 	// owns nothing — reconcileActorEventPanic treats "apply started" as
 	// settled, so a panic mid-write cannot leak a phantom pending count.
@@ -148,13 +148,13 @@ func (m *Model) applyActorWriteLocked(tab *Tab, ev tabEvent, processedBytes int)
 	}
 	// Activity state intentionally tracks visible terminal mutations only.
 	// Noise-only chunks are filtered above and must not update activity tags.
-	tagSessionName, tagTimestamp, _ = m.noteVisibleActivityLockedWithOutput(tab, ev.hasMoreBuffered, ev.visibleSeq, output)
+	tagSessionName, _ = m.noteVisibleActivityLockedWithOutput(tab, ev.hasMoreBuffered, ev.visibleSeq, output)
 	catchUpBefore, catchUpAfter := tab.settlePTYBytesLocked(processedBytes)
 	suppressRedraw = catchUpBefore && catchUpAfter
 	if tab.actorWritesPending == 0 {
 		requestFlush = finalizeActorWriteLocked(tab)
 	}
-	return filteredLen, filterApplied, suppressRedraw, requestFlush, tagSessionName, tagTimestamp, pendingClip, pendingBell, initialTask, taskGen
+	return filteredLen, filterApplied, suppressRedraw, requestFlush, tagSessionName, pendingClip, pendingBell, initialTask, taskGen
 }
 
 // enqueueActorWrite optimistically advances the actor-write accounting for a

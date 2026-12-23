@@ -132,7 +132,7 @@ func TestTrackedAltScreenCaptureResetInvalidOnDropLenOutOfRange(t *testing.T) {
 	vt.altCapture.dropLen = vt.altCapture.frameLen + 1
 	snap := snapshotScrollback(vt)
 
-	_, _, _, oldLines, ok := vt.trackedAltScreenCapture()
+	_, _, oldLines, ok := vt.trackedAltScreenCapture()
 
 	if ok {
 		t.Fatalf("expected tracked capture lookup to fail on invalid dropLen")
@@ -154,7 +154,7 @@ func TestTrackedAltScreenCaptureResetInvalidOnShrunkScrollback(t *testing.T) {
 	vt.Scrollback = vt.Scrollback[:total-1]
 	snap := snapshotScrollback(vt)
 
-	_, _, _, oldLines, ok := vt.trackedAltScreenCapture()
+	_, _, oldLines, ok := vt.trackedAltScreenCapture()
 
 	if ok {
 		t.Fatalf("expected tracked capture lookup to fail on shrunk scrollback")

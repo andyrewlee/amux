@@ -144,7 +144,7 @@ func cleanupUnregisterStep(r *workspaceCleanupRun) (workspaceCleanupPhase, error
 		r.state.RepoPath = unregisterRepoPath
 	}
 	if err := ops.unregisterWorktreeCtx(r.ctx, unregisterRepoPath, r.workspacePath); err != nil {
-		if !canSkipUnregisterRetry(unregisterRepoPath, err) {
+		if !canSkipUnregisterRetry(err) {
 			return cleanupPhaseDone, err
 		}
 	} else {

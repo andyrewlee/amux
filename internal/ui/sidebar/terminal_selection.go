@@ -273,7 +273,7 @@ func (m *TerminalModel) screenToTerminal(screenX, screenY int) (termX, termY int
 		inBounds = termX >= 0 && termX < ts.VTerm.Width && termY >= 0 && termY < ts.VTerm.Height
 	} else {
 		// Fallback if no terminal
-		width, height, _ := m.terminalViewportSize()
+		width, height := m.terminalViewportSize()
 		inBounds = termX >= 0 && termX < width && termY >= 0 && termY < height
 	}
 	return termX, termY, inBounds

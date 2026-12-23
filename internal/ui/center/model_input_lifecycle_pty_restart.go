@@ -36,7 +36,7 @@ func (m *Model) updatePTYStopped(msg PTYStopped) tea.Cmd {
 				tab.Terminal.Write(trailing)
 				flushDone()
 				perf.Count("pty_flush_bytes", int64(len(trailing)))
-				tagSessionName, _, _ = m.noteVisibleActivityLocked(tab, false, tab.pendingVisibleSeq)
+				tagSessionName, _ = m.noteVisibleActivityLocked(tab, false, tab.pendingVisibleSeq)
 			}
 		})
 		if tagSessionName != "" {

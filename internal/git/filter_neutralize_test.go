@@ -152,7 +152,7 @@ func TestNeutralize_GlobalFilterNotNeutralized(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	args, err := neutralizingFilterArgs(context.Background(), root)
+	args, err := neutralizingFilterArgs(root)
 	if err != nil {
 		t.Fatalf("neutralizingFilterArgs: %v", err)
 	}

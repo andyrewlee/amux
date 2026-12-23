@@ -3,6 +3,8 @@ package git
 import (
 	"path/filepath"
 	"strings"
+
+	"github.com/andyrewlee/amux/internal/data"
 )
 
 func isLegacyManagedWorkspacePathForRepo(repoPath, workspacePath string) bool {
@@ -20,7 +22,7 @@ func isLegacyManagedWorkspacePathForRepo(repoPath, workspacePath string) bool {
 		for repoSegment := range repoSegments {
 			repoRoot := filepath.Join(workspaceRoot, repoSegment)
 			for _, alias := range comparablePaths(workspacePath) {
-				if _, ok := pathWithinManagedRoot(repoRoot, alias); ok {
+				if data.PathStrictlyWithin(repoRoot, alias) {
 					return true
 				}
 			}

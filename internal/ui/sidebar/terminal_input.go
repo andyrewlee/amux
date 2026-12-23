@@ -244,7 +244,7 @@ func failSidebarInput(ts *TerminalState, m *TerminalModel, w *sidebarInputWriter
 // surfaceSidebarInputRejection emits the visible warning for a refused user
 // input — the rejection is decided synchronously on Update, so a toast is
 // posted straight back through the sink; the binding stays healthy.
-func (m *TerminalModel) surfaceSidebarInputRejection(ts *TerminalState, tabID TerminalTabID, reason string) {
+func (m *TerminalModel) surfaceSidebarInputRejection(reason string) {
 	if m.msgSink == nil {
 		return
 	}

@@ -122,16 +122,12 @@ func (p *Parser) executeDECRQM() {
 	}
 
 	for _, param := range p.params {
-		status := 0
-		switch param {
-		case 2026:
+		status := 0 // mode not recognized
+		if param == 2026 {
+			status = 2 // reset
 			if p.vt.syncActive {
-				status = 1
-			} else {
-				status = 2
+				status = 1 // set
 			}
-		default:
-			status = 0
 		}
 		response := fmt.Sprintf("\x1b[?%d;%d$y", param, status)
 		p.vt.respond([]byte(response))
