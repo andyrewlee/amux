@@ -192,7 +192,7 @@ type App struct {
 	// the currently-open instance. A bound result whose seq no longer matches
 	// dialogOpenSeq is stale (its dialog was replaced) and is dropped.
 	// dialogSlot is the checked control state around the seq pair (see
-	// app_dialog_handoff_state.go's dialog-slot machine).
+	// app_dialog_slot_state.go's dialog-slot machine).
 	dialogSeq     int
 	dialogOpenSeq int
 	dialogSlot    dialogSlotState

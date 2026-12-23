@@ -129,7 +129,7 @@ type Model struct {
 	marked map[string]bool
 
 	// Loading state. workspaceOps holds one lifecycle-machine entry per root
-	// that is Creating or Busy (see dashboard_state.go) — presence is
+	// that is Creating or Busy (see workspace_op_state.go) — presence is
 	// non-Idle, so the spinner derivation below can never desync from a
 	// leaked entry the way two parallel maps could.
 	workspaceOps  map[string]workspaceOpEntry // root -> lifecycle machine state + payload
