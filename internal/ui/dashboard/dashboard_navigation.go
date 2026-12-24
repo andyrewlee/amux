@@ -130,10 +130,10 @@ func (m *Model) resolveCursorAfterRebuild(prevCursor int, selectedID string) {
 		return
 	}
 	// The selected workspace is gone. Remember its ID for the next few loads:
-	// shelve removes the live row immediately but only re-renders it as a
-	// shelved row once the projects reload lands — pending lets that row
-	// re-take the cursor instead of stranding it on the predecessor. Deletes
-	// never reappear, so the pending ID simply expires within the bound.
+	// a row can drop out of one snapshot and return in the next, and pending
+	// lets it re-take the cursor instead of stranding it on the predecessor.
+	// (Shelve and restore do not rely on this: the app keeps their row in
+	// every snapshot.) Deletes never reappear, so the ID simply expires.
 	m.armPendingSelection(selectedID)
 	// Land on the nearest selectable row strictly
 	// ABOVE its old slot (the predecessor) — not the successor that shifted up into

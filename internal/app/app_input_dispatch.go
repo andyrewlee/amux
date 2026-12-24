@@ -35,7 +35,8 @@ import (
 //	                       delete/rename/shelve/restore), git status, merge,
 //	                       scripts, and file/state watcher events
 //	                       → app_input_messages_workspace.go,
-//	                         app_input_workspace*.go, app_workspace_*.go
+//	                         app_input_workspace*.go, app_workspace_*.go,
+//	                         app_loaded_projects.go
 //	updateDialogShowMsg    Show* dialog requests plus the async results
 //	                       those dialogs and bespoke overlays consume
 //	                       (status-ready, run-output, save results,

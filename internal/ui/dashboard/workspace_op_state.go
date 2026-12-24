@@ -110,6 +110,12 @@ func (m *Model) busyOp(root string) (WorkspaceOp, bool) {
 	return entry.op, true
 }
 
+// WorkspaceBusyWith reports whether root is mid-mutation under op.
+func (m *Model) WorkspaceBusyWith(root string, op WorkspaceOp) bool {
+	busy, ok := m.busyOp(root)
+	return ok && busy == op
+}
+
 // creating reports whether a root's workspace is still being created — the
 // render-side lookup behind the "creating" row status.
 func (m *Model) creating(root string) bool {

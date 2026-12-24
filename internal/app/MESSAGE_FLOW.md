@@ -170,10 +170,12 @@ spinner labels.
    workspace metadata, and sets no tombstone.
 3. `messages.WorkspaceShelved` → `handleWorkspaceShelved`: any archive warning
    becomes a toast; `finishWorkspaceShelved` drops ID-keyed state under the
-   stamped pre-removal identity set (marking the row deleted-until-reload,
+   stamped pre-removal identity set (marking the live row deleted-until-reload,
    clearing activity/dirty markers, releasing the port, unwatching files),
-   navigates home when it was the active workspace, removes the loaded
-   project entry, and clears the spinner. The message is also fanned into
+   navigates home when it was the active workspace, moves the loaded entry to
+   the shelf (`app_loaded_projects.go`; the workspace must never lack a
+   dashboard row, or the cursor falls onto the project), and clears the
+   spinner. The message is also fanned into
    center and sidebar-terminal `Update` so tabs whose sessions were reaped
    come down — otherwise a late `PtyTabCreateResult` could file a live
    session the orphan GC skips. Then `loadProjects` and

@@ -78,10 +78,10 @@ func (a *App) handleWorkspaceShelved(msg messages.WorkspaceShelved) []tea.Cmd {
 }
 
 // finishWorkspaceShelved runs the post-shelve cleanup for a workspace whose
-// worktree is gone: tombstone the row until the next projects load, drop all
+// worktree is gone: tombstone the live row until the next projects load, drop all
 // ID-keyed state under the stamped pre-removal identity set (ws.ID() drifts
 // across the removal — NormalizePath only resolves existing paths), release
-// the port, and drop the loaded project entry.
+// the port, and move the loaded entry to the shelf.
 func (a *App) finishWorkspaceShelved(ws *data.Workspace, stampedIDs []string) []tea.Cmd {
 	var cmds []tea.Cmd
 	for _, id := range workspacesvc.WorkspaceIDsOrComputed(ws, stampedIDs) {
@@ -108,7 +108,7 @@ func (a *App) finishWorkspaceShelved(ws *data.Workspace, stampedIDs []string) []
 	if a.workspaceService != nil {
 		a.workspaceService.ReleaseWorkspacePort(ws)
 	}
-	a.removeWorkspaceFromLoadedProjects(ws, stampedIDs)
+	a.shelveInLoadedProjects(ws, stampedIDs)
 	if a.dashboard != nil {
 		a.dashboard.SetProjects(a.projects)
 	}

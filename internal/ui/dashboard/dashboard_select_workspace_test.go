@@ -169,9 +169,9 @@ func TestSelectWorkspace_ExpiresWhenRowNeverArrives(t *testing.T) {
 	}
 }
 
-// Shelve removes the live row immediately but only re-renders it as a shelved
-// row on the next projects load. The cursor must re-anchor to that shelved
-// row — without it, Enter/D after a shelve land on the predecessor (project)
+// The app keeps a row for a workspace throughout a shelve, but if one snapshot
+// does miss it, the cursor must re-anchor to the shelved row that follows —
+// without it, Enter/D after a shelve land on the predecessor (project)
 // row, activating or offering to remove the project instead of restoring or
 // purging the shelved workspace.
 func TestSelectWorkspace_ShelveReanchorsCursorToShelvedRow(t *testing.T) {

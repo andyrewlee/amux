@@ -369,37 +369,6 @@ func (a *App) handleWorkspaceDeleted(msg messages.WorkspaceDeleted) []tea.Cmd {
 	return cmds
 }
 
-// removeWorkspaceFromLoadedProjects drops the deleted/shelved workspace from
-// the optimistically loaded project rows. stampedIDs is the pre-removal
-// identity set the lifecycle stamped onto the message — ws.ID() drifts
-// across worktree removal, so matching against the stamped set (with the
-// candidate's computed alias as a second form) catches a loaded record still
-// keyed under a legacy alias; WorkspaceIDsOrComputed falls back to the
-// recomputed dual-form set for callers with no stamp.
-func (a *App) removeWorkspaceFromLoadedProjects(ws *data.Workspace, stampedIDs []string) {
-	if ws == nil {
-		return
-	}
-	idSet := make(map[string]struct{}, len(stampedIDs)+2)
-	for _, id := range workspacesvc.WorkspaceIDsOrComputed(ws, stampedIDs) {
-		idSet[id] = struct{}{}
-	}
-	for i := range a.projects {
-		workspaces := a.projects[i].Workspaces
-		filtered := make([]data.Workspace, 0, len(workspaces))
-		for j := range workspaces {
-			candidate := &workspaces[j]
-			_, idMatch := idSet[string(candidate.ID())]
-			_, computedMatch := idSet[string(candidate.ComputedID())]
-			if idMatch || computedMatch || candidate.Root == ws.Root {
-				continue
-			}
-			filtered = append(filtered, workspaces[j])
-		}
-		a.projects[i].Workspaces = filtered
-	}
-}
-
 // handleWorkspaceDeleteFailed handles the WorkspaceDeleteFailed message.
 func (a *App) handleWorkspaceDeleteFailed(msg messages.WorkspaceDeleteFailed) tea.Cmd {
 	var cmds []tea.Cmd

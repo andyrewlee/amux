@@ -63,38 +63,6 @@ func (a *App) handleProjectsLoaded(msg messages.ProjectsLoaded) []tea.Cmd {
 	return cmds
 }
 
-func (a *App) filterDeletedWorkspacesFromProjectLoad(projects []data.Project, loadToken projectsLoadToken) []data.Project {
-	for i := range projects {
-		project := &projects[i]
-		filtered := make([]data.Workspace, 0, len(project.Workspaces))
-		for j := range project.Workspaces {
-			ws := project.Workspaces[j]
-			if a.lifecycle.shouldFilterDeletedWorkspace(string(ws.ID()), ws.Root, loadToken) {
-				continue
-			}
-			filtered = append(filtered, ws)
-		}
-		project.Workspaces = filtered
-	}
-	return projects
-}
-
-func projectLoadWorkspaceIdentities(projects []data.Project) map[string]bool {
-	identities := make(map[string]bool)
-	for i := range projects {
-		for j := range projects[i].Workspaces {
-			ws := projects[i].Workspaces[j]
-			if id := string(ws.ID()); id != "" {
-				identities[id] = true
-			}
-			if ws.Root != "" {
-				identities[ws.Root] = true
-			}
-		}
-	}
-	return identities
-}
-
 func (a *App) rebindActiveSelectionForLoad(loadToken projectsLoadToken) []tea.Cmd {
 	var cmds []tea.Cmd
 	if a.activeWorkspace != nil {
