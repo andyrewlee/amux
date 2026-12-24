@@ -419,6 +419,21 @@ func waitForFile(path string, timeout time.Duration) error {
 	})
 }
 
+// waitForContent polls until path has content and returns it. A shell redirect
+// creates its file empty before the command writes, so waitForFile followed by
+// a read can see "".
+func waitForContent(t *testing.T, path string) string {
+	t.Helper()
+	got := testutil.PollUntil(5*time.Second, 20*time.Millisecond, func() (string, bool) {
+		raw, err := os.ReadFile(path)
+		return string(raw), err == nil && len(raw) > 0
+	})
+	if got == "" {
+		t.Fatalf("%s was never written", path)
+	}
+	return got
+}
+
 // waitForScriptRunning polls until the runner tracks a running script for the
 // workspace — RunScript returns before the goroutine registers.
 func waitForScriptRunning(t *testing.T, runner *ScriptRunner, ws *data.Workspace) {

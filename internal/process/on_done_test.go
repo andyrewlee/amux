@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/andyrewlee/amux/internal/data"
 )
@@ -28,14 +27,7 @@ func TestRunOnDone_UserHookRunsWithSessionEnv(t *testing.T) {
 	if err := runner.RunOnDone(ws, "amux-abc123-tab-4"); err != nil {
 		t.Fatalf("RunOnDone() error = %v", err)
 	}
-	if err := waitForFile(out, 3*time.Second); err != nil {
-		t.Fatalf("hook output never appeared: %v", err)
-	}
-	got, err := os.ReadFile(out)
-	if err != nil {
-		t.Fatalf("read hook output: %v", err)
-	}
-	if string(got) != "amux-abc123-tab-4" {
+	if got := waitForContent(t, out); got != "amux-abc123-tab-4" {
 		t.Fatalf("AMUX_SESSION = %q, want the session name", got)
 	}
 }
@@ -96,11 +88,7 @@ func TestRunOnDone_RepoHookRunsAfterTrust(t *testing.T) {
 		t.Fatalf("RunOnDone() error = %v after trust", err)
 	}
 	out := filepath.Join(wsRoot, "repo-hook-ran")
-	if err := waitForFile(out, 3*time.Second); err != nil {
-		t.Fatalf("hook output never appeared: %v", err)
-	}
-	got, _ := os.ReadFile(out)
-	if string(got) != "repo" {
+	if got := waitForContent(t, out); got != "repo" {
 		t.Fatalf("hook ran %q, want the repo script to win over ws.Scripts", got)
 	}
 }

@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/andyrewlee/amux/internal/data"
 )
@@ -96,11 +95,7 @@ func TestRunScript_TrustedRepoAndProjectEnvFlow(t *testing.T) {
 		t.Fatalf("RunScript() error = %v", err)
 	}
 	out := filepath.Join(ws.Root, "env-out")
-	if err := waitForFile(out, 3*time.Second); err != nil {
-		t.Fatalf("script output never appeared: %v", err)
-	}
-	got, _ := os.ReadFile(out)
-	if string(got) != "rv|pv|project" {
+	if got := waitForContent(t, out); got != "rv|pv|project" {
 		t.Fatalf("env values = %q, want rv|pv|project", got)
 	}
 }
