@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -26,10 +27,6 @@ const (
 	e2eBuildDirPrefix     = "amux-e2e-bin-"
 	e2eBuildOwnerFilename = ".owner-pid"
 	legacyE2EBuildMaxAge  = 24 * time.Hour
-
-	// raceReportPrefix names the race detector's report files in the session
-	// home; the runtime appends the pid.
-	raceReportPrefix = "amux-race"
 )
 
 type PTYSession struct {
@@ -57,6 +54,8 @@ var (
 	buildPath  string
 	buildErr   error
 	buildRaced bool
+
+	raceDirSeq atomic.Int64 // numbers each session's race report directory
 )
 
 // sessionTB is the subset of *testing.T session cleanup reports through. An
@@ -115,11 +114,15 @@ func StartPTYSession(t sessionTB, opts PTYOptions) (*PTYSession, func(), error) 
 	// creack/pty sets Setsid=true; Setpgid here can cause EPERM on start (macOS/BSD).
 	cmd.SysProcAttr = &syscall.SysProcAttr{}
 	env := childEnv(os.Environ(), home, opts.Env)
+	var raceDir string
 	if buildRaced {
 		// halt_on_error turns a detected race into a child exit. The report
 		// goes to a file because it is longer than the screen it would
-		// otherwise scroll off; cleanup fails the test with it.
-		env = append(env, "GORACE=halt_on_error=1 log_path="+filepath.Join(home, raceReportPrefix))
+		// otherwise scroll off; cleanup fails the test with it. Not in home: the
+		// race runtime creates missing parents of log_path at startup, so an
+		// amux helper that starts late would recreate a home being removed.
+		raceDir = filepath.Join(filepath.Dir(bin), fmt.Sprintf("races-%d", raceDirSeq.Add(1)))
+		env = append(env, "GORACE=halt_on_error=1 log_path="+filepath.Join(raceDir, "report"))
 	}
 	cmd.Env = env
 
@@ -157,7 +160,9 @@ func StartPTYSession(t sessionTB, opts PTYOptions) (*PTYSession, func(), error) 
 			// The process may still be writing to its home; leave it in place.
 			return
 		}
-		reportRaces(t, home)
+		if raceDir != "" {
+			reportRaces(t, raceDir)
+		}
 		if ownHome {
 			_ = os.RemoveAll(home)
 		}
@@ -166,12 +171,12 @@ func StartPTYSession(t sessionTB, opts PTYOptions) (*PTYSession, func(), error) 
 	return session, cleanup, nil
 }
 
-// reportRaces fails t with every race report amux left in home. Without it a
+// reportRaces fails t with every race report amux left in dir. Without it a
 // race shows up as whatever the test was waiting for never happening, or not at
 // all when it comes after the last assertion.
-func reportRaces(t sessionTB, home string) {
+func reportRaces(t sessionTB, dir string) {
 	t.Helper()
-	reports, _ := filepath.Glob(filepath.Join(home, raceReportPrefix+".*"))
+	reports, _ := filepath.Glob(filepath.Join(dir, "report.*"))
 	for _, path := range reports {
 		report, err := os.ReadFile(path)
 		if err != nil {
@@ -179,8 +184,6 @@ func reportRaces(t sessionTB, home string) {
 			continue
 		}
 		t.Errorf("amux stopped on a data race:\n%s", report)
-		// Sessions can share a home; the next cleanup must not repeat this one.
-		_ = os.Remove(path)
 	}
 }
 

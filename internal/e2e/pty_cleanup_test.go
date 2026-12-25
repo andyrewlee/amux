@@ -79,19 +79,19 @@ func TestConfirmExitReportsUnconfirmedExitAndKillErrors(t *testing.T) {
 }
 
 func TestReportRacesFailsOnEveryReport(t *testing.T) {
-	home := t.TempDir()
+	dir := t.TempDir()
 	rec := &recordingTB{}
-	reportRaces(rec, home)
+	reportRaces(rec, dir)
 	if len(rec.errs) != 0 {
-		t.Fatalf("reported %q for a home without race reports", rec.errs)
+		t.Fatalf("reported %q for a directory without race reports", rec.errs)
 	}
 
 	for _, pid := range []string{"101", "102"} {
-		if err := os.WriteFile(filepath.Join(home, raceReportPrefix+"."+pid), []byte("race in "+pid), 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, "report."+pid), []byte("race in "+pid), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	reportRaces(rec, home)
+	reportRaces(rec, dir)
 	if got := strings.Join(rec.errs, "\n"); len(rec.errs) != 2 || !strings.Contains(got, "race in 101") || !strings.Contains(got, "race in 102") {
 		t.Fatalf("reported %q, want both race reports", rec.errs)
 	}
