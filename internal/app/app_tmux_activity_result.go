@@ -283,9 +283,10 @@ var runOnDoneHook = func(ws *data.Workspace, sessionName string, svc *workspaces
 }
 
 // onDoneHookCmd turns strict working→done session edges into on-done hook
-// invocations. The workspace is resolved on the main thread (findWorkspaceByID
-// touches App state); the returned Cmd only does process work off-loop, the
-// same discipline as agentStateTagWriteCmd. Edges other than working→done —
+// invocations. The workspace is resolved and snapshotted on the main thread
+// (findWorkspaceByID touches App state, and returns a live pointer into it);
+// the returned Cmd only does process work off-loop, the same discipline as
+// agentStateTagWriteCmd. Edges other than working→done —
 // including a first-scan idle→done for an agent that finished before amux
 // started — do not fire: a hook could carry side effects (git push, deploy)
 // and must only run for a completion the user actually watched happen.
@@ -305,7 +306,7 @@ func (a *App) onDoneHookCmd(changes []agentStateTagChange) tea.Cmd {
 		fires = append(fires, struct {
 			ws          *data.Workspace
 			sessionName string
-		}{ws, change.sessionName})
+		}{cloneForCmd(ws), change.sessionName})
 	}
 	if len(fires) == 0 {
 		return nil

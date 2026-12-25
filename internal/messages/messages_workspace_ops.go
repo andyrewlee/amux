@@ -52,13 +52,8 @@ type WorkspaceMerged struct {
 	Err       error
 }
 
-// AbortWorkspaceMerge requests abandoning the merge left in progress in the
-// workspace's primary checkout.
-type AbortWorkspaceMerge struct {
-	Workspace *data.Workspace
-}
-
-// WorkspaceMergeAborted reports the outcome of an AbortWorkspaceMerge.
+// WorkspaceMergeAborted reports the outcome of abandoning the merge left in
+// progress in the workspace's primary checkout.
 type WorkspaceMergeAborted struct {
 	Workspace *data.Workspace
 	Err       error
@@ -143,12 +138,6 @@ type ShowCleanupTmuxDialog struct{}
 
 // CleanupTmuxSessions requests cleanup of amux tmux sessions.
 type CleanupTmuxSessions struct{}
-
-// WorkspaceCreatedWithWarning indicates workspace was created but setup had issues
-type WorkspaceCreatedWithWarning struct {
-	Workspace *data.Workspace
-	Warning   string
-}
 
 // ToggleWorkspaceScript requests starting a workspace's `run` script, or
 // stopping it when it is already running. The app owns the ScriptRunner and so

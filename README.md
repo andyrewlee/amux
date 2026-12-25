@@ -194,7 +194,9 @@ Dashboard rows (workspace/project/shelved list):
   `~/.amux/workspaces/<new-name>/` with `git worktree move`, and workspace
   records rebind in place (session names, tags, and port reservations keep
   their IDs). Worktrees with amux-hosted scripts running are skipped and
-  reported; re-run the rename after closing them to move the rest.
+  reported; re-run the rename after closing them to move the rest. A
+  rename is refused while a workspace of that project is being created,
+  restored, shelved, or deleted, and those are refused while it runs.
   `M` merges a workspace's branch into the base (see
   [How it works](#how-it-works)) — single-row by design since a merge can
   stop on conflicts; on success a follow-up offers to shelve or delete the

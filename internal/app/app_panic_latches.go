@@ -20,10 +20,11 @@ package app
 // protection.
 //
 // Deliberate exclusions — do NOT clear these here:
-//   - lifecycle mutation marks (markWorkspaceMutationInFlight): they
-//     serialize worktree add/remove, not idempotent reads — a false clear
+//   - lifecycle mutation marks (markWorkspaceMutationInFlight) and project
+//     rename marks (markProjectRenaming): they serialize worktree
+//     add/remove/move, not idempotent reads — a false clear
 //     admits a concurrent mutation, strictly worse than a stranded flag
-//     (which wedges only that one workspace's lifecycle ops).
+//     (which wedges only that one workspace's or project's lifecycle ops).
 //   - pendingLaunchAssistants: keyed by workspace ID and consumed at
 //     activation — clearing strands a picked assistant silently.
 //   - tmuxActivity.rescanPending, overlays.settingsUIPersistPending:

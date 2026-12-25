@@ -24,6 +24,9 @@ func (a *App) handleDeleteWorkspace(msg messages.DeleteWorkspace) []tea.Cmd {
 		logging.Warn("DeleteWorkspace received with nil project or workspace")
 		return nil
 	}
+	if refusal := a.refuseDuringProjectRename(msg.Project); refusal != nil {
+		return []tea.Cmd{refusal}
+	}
 	msg.Workspace = cloneForCmd(msg.Workspace)
 	if !a.markWorkspaceMutationInFlight(msg.Workspace, true) {
 		logging.Warn("DeleteWorkspace rejected while workspace %s is in another lifecycle phase", msg.Workspace.ID())
@@ -62,20 +65,6 @@ func (a *App) handleRenameWorkspace(msg messages.RenameWorkspace) []tea.Cmd {
 	// The flock-backed rename runs off-loop; handleRenameWorkspaceResult
 	// applies the in-memory reflect and reload once the store confirms.
 	return []tea.Cmd{a.renameWorkspaceAsync(msg.Workspace, msg.NewName)}
-}
-
-// handleWorkspaceCreatedWithWarning handles the WorkspaceCreatedWithWarning message.
-func (a *App) handleWorkspaceCreatedWithWarning(msg messages.WorkspaceCreatedWithWarning) []tea.Cmd {
-	var cmds []tea.Cmd
-	a.err = fmt.Errorf("workspace created with warning: %s", msg.Warning)
-	if msg.Workspace != nil {
-		a.lifecycle.clearCreatingWorkspace(msg.Workspace)
-		if cmd := a.dashboard.SetWorkspaceCreating(msg.Workspace, false); cmd != nil {
-			cmds = append(cmds, cmd)
-		}
-	}
-	cmds = append(cmds, a.loadProjectsAfterCreate(msg.Workspace))
-	return cmds
 }
 
 func (a *App) loadProjectsAfterCreate(ws *data.Workspace) tea.Cmd {
@@ -256,7 +245,7 @@ func (a *App) handleWorkspaceSetupComplete(msg messages.WorkspaceSetupComplete) 
 // handleWorkspaceCreateFailed handles the WorkspaceCreateFailed message.
 func (a *App) handleWorkspaceCreateFailed(msg messages.WorkspaceCreateFailed) tea.Cmd {
 	var cmds []tea.Cmd
-	if msg.Workspace != nil {
+	if msg.Workspace != nil && !msg.Refused {
 		a.lifecycle.clearCreatingWorkspace(msg.Workspace)
 		if cmd := a.dashboard.SetWorkspaceCreating(msg.Workspace, false); cmd != nil {
 			cmds = append(cmds, cmd)

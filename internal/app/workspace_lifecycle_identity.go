@@ -71,6 +71,7 @@ func (w *workspaceLifecycleState) markMutatingWorkspaceIDs(ws *data.Workspace, m
 			return false
 		}
 		marked = append(marked, id)
+		w.recordOperationRepoLocked(id, ws.Repo)
 	}
 	if len(marked) > 0 && ws.Root != "" {
 		w.mutatingRootID[ws.Root] = marked[len(marked)-1]

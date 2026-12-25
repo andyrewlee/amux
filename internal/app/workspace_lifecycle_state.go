@@ -125,6 +125,11 @@ type workspaceLifecycleState struct {
 	// can differ from every identity the post-create workspace reproduces —
 	// without the bridge the pre-create key leaks in phases forever.
 	creatingRootID map[string]string
+	// operationRepo maps a marked ID to its repo; see recordOperationRepoLocked.
+	operationRepo map[string]string
+	// renamingProjects holds the repo paths of projects being renamed. Touched
+	// only from App.Update handlers (single writer).
+	renamingProjects map[string]bool
 	// dirty tracks workspaces with unsaved tab state (persist debounce).
 	// Touched only from App.Update handlers (single writer).
 	dirty map[string]bool

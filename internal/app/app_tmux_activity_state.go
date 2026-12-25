@@ -15,7 +15,12 @@ import (
 type tmuxActivityState struct {
 	// syncToken dedups tmux session-reconcile ticker generations (TmuxSyncTick).
 	syncToken int
-	// token dedups activity ticker generations (tmuxActivityTick).
+	// tickerToken identifies the live activity ticker (tmuxActivityTick). Only
+	// starting a ticker advances it: a scan that did would mark the tick already
+	// scheduled behind it stale, doubling the gap to the next scan past the
+	// shared-scan owner lease.
+	tickerToken activityTickerToken
+	// token rejects results of superseded scans (tmuxActivityResult).
 	token activityScanToken
 	// scan is the request coalescer: a request arriving mid-scan records a
 	// pending obligation instead of spawning a second scan (the formally

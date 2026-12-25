@@ -17,9 +17,9 @@ import (
 // rest of the session, silently disabling the feature.
 //
 // Used by every set-guard → dispatch-cmd → clear-in-typed-handler
-// single-flight producer (git status, run-script status, upgrade, tmux
-// activity scan). wrapLifecycleCmd applies the same pattern to workspace
-// lifecycle ops.
+// single-flight producer (run-script status, upgrade, tmux activity scan).
+// refreshGitStatus applies the same pattern per root, and wrapLifecycleCmd to
+// workspace lifecycle ops.
 func panicAsMsg(cmd tea.Cmd, fallback func(err error) tea.Msg) tea.Cmd {
 	if cmd == nil {
 		return nil
