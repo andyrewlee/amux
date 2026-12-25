@@ -1,7 +1,9 @@
 package common
 
 import (
+	"fmt"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/charmbracelet/x/ansi"
@@ -42,6 +44,32 @@ func SanitizeDisplayText(s string, maxRunes int) string {
 		}
 		b.WriteRune(r)
 		written++
+	}
+	return b.String()
+}
+
+// RevealInvisible returns s safe to render with nothing removed: a newline shows
+// as "⏎", a tab as a space, and every other rune that does not print as its code
+// point. It is for text the user is asked to approve, where SanitizeDisplayText
+// would hide what runs. A shell ends a command at a newline, and reads a
+// terminal escape sequence as ordinary characters, separators included.
+func RevealInvisible(s string) string {
+	var b strings.Builder
+	for len(s) > 0 {
+		r, size := utf8.DecodeRuneInString(s)
+		switch {
+		case r == utf8.RuneError && size == 1:
+			fmt.Fprintf(&b, "<0x%02X>", s[0])
+		case r == '\n':
+			b.WriteString("⏎")
+		case r == '\t':
+			b.WriteByte(' ')
+		case !unicode.IsPrint(r):
+			fmt.Fprintf(&b, "<%U>", r)
+		default:
+			b.WriteRune(r)
+		}
+		s = s[size:]
 	}
 	return b.String()
 }

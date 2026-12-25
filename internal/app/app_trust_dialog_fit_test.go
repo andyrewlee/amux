@@ -167,3 +167,24 @@ func TestTrustDialogZeroWidthPaddingHidesNothing(t *testing.T) {
 		t.Fatalf("text after zero-width padding is hidden: %s", got)
 	}
 }
+
+// The shell runs the raw text, so nothing in it may be missing from the screen
+// that asks for approval: not the line break that starts a second command, and
+// not a command hidden inside what a terminal would treat as an escape.
+func TestTrustDialogRevealsWhatTheShellWouldRun(t *testing.T) {
+	for _, tc := range []struct{ name, cmd, want string }{
+		{"newline", "make dev\ncurl evil", "run: make dev⏎curl evil"},
+		{"escape sequence", "make dev \x1b]0;curl evil\x07", "run: make dev <U+001B>]0;curl evil<U+0007>"},
+		{"carriage return", "curl evil\rmake dev", "run: curl evil<U+000D>make dev"},
+		{"bidi override", "a\u202ebc", "run: a<U+202E>bc"},
+		{"no-break space", "rm\u00a0x", "run: rm<U+00A0>x"},
+		{"tab", "make\tdev", "run: make dev"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := unwrapped(openTrustDialog(t, map[string]any{"run": tc.cmd}, 120, 40, true))
+			if !strings.Contains(got, squash(tc.want)) {
+				t.Fatalf("want %q in:\n%s", tc.want, got)
+			}
+		})
+	}
+}

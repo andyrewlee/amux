@@ -34,7 +34,7 @@ type trustEntry struct {
 }
 
 // trustReviewManifest renders what a repo-scripts approval actually covers —
-// the approved commands (labeled, sanitized, wrapped) and the repo env key
+// the approved commands (labeled, made visible, wrapped) and the repo env key
 // NAMES (never values: repo env may carry secrets, and a name like PATH or
 // LD_PRELOAD is itself the warning signal). Entries that would push the
 // approval buttons off the screen are replaced by a count and the file to
@@ -113,7 +113,7 @@ func trustEntries(config *process.WorkspaceConfig) []trustEntry {
 			keys = append(keys, k)
 		}
 		// Key names are attacker-controlled JSON object keys — trustList
-		// sanitizes them like the commands so ESC/newline bytes cannot
+		// makes them visible like the commands so ESC/newline bytes cannot
 		// fabricate dialog lines or conceal the real manifest. Sort on the raw
 		// keys: order is deterministic either way.
 		sort.Strings(keys)
@@ -166,9 +166,10 @@ func trustRows(text string, width int) []string {
 	return rows
 }
 
-// trustText sanitizes s and cuts it to maxRunes, saying how much was cut.
+// trustText makes s safe to draw and cuts it to maxRunes, saying how much was
+// cut. Invisible runes are shown, not dropped: the shell will still see them.
 func trustText(s string, maxRunes int) string {
-	runes := []rune(common.SanitizeDisplayText(s, len(s)))
+	runes := []rune(common.RevealInvisible(s))
 	if len(runes) <= maxRunes {
 		return string(runes)
 	}

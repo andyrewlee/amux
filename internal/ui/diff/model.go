@@ -71,8 +71,8 @@ type Model struct {
 	rowsValid bool
 	rowsBuilt int
 
-	// strippedLines memoizes ansi.Strip(line.Content) for the loaded diff so
-	// recomputeMatches does not re-strip every source line on each query
+	// strippedLines memoizes displayContent(line) for the loaded diff so
+	// recomputeMatches does not rebuild every source line on each query
 	// keystroke. Keyed on the diff pointer — a new load (or a recycled
 	// pointer after invalidateRows) rebuilds it lazily.
 	strippedLines    []string

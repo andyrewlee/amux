@@ -126,3 +126,18 @@ func TestSanitizeExpandTabs(t *testing.T) {
 		})
 	}
 }
+
+func TestRevealInvisibleDropsNothing(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		"":                 "",
+		"plain ünï 世":      "plain ünï 世",
+		"a\nb\tc":          "a⏎b c",
+		"\x1b[31mred\x7f":  "<U+001B>[31mred<U+007F>",
+		"\xff\u0085\u200b": "<0xFF><U+0085><U+200B>",
+	} {
+		if got := RevealInvisible(in); got != want {
+			t.Errorf("RevealInvisible(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
