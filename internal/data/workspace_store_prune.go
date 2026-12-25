@@ -3,11 +3,15 @@ package data
 import (
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
+
+	"github.com/andyrewlee/amux/internal/logging"
 )
 
 // WorkspacePruneOptions describes state that is safe for the metadata store to
@@ -95,8 +99,9 @@ func (s *WorkspaceStore) DeleteByRepo(repoPath string) ([]WorkspaceID, error) {
 }
 
 // PruneStale removes metadata that can no longer be reached from the project
-// registry, old archived records, metadata for missing amux-managed roots, and
-// lock files whose metadata no longer exists. The grace periods protect a
+// registry, old archived records, metadata for missing amux-managed roots
+// (unless the managed root itself is missing or empty), and lock files whose
+// metadata no longer exists. The grace periods protect a
 // concurrent project add or workspace create from a stale registry snapshot.
 func (s *WorkspaceStore) PruneStale(options WorkspacePruneOptions) (WorkspacePruneResult, error) {
 	var result WorkspacePruneResult
@@ -118,9 +123,15 @@ func (s *WorkspaceStore) PruneStale(options WorkspacePruneOptions) (WorkspacePru
 	if err != nil {
 		return result, err
 	}
+	// One verdict serves the whole sweep: probing per record could flip halfway
+	// through a mount. It is taken on first use, so a sweep with nothing to
+	// reap by this rule stays silent.
+	managedRootPopulated := sync.OnceValue(func() bool {
+		return probeManagedRootPopulated(options.ManagedRoot)
+	})
 	var errs []error
 	for _, id := range ids {
-		reason, pruneErr := s.pruneWorkspaceIfStale(id, options, registered, now)
+		reason, pruneErr := s.pruneWorkspaceIfStale(id, options, registered, now, managedRootPopulated)
 		if errors.Is(pruneErr, fs.ErrNotExist) {
 			// Another process already reconciled this snapshot entry.
 			continue
@@ -161,6 +172,7 @@ func (s *WorkspaceStore) pruneWorkspaceIfStale(
 	options WorkspacePruneOptions,
 	registered map[string]struct{},
 	now time.Time,
+	managedRootPopulated func() bool,
 ) (string, error) {
 	locks, err := s.lockWorkspaceIDs(id)
 	if err != nil {
@@ -202,7 +214,8 @@ func (s *WorkspaceStore) pruneWorkspaceIfStale(
 		reason = "archived"
 	case repoRegistered && !state.ShelvedFlag() && !ws.IsPrimaryCheckout() &&
 		withinManagedRoot(options.ManagedRoot, ws.Root) &&
-		missing && oldEnough(modTime, now, options.OrphanGracePeriod):
+		missing && oldEnough(modTime, now, options.OrphanGracePeriod) &&
+		managedRootPopulated():
 		// A shelved workspace's root is missing by design; without the
 		// !Shelved gate it would be reaped here before the archive check.
 		// !state.ShelvedFlag() is that gate, table-checked: it exempts
@@ -324,6 +337,27 @@ func withinManagedRoot(managedRoot, root string) bool {
 			return true
 		}
 	}
+	return false
+}
+
+// probeManagedRootPopulated reports whether the managed root holds anything,
+// which is what makes a missing workspace under it evidence of a removed
+// worktree. When the workspaces volume is not mounted every root is missing at
+// once, and startup has recreated the managed root as an empty directory, so a
+// missing, unreadable, or empty root proves nothing about any one workspace.
+func probeManagedRootPopulated(managedRoot string) bool {
+	dir, err := os.Open(managedRoot)
+	if err == nil {
+		defer dir.Close()
+		_, err = dir.Readdirnames(1)
+	}
+	if err == nil {
+		return true
+	}
+	if errors.Is(err, io.EOF) {
+		err = errors.New("directory is empty")
+	}
+	logging.Warn("Keeping workspaces with missing roots: the workspaces root %s may not be mounted: %v", managedRoot, err)
 	return false
 }
 

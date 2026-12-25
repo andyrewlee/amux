@@ -24,6 +24,8 @@ func TestPruneStaleBackupModTimeFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	populateManagedRoot(t, managedRoot)
+
 	old := NewWorkspace("old", "old", "main", repo, filepath.Join(managedRoot, "repo", "old"))
 	fresh := NewWorkspace("fresh", "fresh", "main", repo, filepath.Join(managedRoot, "repo", "fresh"))
 	now := time.Now()
@@ -143,6 +145,7 @@ func TestPruneStalePrimaryCheckoutKeepsMissingRoot(t *testing.T) {
 	if err := os.RemoveAll(repo); err != nil {
 		t.Fatal(err)
 	}
+	populateManagedRoot(t, managedRoot)
 
 	result, err := store.PruneStale(WorkspacePruneOptions{
 		RegisteredRepos:   []string{primaryRoot},
