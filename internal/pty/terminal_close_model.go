@@ -269,7 +269,9 @@ func (t *Terminal) snapshotClose(phase closePhase) closeSnapshot {
 	if !s.waitNil && waitComplete(t.waitDone) {
 		s.waitOff = true
 	}
-	if t.cmd != nil && t.cmd.ProcessState != nil {
+	// While a monitor is running, its cmd.Wait writes ProcessState without the
+	// mutex; reading it is only safe with no monitor or once waitDone closed.
+	if t.cmd != nil && (s.waitNil || s.waitOff) && t.cmd.ProcessState != nil {
 		s.exited = true
 	}
 	return s
