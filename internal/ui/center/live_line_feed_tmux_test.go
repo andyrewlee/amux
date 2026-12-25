@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -60,7 +61,7 @@ func TestLiveChatTerminalMatchesTmuxScreen(t *testing.T) {
 	}
 	if out, err := runTmux(
 		"new-session", "-d", "-s", "lf",
-		"-x", fmt.Sprint(liveLineFeedCols), "-y", fmt.Sprint(liveLineFeedRows),
+		"-x", strconv.Itoa(liveLineFeedCols), "-y", strconv.Itoa(liveLineFeedRows),
 		"sh '"+script+"'", ";", "set-option", "-g", "status", "off",
 	); err != nil {
 		t.Fatalf("start tmux session: %v\n%s", err, out)
@@ -117,7 +118,7 @@ func TestLiveChatTerminalMatchesTmuxScreen(t *testing.T) {
 	var drawn []byte
 	for round := 1; ; round++ {
 		before := len(stream)
-		if err := os.WriteFile(goFile+fmt.Sprint(round), nil, 0o600); err != nil {
+		if err := os.WriteFile(goFile+strconv.Itoa(round), nil, 0o600); err != nil {
 			t.Fatal(err)
 		}
 		stream = waitForLive(fmt.Sprintf("DONE%d", round), before)

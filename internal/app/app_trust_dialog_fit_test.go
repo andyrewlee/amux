@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -79,7 +80,7 @@ func TestTrustDialogShowsLongCommands(t *testing.T) {
 		{401, "... (+1 more characters)"},
 		{1000, "... (+600 more characters)"},
 	} {
-		t.Run(fmt.Sprint(tc.runes), func(t *testing.T) {
+		t.Run(strconv.Itoa(tc.runes), func(t *testing.T) {
 			cmd := numberedCommand(tc.runes)
 			got := unwrapped(openTrustDialog(t, map[string]any{"run": cmd}, 120, 40, true))
 			want := squash("run: " + cmd[:min(tc.runes, 400)] + tc.notice)
