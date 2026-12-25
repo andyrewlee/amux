@@ -124,7 +124,9 @@ with persistence and rescan suppressed while it is set.
 
 While `creating`, a projects reload that does not yet contain the workspace
 must not clear the phase — only `WorkspaceCreated`/`WorkspaceCreateFailed`
-settle it (see `TestLifecycleCreateWhileProjectsLoading`).
+settle it (see `TestLifecycleCreateWhileProjectsLoading`). A failure marked
+`Refused` settles nothing: it answers a duplicate create, and the phase belongs
+to the first one, which is still running.
 
 ## Workspace Delete Flow
 
