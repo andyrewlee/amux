@@ -8,8 +8,8 @@ import (
 // assertVTermInvariants pins the screen-geometry contract the render path
 // depends on: cursor in bounds (CursorX == Width is legal — tmux-style
 // wrap-on-next-write keeps it there until the next printable byte), the
-// screen always has Height rows of Width cells, and scrollback never
-// outgrows MaxScrollback.
+// screen always has Height rows of Width cells, scrollback never outgrows
+// MaxScrollback, and no cell holds a control code point.
 func assertVTermInvariants(t *testing.T, vt *VTerm) {
 	t.Helper()
 	if vt.CursorY < 0 || vt.CursorY >= vt.Height {
@@ -36,6 +36,7 @@ func assertVTermInvariants(t *testing.T, vt *VTerm) {
 			t.Fatalf("scrollback row %d has %d cells, exceeds width %d", i, len(row), vt.Width)
 		}
 	}
+	assertNoControlCells(t, vt)
 }
 
 func FuzzANSIParser(f *testing.F) {
@@ -50,6 +51,8 @@ func FuzzANSIParser(f *testing.F) {
 	f.Add([]byte("\x1b]0;c1title\x9ctail"))
 	f.Add([]byte("\x1bPq#0;2;0;0;0\x1b\\after"))
 	f.Add([]byte{'h', 'i', 0xF0, 0x9F})
+	// Overlong ESC, a UTF-8 encoded C1 CSI, and a surrogate half.
+	f.Add([]byte("\xc0\x9b[31m\xc2\x9b31m\xed\xa0\x80"))
 	f.Fuzz(func(t *testing.T, data []byte) {
 		vt := New(80, 24)
 		p := NewParser(vt)

@@ -2,6 +2,8 @@ package vterm
 
 import (
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Parser states
@@ -286,8 +288,7 @@ func (p *Parser) parseGround(b byte) {
 			p.utf8Pos++
 			if p.utf8Pos == p.utf8Len {
 				// Complete UTF-8 sequence - decode it
-				r := decodeUTF8(p.utf8Buf[:p.utf8Len])
-				p.vt.putChar(r)
+				p.putDecodedRune(p.utf8Buf[:p.utf8Len])
 				p.utf8Len = 0
 				p.utf8Pos = 0
 			}
@@ -333,18 +334,20 @@ func (p *Parser) parseGround(b byte) {
 	}
 }
 
-// decodeUTF8 decodes a UTF-8 byte sequence into a rune
-func decodeUTF8(b []byte) rune {
-	switch len(b) {
-	case 2:
-		return rune(b[0]&0x1F)<<6 | rune(b[1]&0x3F)
-	case 3:
-		return rune(b[0]&0x0F)<<12 | rune(b[1]&0x3F)<<6 | rune(b[2]&0x3F)
-	case 4:
-		return rune(b[0]&0x07)<<18 | rune(b[1]&0x3F)<<12 | rune(b[2]&0x3F)<<6 | rune(b[3]&0x3F)
-	default:
-		return 0xFFFD // replacement character
+// putDecodedRune draws the rune encoded by one complete multi-byte sequence.
+//
+// Decoding is strict: an overlong form, a surrogate or a value past U+10FFFF
+// becomes a single U+FFFD, so no encoding can smuggle a byte past the control
+// handling in parseGround. The C1 controls (U+0080-U+009F) are validly encoded
+// but are not glyphs. A cell holding one would be written back to the user's
+// terminal, which may execute it, so they are dropped. Combining marks, ZWJ and
+// variation selectors are not control characters and pass through.
+func (p *Parser) putDecodedRune(seq []byte) {
+	r, _ := utf8.DecodeRune(seq)
+	if unicode.IsControl(r) {
+		return
 	}
+	p.vt.putChar(r)
 }
 
 func (p *Parser) parseEscape(b byte) {
