@@ -34,7 +34,7 @@ STRICT_RATCHET_LINTERS := --enable funlen --enable gocyclo --enable nestif
 GOLANGCI ?= golangci-lint
 lint lint-strict lint-strict-new lint-strict-base check-golangci-version: GOLANGCI := $(shell want=`tr -d '[:space:]' < .golangci-version 2>/dev/null | sed 's/^v//'`; local="$(CURDIR)/.cache/bin/golangci-lint"; have=`"$$local" version 2>/dev/null | grep -oE 'v?[0-9]+\.[0-9]+\.[0-9]+' | head -1 | sed 's/^v//'`; if [ -x "$$local" ] && [ "$$have" = "$$want" ]; then echo "$$local"; else echo golangci-lint; fi)
 
-.PHONY: build install test test-race test-race-tmux soak fuzz tidy-check govulncheck windows-build ci ci-nightly ci-tmux-matrix bench lint lint-tools lint-strict lint-strict-new lint-strict-base lint-config-drift check-golangci-version check-file-length check-fmt-config check-fmt-versions docs-check fmt fmt-check vet clean run dev devcheck verify-loop tmux-skip-check help release-check release-tag release-push release harness-center harness-sidebar harness-monitor harness-presets harness-smoke harness-golden perf-check doctor
+.PHONY: build install test test-race test-race-tmux soak fuzz check-fuzz-targets tidy-check govulncheck windows-build ci ci-nightly ci-tmux-matrix bench lint lint-tools lint-strict lint-strict-new lint-strict-base lint-config-drift check-golangci-version check-file-length check-fmt-config check-fmt-versions docs-check fmt fmt-check vet clean run dev devcheck verify-loop tmux-skip-check help release-check release-tag release-push release harness-center harness-sidebar harness-monitor harness-presets harness-smoke harness-golden perf-check doctor
 
 build:
 	go build -o $(BINARY_NAME) $(MAIN_PACKAGE)
@@ -148,16 +148,23 @@ ci-tmux-matrix:
 # corpus never mutates (the seeds alone run inside `make test`). vterm is the
 # most fuzz-worthy surface in the repo: a hand-rolled stateful parser on
 # arbitrary PTY bytes. Part of ci-nightly; not devcheck/pre-push (soak-class).
-# This list must name every `func Fuzz` — when adding one, also add a line
-# here (enumerate: `grep -rn "^func Fuzz" internal/ --include='*_test.go'`).
+# This list must name every `func Fuzz` exactly once, anchored: -fuzz is a
+# regex, and go refuses to fuzz when it matches more than one target (a bare
+# FuzzParseWorktreeList also matches FuzzParseWorktreeListZ). Enforced by
+# check-fuzz-targets.
 FUZZ_TIME ?= 30s
 fuzz:
-	go test -fuzz=FuzzANSIParser -fuzztime=$(FUZZ_TIME) ./internal/vterm
-	go test -fuzz=FuzzRenderInvariant -fuzztime=$(FUZZ_TIME) ./internal/vterm
-	go test -fuzz=FuzzParseStatusPorcelain -fuzztime=$(FUZZ_TIME) ./internal/git
-	go test -fuzz=FuzzParseNameStatus -fuzztime=$(FUZZ_TIME) ./internal/git
-	go test -fuzz=FuzzParseWorktreeList -fuzztime=$(FUZZ_TIME) ./internal/git
-	go test -fuzz=FuzzParseWorktreeListZ -fuzztime=$(FUZZ_TIME) ./internal/git
+	go test -fuzz='^FuzzANSIParser$$' -fuzztime=$(FUZZ_TIME) ./internal/vterm
+	go test -fuzz='^FuzzRenderInvariant$$' -fuzztime=$(FUZZ_TIME) ./internal/vterm
+	go test -fuzz='^FuzzParseStatusPorcelain$$' -fuzztime=$(FUZZ_TIME) ./internal/git
+	go test -fuzz='^FuzzParseNameStatus$$' -fuzztime=$(FUZZ_TIME) ./internal/git
+	go test -fuzz='^FuzzParseWorktreeList$$' -fuzztime=$(FUZZ_TIME) ./internal/git
+	go test -fuzz='^FuzzParseWorktreeListZ$$' -fuzztime=$(FUZZ_TIME) ./internal/git
+
+# check-fuzz-targets fails when the fuzz recipe above and the tree's
+# `func Fuzz` declarations are not one-to-one, or a pattern is unanchored.
+check-fuzz-targets:
+	@./scripts/check_fuzz_targets.sh
 
 # ci-nightly mirrors the former nightly workflow: a full-tree race run plus
 # the soak workload. Heavy — for pre-landing confidence, not every commit.
@@ -181,6 +188,7 @@ devcheck:
 	$(MAKE) check-fmt-config
 	$(MAKE) check-fmt-versions
 	$(MAKE) docs-check
+	$(MAKE) check-fuzz-targets
 	$(MAKE) lint
 
 # tmux-skip-check is the single `make test`/`make devcheck` execution of the
