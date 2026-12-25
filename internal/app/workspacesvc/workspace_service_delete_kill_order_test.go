@@ -14,6 +14,7 @@ import (
 )
 
 func TestDeleteWorkspace_KillsSessionsAfterWorktreeRemoval(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	workspacesRoot := filepath.Join(tmp, "managed-workspaces")
 	projectPath := filepath.Join(tmp, "repo")
@@ -59,6 +60,7 @@ func TestDeleteWorkspace_KillsSessionsAfterWorktreeRemoval(t *testing.T) {
 }
 
 func TestDeleteWorkspace_KillsPersistedLegacySessionNames(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	workspacesRoot := filepath.Join(tmp, "managed-workspaces")
 	projectPath := filepath.Join(tmp, "repo")
@@ -93,6 +95,7 @@ func TestDeleteWorkspace_KillsPersistedLegacySessionNames(t *testing.T) {
 }
 
 func TestDeleteWorkspace_RetainsMetadataWhenSessionCleanupFails(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	workspacesRoot := filepath.Join(tmp, "managed-workspaces")
 	projectPath := filepath.Join(tmp, "repo")
@@ -131,6 +134,7 @@ func TestDeleteWorkspace_RetainsMetadataWhenSessionCleanupFails(t *testing.T) {
 }
 
 func TestDeleteWorkspace_StopsScriptsBeforeWorktreeRemoval(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	workspacesRoot := filepath.Join(tmp, "managed-workspaces")
 	projectPath := filepath.Join(tmp, "repo")
@@ -195,6 +199,7 @@ func TestDeleteWorkspace_StopsScriptsBeforeWorktreeRemoval(t *testing.T) {
 }
 
 func TestDeleteWorkspace_DoesNotKillSessionsWhenWorktreeRemovalFails(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	workspacesRoot := filepath.Join(tmp, "managed-workspaces")
 	projectPath := filepath.Join(tmp, "repo")
@@ -226,6 +231,7 @@ func TestDeleteWorkspace_DoesNotKillSessionsWhenWorktreeRemovalFails(t *testing.
 }
 
 func TestDeleteWorkspace_KillsSessionsWhenRemovalFailsAfterPathGone(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	workspacesRoot := filepath.Join(tmp, "managed-workspaces")
 	projectPath := filepath.Join(tmp, "repo")

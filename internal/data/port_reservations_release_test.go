@@ -7,6 +7,7 @@ import (
 )
 
 func TestPortReservations_ReleaseMany(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	s := newPortStore(t, home)
 	if err := s.Initialize(nil); err != nil {
@@ -47,6 +48,7 @@ func TestPortReservations_ReleaseMany(t *testing.T) {
 }
 
 func TestPortReservations_ReleaseManyNeverInitializes(t *testing.T) {
+	t.Parallel()
 	s := newPortStore(t, t.TempDir())
 	released, err := s.ReleaseMany([]string{"id-a"})
 	if err != nil || len(released) != 0 {
@@ -58,6 +60,7 @@ func TestPortReservations_ReleaseManyNeverInitializes(t *testing.T) {
 }
 
 func TestPortReservations_ReleaseConcurrentWithReserve(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	s := newPortStore(t, home)
 	if err := s.Initialize(nil); err != nil {

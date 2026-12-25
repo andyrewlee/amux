@@ -16,6 +16,7 @@ import (
 )
 
 func TestRenameProjectRetryCompletesInterruptedMigration(t *testing.T) {
+	t.Parallel()
 	f := newRenameFixture(t)
 	wsA := f.addWorktree(t, "feature-a")
 	wsB := f.addWorktree(t, "feature-b")
@@ -55,6 +56,7 @@ func TestRenameProjectRetryCompletesInterruptedMigration(t *testing.T) {
 }
 
 func TestRenameProjectRetryCompletesWhenDiscoveryStillReportsOldRoot(t *testing.T) {
+	t.Parallel()
 	f := newRenameFixture(t)
 	wsA := f.addWorktree(t, "feature-a")
 	wsB := f.addWorktree(t, "feature-b")
@@ -83,6 +85,7 @@ func TestRenameProjectRetryCompletesWhenDiscoveryStillReportsOldRoot(t *testing.
 }
 
 func TestRenameProjectToCurrentNameIsANoop(t *testing.T) {
+	t.Parallel()
 	f := newRenameFixture(t)
 	wsA := f.addWorktree(t, "feature-a")
 	f.discoverFunc(wsA)
@@ -98,6 +101,7 @@ func TestRenameProjectToCurrentNameIsANoop(t *testing.T) {
 }
 
 func TestRenameProjectSameNameFinishesLeftoverWorktrees(t *testing.T) {
+	t.Parallel()
 	f := newRenameFixture(t)
 	// Retry shape after a failed first run: the registry already holds
 	// checkfu-old but a worktree never moved. Same name must reconcile —
@@ -124,6 +128,7 @@ func TestRenameProjectSameNameFinishesLeftoverWorktrees(t *testing.T) {
 }
 
 func TestRenameProjectMovesWorktreeWithoutRecord(t *testing.T) {
+	t.Parallel()
 	f := newRenameFixture(t)
 	// A worktree in the container that no tool ever recorded — the live
 	// collision state has dozens (plain `git worktree add` from other
@@ -146,6 +151,7 @@ func TestRenameProjectMovesWorktreeWithoutRecord(t *testing.T) {
 }
 
 func TestRenameProjectContainerCreationFailureCarriesErr(t *testing.T) {
+	t.Parallel()
 	f := newRenameFixture(t)
 	wsA := f.addWorktree(t, "feature-a")
 	f.discoverFunc(wsA)
@@ -172,6 +178,7 @@ func TestRenameProjectContainerCreationFailureCarriesErr(t *testing.T) {
 }
 
 func TestRenameProjectCaseOnlyRefusedOnCaseInsensitiveFS(t *testing.T) {
+	t.Parallel()
 	f := newRenameFixture(t)
 	// A case-only rename (capitalization fix) where both spellings resolve
 	// to the same physical container — the default on case-insensitive APFS
@@ -213,6 +220,7 @@ func TestRenameProjectCaseOnlyRefusedOnCaseInsensitiveFS(t *testing.T) {
 }
 
 func TestRenameProjectRetryMovesWorktreesFromRetiredContainer(t *testing.T) {
+	t.Parallel()
 	f := newRenameFixture(t)
 	// The stranding shape the retry must recover from: the project's stored
 	// name was minted (basename collision), the first rename skipped its
@@ -256,6 +264,7 @@ func TestRenameProjectRetryMovesWorktreesFromRetiredContainer(t *testing.T) {
 }
 
 func TestRenameProjectLeavesOutofBandRemovedWorktreeRecordAlone(t *testing.T) {
+	t.Parallel()
 	f := newRenameFixture(t)
 	// Discovery still reports the worktree (git's registration is stale
 	// after an out-of-band rm -rf), but the directory is gone and no

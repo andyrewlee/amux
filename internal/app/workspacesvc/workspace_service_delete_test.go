@@ -163,6 +163,7 @@ func TestDeleteWorkspaceAllowsManagedPathWhenProjectNameDriftsFromRepoBasename(t
 }
 
 func TestDeleteWorkspaceFallsBackToManagedStaleCleanupForCustomRoot(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	workspacesRoot := filepath.Join(tmp, "managed-workspaces")
 	projectPath := filepath.Join(tmp, "repo")
@@ -193,6 +194,7 @@ func TestDeleteWorkspaceFallsBackToManagedStaleCleanupForCustomRoot(t *testing.T
 }
 
 func TestDeleteWorkspacePropagatesRemoveFailureWhenStaleCleanupFindsGitMetadata(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	workspacesRoot := filepath.Join(tmp, "workspaces")
 	projectPath := filepath.Join(tmp, "repo")
@@ -233,6 +235,7 @@ func TestDeleteWorkspacePropagatesRemoveFailureWhenStaleCleanupFindsGitMetadata(
 }
 
 func TestDeleteWorkspaceDoesNotHideGenericRemoveFailureBehindStaleCleanup(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	workspacesRoot := filepath.Join(tmp, "workspaces")
 	projectPath := filepath.Join(tmp, "repo")
@@ -267,6 +270,7 @@ func TestDeleteWorkspaceDoesNotHideGenericRemoveFailureBehindStaleCleanup(t *tes
 }
 
 func TestDeleteWorkspaceDoesNotDeleteMetadataOnSignalKilledRemoveFailure(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	workspacesRoot := filepath.Join(tmp, "workspaces")
 	metadataRoot := filepath.Join(tmp, "workspaces-metadata")
@@ -315,6 +319,7 @@ func TestDeleteWorkspaceDoesNotDeleteMetadataOnSignalKilledRemoveFailure(t *test
 }
 
 func TestDeleteWorkspaceCompletesWhenRemoveWorkspaceAlreadyMovedPathAside(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	workspacesRoot := filepath.Join(tmp, "workspaces")
 	projectPath := filepath.Join(tmp, "repo")

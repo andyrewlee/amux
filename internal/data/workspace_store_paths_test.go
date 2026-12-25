@@ -10,6 +10,7 @@ import (
 )
 
 func TestRepoHintFromRawJSONHandlesEscapedQuotes(t *testing.T) {
+	t.Parallel()
 	repo := `/tmp/path/with"quote/repo`
 	content := `{"repo":` + strconv.Quote(repo) + `, bad`
 
@@ -23,6 +24,7 @@ func TestRepoHintFromRawJSONHandlesEscapedQuotes(t *testing.T) {
 }
 
 func TestWorkspaceStore_ListByRepoHandlesQuotedRepoHintFromCorruptMetadata(t *testing.T) {
+	t.Parallel()
 	storeRoot := t.TempDir()
 	store := NewWorkspaceStore(storeRoot)
 
@@ -69,6 +71,7 @@ func TestWorkspaceStore_ListByRepoHandlesQuotedRepoHintFromCorruptMetadata(t *te
 }
 
 func TestWorkspaceStore_ListByRepo_IgnoresUnrelatedCorruptMetadata(t *testing.T) {
+	t.Parallel()
 	storeRoot := t.TempDir()
 	store := NewWorkspaceStore(storeRoot)
 
@@ -116,6 +119,7 @@ func TestWorkspaceStore_ListByRepo_IgnoresUnrelatedCorruptMetadata(t *testing.T)
 }
 
 func TestWorkspaceStore_ListByRepo_SurfacesUnknownCorruptMetadata(t *testing.T) {
+	t.Parallel()
 	storeRoot := t.TempDir()
 	store := NewWorkspaceStore(storeRoot)
 
@@ -194,6 +198,7 @@ func TestCanonicalLookupPath_KeepsRelativeSymlinkPathRelative(t *testing.T) {
 }
 
 func TestCanonicalLookupPath_ResolvesAbsoluteSymlinkPath(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("symlink creation can require elevated privileges on windows")
 	}
@@ -217,6 +222,7 @@ func TestCanonicalLookupPath_ResolvesAbsoluteSymlinkPath(t *testing.T) {
 // TestWorkspaceMetadataQualityOrdering pins the relative scoring: a fuller
 // record must never score below an emptier one.
 func TestWorkspaceMetadataQualityOrdering(t *testing.T) {
+	t.Parallel()
 	empty := &Workspace{}
 	nameOnly := &Workspace{Name: "feature"}
 	rich := &Workspace{Branch: "feature", Base: "main", Assistant: "claude", Env: map[string]string{"K": "V"}}
@@ -235,6 +241,7 @@ func TestWorkspaceMetadataQualityOrdering(t *testing.T) {
 // regression where a one-directional Name check let an emptier-but-named
 // record beat a richer unnamed one and broke antisymmetry.
 func TestShouldPreferWorkspaceTiebreak(t *testing.T) {
+	t.Parallel()
 	created := time.Date(2026, 7, 1, 0, 0, 0, 0, time.UTC)
 	newer := created.Add(time.Hour)
 
@@ -269,6 +276,7 @@ func TestShouldPreferWorkspaceTiebreak(t *testing.T) {
 // one direction prefers replacement — otherwise the dedup winner depends on
 // directory scan order.
 func TestShouldPreferWorkspaceAntisymmetric(t *testing.T) {
+	t.Parallel()
 	created := time.Date(2026, 7, 1, 0, 0, 0, 0, time.UTC)
 	records := []*Workspace{
 		{Created: created},

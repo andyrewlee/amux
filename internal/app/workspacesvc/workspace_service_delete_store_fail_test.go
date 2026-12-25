@@ -16,6 +16,7 @@ import (
 // path. At this point the worktree and sessions are already gone, so the app
 // must still run WorkspaceDeleted cleanup and then surface the metadata error.
 func TestDeleteWorkspace_StoreDeleteFailureReportsPartialSuccess(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	workspacesRoot := filepath.Join(tmp, "managed-workspaces")
 	projectPath := filepath.Join(tmp, "repo")
@@ -52,6 +53,7 @@ func TestDeleteWorkspace_StoreDeleteFailureReportsPartialSuccess(t *testing.T) {
 }
 
 func TestDeleteWorkspace_StoreDeleteAndArchiveFailureReportsFailure(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	workspacesRoot := filepath.Join(tmp, "managed-workspaces")
 	projectPath := filepath.Join(tmp, "repo")
@@ -92,6 +94,7 @@ func TestDeleteWorkspace_StoreDeleteAndArchiveFailureReportsFailure(t *testing.T
 // swallowed as a warning), so the tombstone and metadata survive for
 // finishInterruptedDelete to retry the branch deletion.
 func TestDeleteWorkspace_BranchDeleteFailureFailsDelete(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	workspacesRoot := filepath.Join(tmp, "managed-workspaces")
 	projectPath := filepath.Join(tmp, "repo")

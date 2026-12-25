@@ -43,6 +43,7 @@ func jsonNames(t *testing.T, typ reflect.Type) map[string]string {
 // on every Load (which decodes through the hand-maintained workspaceJSON).
 // The fix is to add the field to workspaceJSON or allow-list it here.
 func TestWorkspaceJSONCoversWorkspaceFields(t *testing.T) {
+	t.Parallel()
 	wsNames := jsonNames(t, reflect.TypeOf(Workspace{}))
 	rawNames := jsonNames(t, reflect.TypeOf(workspaceJSON{}))
 
@@ -71,6 +72,7 @@ func TestWorkspaceJSONCoversWorkspaceFields(t *testing.T) {
 // through workspaceJSON, and every workspaceJSON field comes back non-zero
 // (catches tag typos the structural walk cannot).
 func TestWorkspaceJSONRoundTripAllFields(t *testing.T) {
+	t.Parallel()
 	src := Workspace{
 		Name:           "ws",
 		Created:        time.Date(2026, 9, 23, 1, 2, 3, 0, time.UTC),

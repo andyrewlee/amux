@@ -15,6 +15,7 @@ import (
 // deleting the branch the day the worktree goes missing for another reason.
 // Age never weakens the finish path: with the root gone, the delete completes.
 func TestFinishInterruptedDelete_TombstoneAge(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name          string
 		age           time.Duration

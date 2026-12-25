@@ -9,6 +9,7 @@ import (
 )
 
 func TestProjectEnvStore_RoundTrip(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	store := NewProjectEnvStore(dir)
 	repo := t.TempDir()
@@ -32,6 +33,7 @@ func TestProjectEnvStore_RoundTrip(t *testing.T) {
 }
 
 func TestProjectEnvStore_KeysAreNormalizedAndIsolated(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	store := NewProjectEnvStore(dir)
 	repo := t.TempDir()
@@ -50,6 +52,7 @@ func TestProjectEnvStore_KeysAreNormalizedAndIsolated(t *testing.T) {
 }
 
 func TestProjectEnvStore_SetEmptyRemovesEntry(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	store := NewProjectEnvStore(dir)
 	repo := t.TempDir()
@@ -73,6 +76,7 @@ func TestProjectEnvStore_SetEmptyRemovesEntry(t *testing.T) {
 }
 
 func TestProjectEnvStore_CorruptFileNeverBlocks(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	store := NewProjectEnvStore(dir)
 	if err := os.WriteFile(store.Path(), []byte("{not json"), 0o644); err != nil {
@@ -117,6 +121,7 @@ func TestProjectEnvStore_CorruptFileNeverBlocks(t *testing.T) {
 }
 
 func TestProjectEnvStore_CorruptSetPreservesOccupiedBackup(t *testing.T) {
+	t.Parallel()
 	// A second corruption while .bak is occupied refuses without destroying
 	// either file — the registry's never-recover-a-stale-backup rule.
 	dir := t.TempDir()
@@ -144,6 +149,7 @@ func TestProjectEnvStore_CorruptSetPreservesOccupiedBackup(t *testing.T) {
 }
 
 func TestProjectEnvStore_SetReadFailureIsNotCorruption(t *testing.T) {
+	t.Parallel()
 	// A read failure that is not decode corruption (permissions, transient
 	// I/O) refuses the write as-is — the file may be perfectly healthy and
 	// must not be moved to .bak.
@@ -162,6 +168,7 @@ func TestProjectEnvStore_SetReadFailureIsNotCorruption(t *testing.T) {
 }
 
 func TestProjectEnvStore_ReturnedMapIsACopy(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	store := NewProjectEnvStore(dir)
 	repo := t.TempDir()
@@ -176,6 +183,7 @@ func TestProjectEnvStore_ReturnedMapIsACopy(t *testing.T) {
 }
 
 func TestProjectEnvStore_RejectsEmptyRepoPath(t *testing.T) {
+	t.Parallel()
 	store := NewProjectEnvStore(t.TempDir())
 	if err := store.Set("", map[string]string{"A": "1"}); err == nil {
 		t.Fatal("Set(\"\") = nil, want error")

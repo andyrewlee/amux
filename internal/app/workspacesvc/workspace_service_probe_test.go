@@ -157,6 +157,7 @@ func TestAddProject_ProbeErrorReportsCause(t *testing.T) {
 // stored primary is shown as stored, and nothing is written — a made-up or
 // empty branch in the record would outlive the failure.
 func TestPrependPrimaryCheckout_BranchReadFailure(t *testing.T) {
+	t.Parallel()
 	repo := t.TempDir() // not a git repository, so the branch read fails
 	project := &data.Project{Name: "renamed", Path: repo}
 	others := []data.Workspace{*data.NewWorkspace("feat", "feat", "main", repo, "/elsewhere/feat")}

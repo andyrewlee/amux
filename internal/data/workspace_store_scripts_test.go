@@ -25,6 +25,7 @@ func seedScriptsWorkspace(t *testing.T) (*WorkspaceStore, WorkspaceID) {
 // TestWorkspaceStoreSetEnv_PersistsAndReloads: SetScripts updates the stored
 // Scripts/ScriptMode and a fresh Load reflects them.
 func TestWorkspaceStoreSetScripts_PersistsAndReloads(t *testing.T) {
+	t.Parallel()
 	store, id := seedScriptsWorkspace(t)
 
 	scripts := ScriptsConfig{Setup: "make deps", Run: "npm run dev", Archive: "make clean"}
@@ -48,6 +49,7 @@ func TestWorkspaceStoreSetScripts_PersistsAndReloads(t *testing.T) {
 // back to nonconcurrent rather than persisting garbage the lifecycle check
 // (ws.ScriptMode == "nonconcurrent") would silently misread as concurrent.
 func TestWorkspaceStoreSetScripts_ModeNormalizes(t *testing.T) {
+	t.Parallel()
 	store, id := seedScriptsWorkspace(t)
 	if err := store.SetScripts(id, ScriptsConfig{Run: "x"}, "bogus"); err != nil {
 		t.Fatalf("SetScripts() error = %v", err)
@@ -65,6 +67,7 @@ func TestWorkspaceStoreSetScripts_ModeNormalizes(t *testing.T) {
 // identical values must not rewrite the file (which would emit a spurious
 // watcher event).
 func TestWorkspaceStoreSetScripts_NoChangeIsNoop(t *testing.T) {
+	t.Parallel()
 	store, id := seedScriptsWorkspace(t)
 	if err := store.SetScripts(id, ScriptsConfig{}, "nonconcurrent"); err != nil {
 		t.Fatalf("SetScripts() error = %v", err)

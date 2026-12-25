@@ -39,6 +39,7 @@ func TestProjectNameSegment(t *testing.T) {
 }
 
 func TestIsPathWithin(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name      string
 		root      string

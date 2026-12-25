@@ -17,6 +17,7 @@ import (
 // different identity — a method keyed on the wrong form would write a second
 // record instead of mutating the saved one.
 func TestAppOpsUseMetadataID(t *testing.T) {
+	t.Parallel()
 	base := t.TempDir()
 	target := filepath.Join(base, "target")
 	repo := filepath.Join(target, "repo")
@@ -74,6 +75,7 @@ func TestAppOpsUseMetadataID(t *testing.T) {
 // on after dropping their own probing: reads report zero values, mutations
 // report an error rather than panic.
 func TestAppOpsNilSafe(t *testing.T) {
+	t.Parallel()
 	var svc *Service
 	if err := svc.RenameWorkspace(&data.Workspace{}, "x"); err == nil {
 		t.Fatal("nil service RenameWorkspace must report an error")
@@ -104,6 +106,7 @@ func TestAppOpsNilSafe(t *testing.T) {
 // reservation reports not-found without allocating, and an unsaved workspace
 // reports not-found rather than minting a path-keyed record.
 func TestWorkspacePortIntervalReadsDurableRegistry(t *testing.T) {
+	t.Parallel()
 	base := t.TempDir()
 	store := data.NewWorkspaceStore(filepath.Join(base, "store"))
 	ws := data.NewWorkspace("feat", "feat", "main", filepath.Join(base, "repo"), filepath.Join(base, "ws"))

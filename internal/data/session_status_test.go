@@ -3,12 +3,14 @@ package data
 import "testing"
 
 func TestSessionStatusMachineFormallyChecked(t *testing.T) {
+	t.Parallel()
 	if err := SessionStatusMachineCheck(); err != nil {
 		t.Fatalf("session-status machine failed model checking: %v", err)
 	}
 }
 
 func TestParseSessionStatus(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		raw  string
 		want SessionStatus
@@ -28,6 +30,7 @@ func TestParseSessionStatus(t *testing.T) {
 }
 
 func TestSessionStatusRunningLike(t *testing.T) {
+	t.Parallel()
 	running := []SessionStatus{SessionRunning, SessionDetached, ""}
 	for _, s := range running {
 		if !s.RunningLike() {
@@ -43,6 +46,7 @@ func TestSessionStatusRunningLike(t *testing.T) {
 }
 
 func TestNextSessionStatusRevivalAndDemotion(t *testing.T) {
+	t.Parallel()
 	// A dead observation demotes every running-like status.
 	for _, from := range []SessionStatus{SessionRunning, SessionDetached, SessionStopped, "zombie"} {
 		if to, ok := NextSessionStatus(from, SessionObservedDead); !ok || to != SessionStopped {

@@ -142,6 +142,7 @@ func asProjectRenamed(t *testing.T, msg tea.Msg) messages.ProjectRenamed {
 }
 
 func TestRenameProjectMovesWorktreesAndRebindsRecords(t *testing.T) {
+	t.Parallel()
 	f := newRenameFixture(t)
 	wsA := f.addWorktree(t, "feature-a")
 	wsB := f.addWorktree(t, "feature-b")
@@ -175,6 +176,7 @@ func TestRenameProjectMovesWorktreesAndRebindsRecords(t *testing.T) {
 }
 
 func TestRenameProjectSkipsWorktreesWithRunningScripts(t *testing.T) {
+	t.Parallel()
 	f := newRenameFixture(t)
 	wsA := f.addWorktree(t, "busy")
 	wsB := f.addWorktree(t, "idle")
@@ -198,6 +200,7 @@ func TestRenameProjectSkipsWorktreesWithRunningScripts(t *testing.T) {
 }
 
 func TestRenameProjectRollsBackMoveWhenRebindFails(t *testing.T) {
+	t.Parallel()
 	f := newRenameFixture(t)
 	wsA := f.addWorktree(t, "feature-a")
 	f.discoverFunc(wsA)
@@ -223,6 +226,7 @@ func TestRenameProjectRollsBackMoveWhenRebindFails(t *testing.T) {
 }
 
 func TestRenameProjectRefusesConflictingDestination(t *testing.T) {
+	t.Parallel()
 	f := newRenameFixture(t)
 	wsA := f.addWorktree(t, "feature-a")
 	f.discoverFunc(wsA)
@@ -243,6 +247,7 @@ func TestRenameProjectRefusesConflictingDestination(t *testing.T) {
 }
 
 func TestRenameProjectLeavesFlatLayoutWorktreesAlone(t *testing.T) {
+	t.Parallel()
 	f := newRenameFixture(t)
 	// A flat worktree directly under the workspaces root (legacy layout).
 	flatRoot := filepath.Join(f.root, "flat-ws")
@@ -263,6 +268,7 @@ func TestRenameProjectLeavesFlatLayoutWorktreesAlone(t *testing.T) {
 }
 
 func TestRenameProjectToNameWhoseContainerHoldsTheWorktrees(t *testing.T) {
+	t.Parallel()
 	f := newRenameFixture(t)
 	// Second half of a basename collision: the stored name was minted
 	// basename-2 when another repo held the bare basename, but the
@@ -299,6 +305,7 @@ func TestRenameProjectToNameWhoseContainerHoldsTheWorktrees(t *testing.T) {
 }
 
 func TestRenameProjectRegistryFailureSurfacesError(t *testing.T) {
+	t.Parallel()
 	f := newRenameFixture(t)
 	f.registry.RenameProjectFunc = func(path, newName string) error {
 		return errors.New("name taken")
@@ -318,6 +325,7 @@ func TestRenameProjectRegistryFailureSurfacesError(t *testing.T) {
 }
 
 func TestRenameProjectRebindsShelvedRecords(t *testing.T) {
+	t.Parallel()
 	f := newRenameFixture(t)
 	shelfRoot := filepath.Join(f.root, f.project.Name, "shelved-ws")
 	shelved := data.NewWorkspace("shelved-ws", "shelved-ws", "main", f.repo, shelfRoot)
@@ -345,6 +353,7 @@ func TestRenameProjectRebindsShelvedRecords(t *testing.T) {
 }
 
 func TestRenameProjectDoesNotMoveForeignRepoWorktrees(t *testing.T) {
+	t.Parallel()
 	f := newRenameFixture(t)
 	// A worktree of a DIFFERENT repo sitting in this project's container
 	// (the shared-basename collision this feature fixes) must never move.

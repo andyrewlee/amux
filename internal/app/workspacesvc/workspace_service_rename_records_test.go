@@ -14,6 +14,7 @@ import (
 )
 
 func TestRenameProjectSameNameRetryRebindsStrandedRecord(t *testing.T) {
+	t.Parallel()
 	f := newRenameFixture(t)
 	// Reloaded-model retry shape: the registry already says "beta" (what
 	// the CLI builds its project from and the TUI reloads into), the
@@ -50,6 +51,7 @@ func TestRenameProjectSameNameRetryRebindsStrandedRecord(t *testing.T) {
 }
 
 func TestRenameProjectChainRenameCarriesStrandedRecord(t *testing.T) {
+	t.Parallel()
 	f := newRenameFixture(t)
 	// Two renames deep: the worktree sits in beta's container while its
 	// record is still stranded in the retired alpha container. Renaming
@@ -85,6 +87,7 @@ func TestRenameProjectChainRenameCarriesStrandedRecord(t *testing.T) {
 }
 
 func TestRenameProjectRecordlessWorktreeDoesNotStealNeighborsRecord(t *testing.T) {
+	t.Parallel()
 	f := newRenameFixture(t)
 	// A recorded workspace "w" whose scripts are running (skipped by the
 	// migration), and a recordless worktree with the same leaf under an
@@ -120,6 +123,7 @@ func TestRenameProjectRecordlessWorktreeDoesNotStealNeighborsRecord(t *testing.T
 }
 
 func TestRenameProjectContestedLeafDefersRecordReconciliation(t *testing.T) {
+	t.Parallel()
 	f := newRenameFixture(t)
 	// A recordless same-leaf sibling collides with the worktree already
 	// sitting at the destination: the collision is reported loudly, and
@@ -161,6 +165,7 @@ func TestRenameProjectContestedLeafDefersRecordReconciliation(t *testing.T) {
 }
 
 func TestRenameProjectRemovedWorktreeRecordDoesNotFollowSiblingToDestination(t *testing.T) {
+	t.Parallel()
 	f := newRenameFixture(t)
 	// Out-of-band removal plus a recordless same-leaf sibling in an
 	// unclaimed container, sibling first in discovery: the sibling moves,
@@ -193,6 +198,7 @@ func TestRenameProjectRemovedWorktreeRecordDoesNotFollowSiblingToDestination(t *
 }
 
 func TestRenameProjectRecordlessWorktreeDoesNotTakeContestedStrandedRecord(t *testing.T) {
+	t.Parallel()
 	f := newRenameFixture(t)
 	// The normal branch's contested gate: a recordless worktree in the old
 	// managed container and a same-leaf sibling whose record is stranded at

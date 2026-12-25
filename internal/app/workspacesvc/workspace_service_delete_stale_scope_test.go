@@ -12,6 +12,7 @@ import (
 )
 
 func TestDeleteWorkspaceRejectsStaleCleanupForManagedProjectRoot(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	workspacesRoot := filepath.Join(tmp, "workspaces")
 	projectPath := filepath.Join(tmp, "repo")

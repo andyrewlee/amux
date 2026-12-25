@@ -17,6 +17,7 @@ import (
 // finishes a delete whose tombstone survived but whose worktree is already gone,
 // removing the metadata instead of surfacing a ghost.
 func TestFinishInterruptedDelete_RemovesDirlessTombstoned(t *testing.T) {
+	t.Parallel()
 	store := data.NewWorkspaceStore(t.TempDir())
 	var deletedBranch string
 	svc := New(nil, store, nil, "")
@@ -59,6 +60,7 @@ func TestFinishInterruptedDelete_RemovesDirlessTombstoned(t *testing.T) {
 // (returns false) rather than suppressed. This prevents a UI/disk mismatch
 // where the workspace is hidden in-session but its metadata survives on disk.
 func TestFinishInterruptedDelete_SurfacesWorkspaceWhenBranchDeleteFails(t *testing.T) {
+	t.Parallel()
 	store := data.NewWorkspaceStore(t.TempDir())
 	svc := New(nil, store, nil, "")
 	svc.gitOps = &testutil.FakeGitOps{DeleteBranchFunc: func(string, string) error {
@@ -89,6 +91,7 @@ func TestFinishInterruptedDelete_SurfacesWorkspaceWhenBranchDeleteFails(t *testi
 // metadata removal), recovery treats the "branch not found" error as success
 // and finishes the delete instead of looping forever.
 func TestFinishInterruptedDelete_CompletesWhenBranchAlreadyGone(t *testing.T) {
+	t.Parallel()
 	store := data.NewWorkspaceStore(t.TempDir())
 	svc := New(nil, store, nil, "")
 	svc.gitOps = &testutil.FakeGitOps{DeleteBranchFunc: func(string, string) error {
@@ -116,6 +119,7 @@ func TestFinishInterruptedDelete_CompletesWhenBranchAlreadyGone(t *testing.T) {
 // workspace once the tombstone says delete passed validation and the worktree is
 // gone.
 func TestFinishInterruptedDelete_SkipsDirlessTombstonedWhenMetadataDeleteFails(t *testing.T) {
+	t.Parallel()
 	ws := data.NewWorkspace("gone", "feature", "main", "/repo", "/repo/.amux/gone")
 	var markCount int
 	store := &testutil.FakeWorkspaceStore{
@@ -143,6 +147,7 @@ func TestFinishInterruptedDelete_SkipsDirlessTombstonedWhenMetadataDeleteFails(t
 }
 
 func TestFinishInterruptedDelete_RetainsMetadataWhenSessionCleanupFails(t *testing.T) {
+	t.Parallel()
 	store := data.NewWorkspaceStore(t.TempDir())
 	svc := New(nil, store, nil, "")
 	svc.gitOps = &testutil.FakeGitOps{}
@@ -167,6 +172,7 @@ func TestFinishInterruptedDelete_RetainsMetadataWhenSessionCleanupFails(t *testi
 }
 
 func TestFinishInterruptedDelete_RemovesLegacyMetadataIDAndSessions(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := data.NewWorkspaceStore(root)
 	ws := data.NewWorkspace("gone", "feature", "main", "/repo", "/repo/.amux/gone")
@@ -222,6 +228,7 @@ func TestFinishInterruptedDelete_RemovesLegacyMetadataIDAndSessions(t *testing.T
 }
 
 func TestDeleteWorkspace_AbortsWhenTombstoneWriteFails(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	workspaceRoot := filepath.Join(root, "workspaces", "repo", "feature")
 	if err := os.MkdirAll(workspaceRoot, 0o700); err != nil {
@@ -275,6 +282,7 @@ func TestProbeDirState_TriState(t *testing.T) {
 // whose root cannot be stat-classified is deferred with zero destructive
 // calls — no session kill, no branch delete, no metadata removal.
 func TestFinishInterruptedDelete_DefersOnUnknownStat(t *testing.T) {
+	t.Parallel()
 	store := data.NewWorkspaceStore(t.TempDir())
 	var deleteBranchCalls, removeWsCalls int
 	svc := New(nil, store, nil, "")
@@ -315,6 +323,7 @@ func TestFinishInterruptedDelete_DefersOnUnknownStat(t *testing.T) {
 // whose worktree still exists (a delete that failed before removing it) is NOT
 // finished — the workspace stays usable.
 func TestFinishInterruptedDelete_KeepsTombstonedWithLiveWorktree(t *testing.T) {
+	t.Parallel()
 	store := data.NewWorkspaceStore(t.TempDir())
 	svc := New(nil, store, nil, "")
 

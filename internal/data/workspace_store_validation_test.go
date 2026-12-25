@@ -6,6 +6,7 @@ import (
 )
 
 func TestWorkspaceStore_SaveRejectsNilWorkspace(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 
@@ -15,6 +16,7 @@ func TestWorkspaceStore_SaveRejectsNilWorkspace(t *testing.T) {
 }
 
 func TestWorkspaceStore_SaveRejectsWorkspaceWithMissingIdentity(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 
@@ -27,6 +29,7 @@ func TestWorkspaceStore_SaveRejectsWorkspaceWithMissingIdentity(t *testing.T) {
 }
 
 func TestWorkspaceStore_LoadMetadataForRejectsNilWorkspace(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 
@@ -40,6 +43,7 @@ func TestWorkspaceStore_LoadMetadataForRejectsNilWorkspace(t *testing.T) {
 }
 
 func TestWorkspaceStore_LockFileIsOutsideWorkspaceDirectory(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 	id := WorkspaceID("abc123")

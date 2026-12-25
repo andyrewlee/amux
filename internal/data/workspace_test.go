@@ -6,6 +6,7 @@ import (
 )
 
 func TestNewWorkspace(t *testing.T) {
+	t.Parallel()
 	before := time.Now()
 	ws := NewWorkspace("feature-1", "feature-1", "origin/main", "/repo", "/workspaces/feature-1")
 	after := time.Now()
@@ -31,6 +32,7 @@ func TestNewWorkspace(t *testing.T) {
 }
 
 func TestWorkspace_ID(t *testing.T) {
+	t.Parallel()
 	ws1 := Workspace{Repo: "/repo1", Root: "/workspaces/ws1"}
 	ws2 := Workspace{Repo: "/repo1", Root: "/workspaces/ws2"}
 	ws3 := Workspace{Repo: "/repo1", Root: "/workspaces/ws1"}            // Same as ws1
@@ -56,6 +58,7 @@ func TestWorkspace_ID(t *testing.T) {
 }
 
 func TestWorkspace_IsPrimaryCheckout(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		repo    string
@@ -99,6 +102,7 @@ func TestWorkspace_IsPrimaryCheckout(t *testing.T) {
 }
 
 func TestWorkspace_IsMainBranch(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		branch  string

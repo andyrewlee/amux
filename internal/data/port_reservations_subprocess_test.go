@@ -32,6 +32,7 @@ const (
 // shared home and prints "base end" for the parent to collect. In the normal
 // suite it is a no-op pass.
 func TestPortReservationSubprocessHelper(t *testing.T) {
+	t.Parallel()
 	if os.Getenv(portResChildEnv) == "" {
 		return
 	}
@@ -57,6 +58,7 @@ func TestPortReservationSubprocessHelper(t *testing.T) {
 // genuinely separate processes' committed intervals non-overlapping — the
 // invariant the whole feature exists for.
 func TestPortReservations_CrossProcessDisjoint(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	const n = 4
 
@@ -96,6 +98,7 @@ func TestPortReservations_CrossProcessDisjoint(t *testing.T) {
 // first-adoption on an empty home: both must converge on the one committed
 // envelope — the loser sees the winner's file rather than double-creating.
 func TestPortReservations_CrossProcessInitContention(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 
 	type outcome struct {
@@ -127,6 +130,7 @@ func TestPortReservations_CrossProcessInitContention(t *testing.T) {
 // first-adoption guard refuses neither creates a registry nor blocks the
 // parent's own guarded initialization.
 func TestPortReservations_CrossProcessGuardRefusal(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	if _, _, err := runPortReservationChild(t, home, "refused", "fail"); err == nil {
 		t.Fatal("child with failing guard succeeded")

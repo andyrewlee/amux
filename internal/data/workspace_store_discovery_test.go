@@ -8,6 +8,7 @@ import (
 )
 
 func TestWorkspaceStore_UpsertFromDiscovery_PreservesDiscoveredAssistantWhenStoredEmpty(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 
@@ -43,6 +44,7 @@ func TestWorkspaceStore_UpsertFromDiscovery_PreservesDiscoveredAssistantWhenStor
 }
 
 func TestWorkspaceStore_UpsertFromDiscovery_StoreWinsAndClearsArchived(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 
@@ -120,6 +122,7 @@ func TestWorkspaceStore_UpsertFromDiscovery_StoreWinsAndClearsArchived(t *testin
 // the live store key, or downstream consumers (durable port reservations,
 // env building) see a workspace with no persisted identity at all.
 func TestWorkspaceStore_UpsertFromDiscovery_ReflectsStoreID(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 
@@ -153,6 +156,7 @@ func TestWorkspaceStore_UpsertFromDiscovery_ReflectsStoreID(t *testing.T) {
 }
 
 func TestWorkspaceStore_UpsertFromDiscovery_LegacyKeySurvivesRebind(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 
@@ -223,6 +227,7 @@ func TestWorkspaceStore_UpsertFromDiscovery_LegacyKeySurvivesRebind(t *testing.T
 // bisect detaches the worktree and git reports no branch for it. The stored
 // name is the only record of which branch the workspace is on.
 func TestWorkspaceStore_UpsertFromDiscovery_KeepsBranchWhenDetached(t *testing.T) {
+	t.Parallel()
 	store := NewWorkspaceStore(t.TempDir())
 	stored := &Workspace{Name: "feat", Branch: "feat", Repo: "/repo", Root: "/root"}
 	if err := store.Save(stored); err != nil {

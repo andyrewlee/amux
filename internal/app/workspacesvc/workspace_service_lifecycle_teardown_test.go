@@ -58,6 +58,7 @@ func newLifecycleTeardownFixture(t *testing.T, setupJSON string) *lifecycleTeard
 // its own PID; the archive asserts that PID is already dead — it runs only
 // after the drain, never while setup is still writing.
 func TestDeleteWorkspace_DrainsSetupThenArchivesThenRemoves(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	pidFile := filepath.Join(tmp, "setup.pid")
 	archiveSawDead := filepath.Join(tmp, "archive-saw-dead")
@@ -114,6 +115,7 @@ func TestDeleteWorkspace_DrainsSetupThenArchivesThenRemoves(t *testing.T) {
 // delete drain: shelving removes the worktree too, so an in-flight setup must
 // be dead before RemoveWorkspace runs.
 func TestShelveWorkspace_DrainsSetupBeforeRemovingTree(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	managed := filepath.Join(tmp, "managed-workspaces")
 	repo := filepath.Join(tmp, "repo")
@@ -176,6 +178,7 @@ func TestShelveWorkspace_DrainsSetupBeforeRemovingTree(t *testing.T) {
 // a fire-and-forget on-done process in flight when delete begins must also be
 // reaped before the tree goes.
 func TestDeleteWorkspace_DrainsOnDoneBeforeRemoval(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	hookReady := filepath.Join(tmp, "hook-started")
 

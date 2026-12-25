@@ -44,6 +44,7 @@ func lockHeld(t *testing.T, path string) bool {
 }
 
 func TestWorkspaceStore_LockWorkspaceIDsUsesDeterministicOrder(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 	lowID := WorkspaceID("a")

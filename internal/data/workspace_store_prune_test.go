@@ -9,6 +9,7 @@ import (
 )
 
 func TestWorkspaceStorePruneStaleReconcilesOwnedState(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(filepath.Join(root, "metadata"))
 	managedRoot := filepath.Join(root, "workspaces")
@@ -121,6 +122,7 @@ func TestWorkspaceStorePruneStaleReconcilesOwnedState(t *testing.T) {
 }
 
 func TestWorkspaceStorePruneStaleRetainsMissingRootWhenCleanupFails(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	managedRoot := filepath.Join(root, "workspaces")
 	repo := filepath.Join(root, "repo")
@@ -159,6 +161,7 @@ func TestWorkspaceStorePruneStaleRetainsMissingRootWhenCleanupFails(t *testing.T
 }
 
 func TestWorkspaceStorePruneStaleCleanupIncludesComputedAlias(t *testing.T) {
+	t.Parallel()
 	// A record stored under a legacy key still represents the same worktree:
 	// its ComputedID is the path-derived alias sessions minted before the
 	// stable-ID era may carry. The missing-root cleanup must receive both
@@ -224,6 +227,7 @@ func TestWorkspaceStorePruneStaleCleanupIncludesComputedAlias(t *testing.T) {
 }
 
 func TestWorkspaceStoreDeleteByRepoLeavesWorkspaceRoots(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(filepath.Join(root, "metadata"))
 	dropRepo := filepath.Join(root, "drop")
@@ -262,6 +266,7 @@ func TestWorkspaceStoreDeleteByRepoLeavesWorkspaceRoots(t *testing.T) {
 }
 
 func TestWorkspaceStoreDeleteByRepoReturnsLegacyAndCanonicalSessionIDs(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(filepath.Join(root, "metadata"))
 	repo := filepath.Join(root, "repo")

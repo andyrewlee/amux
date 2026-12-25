@@ -30,6 +30,7 @@ func newShelveHarness(t *testing.T, mock *testutil.FakeGitOps) (*Service, *data.
 }
 
 func TestShelveWorkspace_KeepsBranchAndMetadata(t *testing.T) {
+	t.Parallel()
 	var removed, branchDeleted bool
 	mock := &testutil.FakeGitOps{
 		RemoveWorkspaceFunc: func(_, _ string) error { removed = true; return nil },
@@ -67,6 +68,7 @@ func TestShelveWorkspace_KeepsBranchAndMetadata(t *testing.T) {
 }
 
 func TestShelveWorkspace_KillsSessionsBeforeReturn(t *testing.T) {
+	t.Parallel()
 	var killed []string
 	svc, project, ws, _ := newShelveHarness(t, &testutil.FakeGitOps{})
 	svc.killWorkspaceSessions = func(wsID string) error {
@@ -85,6 +87,7 @@ func TestShelveWorkspace_KillsSessionsBeforeReturn(t *testing.T) {
 }
 
 func TestRestoreWorkspace_DoesNotResurrectSessions(t *testing.T) {
+	t.Parallel()
 	mock := &testutil.FakeGitOps{
 		AttachWorkspaceFunc: func(_, workspacePath, _ string) error {
 			return os.MkdirAll(filepath.Join(workspacePath, ".git"), 0o755)
@@ -106,6 +109,7 @@ func TestRestoreWorkspace_DoesNotResurrectSessions(t *testing.T) {
 }
 
 func TestShelveWorkspace_RejectsPrimaryAndArchived(t *testing.T) {
+	t.Parallel()
 	svc, project, ws, _ := newShelveHarness(t, &testutil.FakeGitOps{})
 	ws.Root = ws.Repo // primary checkout
 	if msg := svc.ShelveWorkspace(project, ws)(); true {
@@ -121,6 +125,7 @@ func TestShelveWorkspace_RejectsPrimaryAndArchived(t *testing.T) {
 }
 
 func TestShelveWorkspace_RemoveFailureRollsBackIntent(t *testing.T) {
+	t.Parallel()
 	mock := &testutil.FakeGitOps{
 		RemoveWorkspaceFunc: func(_, _ string) error { return errors.New("nope") },
 	}
@@ -146,6 +151,7 @@ func TestShelveWorkspace_RemoveFailureRollsBackIntent(t *testing.T) {
 }
 
 func TestRestoreWorkspace_RecreatesFromKeptBranch(t *testing.T) {
+	t.Parallel()
 	var created struct {
 		path, branch string
 	}
@@ -184,6 +190,7 @@ func TestRestoreWorkspace_RecreatesFromKeptBranch(t *testing.T) {
 }
 
 func TestRestoreWorkspace_SkipsWhenRecordAlreadyLive(t *testing.T) {
+	t.Parallel()
 	// A stale duplicate restore — e.g. a second Enter racing the first
 	// restore's completion — carries a snapshot that still says shelved while
 	// the store record was already unarchived. The op must skip benignly
@@ -208,6 +215,7 @@ func TestRestoreWorkspace_SkipsWhenRecordAlreadyLive(t *testing.T) {
 }
 
 func TestRestoreWorkspace_RejectsUnshelvedAndExistingRoot(t *testing.T) {
+	t.Parallel()
 	svc, project, ws, store := newShelveHarness(t, &testutil.FakeGitOps{})
 	if _, ok := svc.RestoreWorkspace(project, ws)().(messages.WorkspaceRestoreFailed); !ok {
 		t.Fatal("restoring a live workspace must fail")
@@ -231,6 +239,7 @@ func TestRestoreWorkspace_RejectsUnshelvedAndExistingRoot(t *testing.T) {
 }
 
 func TestShelveWorkspace_IntentWriteSetsArchivedBeforeRemoval(t *testing.T) {
+	t.Parallel()
 	// Crash-safety: the intent write must persist Archived+Shelved together
 	// BEFORE the worktree is removed — a Shelved-only record would be a ghost
 	// (filtered from live rows, not on the shelf either) if the process died
@@ -259,6 +268,7 @@ func TestShelveWorkspace_IntentWriteSetsArchivedBeforeRemoval(t *testing.T) {
 }
 
 func TestShelveWorkspace_RemoveFailureRollsBackArchivedToo(t *testing.T) {
+	t.Parallel()
 	svc, project, ws, store := newShelveHarness(t, &testutil.FakeGitOps{
 		RemoveWorkspaceFunc: func(_, _ string) error { return errors.New("nope") },
 	})
@@ -278,6 +288,7 @@ func TestShelveWorkspace_RemoveFailureRollsBackArchivedToo(t *testing.T) {
 }
 
 func TestRestoreWorkspace_AdoptsLeftoverWorktree(t *testing.T) {
+	t.Parallel()
 	// A restore that died after `worktree add` leaves the dir behind; the next
 	// restore must adopt it rather than wedging on "already exists".
 	var createCalls int
@@ -318,6 +329,7 @@ func TestRestoreWorkspace_AdoptsLeftoverWorktree(t *testing.T) {
 }
 
 func TestRestoreWorkspace_RejectsForeignWorktree(t *testing.T) {
+	t.Parallel()
 	// A dir under the managed root that is a worktree of a DIFFERENT repo —
 	// or our repo on the wrong branch — must never be adopted: the bare
 	// `.git` marker does not prove identity. Restore fails at
@@ -373,6 +385,7 @@ func TestRestoreWorkspace_RejectsForeignWorktree(t *testing.T) {
 }
 
 func TestRestoreWorkspace_MissingKeptBranchFailsHonestly(t *testing.T) {
+	t.Parallel()
 	// The kept branch deleted between shelve and restore must surface as a
 	// worktree_add failure — restore never recreates it from ws.Base.
 	errBranchGone := errors.New("fatal: no such branch 'feat'")
@@ -402,6 +415,7 @@ func TestRestoreWorkspace_MissingKeptBranchFailsHonestly(t *testing.T) {
 }
 
 func TestRestoreWorkspace_RollsBackCreatedWorktreeOnUnarchiveFailure(t *testing.T) {
+	t.Parallel()
 	var removed bool
 	svc, project, ws, store := newShelveHarness(t, &testutil.FakeGitOps{
 		AttachWorkspaceFunc: func(_, workspacePath, _ string) error {
@@ -428,6 +442,7 @@ func TestRestoreWorkspace_RollsBackCreatedWorktreeOnUnarchiveFailure(t *testing.
 }
 
 func TestListShelvedWorkspaces_FiltersAccidentalArchives(t *testing.T) {
+	t.Parallel()
 	svc, project, ws, store := newShelveHarness(t, &testutil.FakeGitOps{})
 	ws.Archived = true
 	ws.Shelved = true

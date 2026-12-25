@@ -45,6 +45,7 @@ func readEnvelopeFile(t *testing.T, path string) scriptTranscriptsEnvelope {
 // lands under the primary identity with private perms and ReadMerged serves
 // it back.
 func TestScriptTranscriptStore_WriteThenRead(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	ws := transcriptFixture(t, root)
 	store := NewScriptTranscriptStore(root)
@@ -70,6 +71,7 @@ func TestScriptTranscriptStore_WriteThenRead(t *testing.T) {
 // independent stores (two amux processes) recording different types must
 // merge instead of last-writer-overwrites.
 func TestScriptTranscriptStore_TwoStoresMerge(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	ws := transcriptFixture(t, root)
 
@@ -100,6 +102,7 @@ func TestScriptTranscriptStore_TwoStoresMerge(t *testing.T) {
 // TestScriptTranscriptStore_FresherFinishedAtWins asserts the merge resolves
 // a same-type conflict by recency, deterministically.
 func TestScriptTranscriptStore_FresherFinishedAtWins(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	ws := transcriptFixture(t, root)
 	store := NewScriptTranscriptStore(root)
@@ -124,6 +127,7 @@ func TestScriptTranscriptStore_FresherFinishedAtWins(t *testing.T) {
 // TestScriptTranscriptStore_NoRecordRefuses pins the no-resurrection
 // boundary: no workspace.json under the primary identity, no write.
 func TestScriptTranscriptStore_NoRecordRefuses(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	ws := NewWorkspace("ghost", "ghost", "main", t.TempDir(), t.TempDir())
 
@@ -142,6 +146,7 @@ func TestScriptTranscriptStore_NoRecordRefuses(t *testing.T) {
 // cannot gain transcripts — a late script hook must not recreate artifacts
 // under a record being removed.
 func TestScriptTranscriptStore_TombstoneRefuses(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	ws := transcriptFixture(t, root)
 	workspaces := NewWorkspaceStore(root)
@@ -164,6 +169,7 @@ func TestScriptTranscriptStore_TombstoneRefuses(t *testing.T) {
 // write postures: the existing file stays byte-identical whether it is
 // unparseable or carries a schema this build doesn't know.
 func TestScriptTranscriptStore_CorruptAndNewerRefuse(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name    string
 		content []byte
@@ -200,6 +206,7 @@ func TestScriptTranscriptStore_CorruptAndNewerRefuse(t *testing.T) {
 // keeps its degrade-to-empty posture even across identity-alias dirs: a bad
 // primary envelope doesn't hide a readable alias one.
 func TestScriptTranscriptStore_ReadMergedSkipsBadEnvelopes(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	ws := transcriptFixture(t, root)
 	store := NewScriptTranscriptStore(root)

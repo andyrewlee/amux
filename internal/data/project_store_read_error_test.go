@@ -24,6 +24,7 @@ func injectReadError(set func(func(string) ([]byte, error)), err error) *bool {
 // a blind empty-map write would erase. Covers add and delete writes,
 // permission/EIO/arbitrary errors, byte preservation, and tolerant lookups.
 func TestProjectEnvStore_ReadErrorPreservesState(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		err  error
@@ -84,6 +85,7 @@ func TestProjectEnvStore_ReadErrorPreservesState(t *testing.T) {
 // TestProjectScriptStore_ReadErrorPreservesState is the script-store
 // counterpart — same refusal contract over its versioned envelope.
 func TestProjectScriptStore_ReadErrorPreservesState(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		err  error

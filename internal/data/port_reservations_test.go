@@ -27,6 +27,7 @@ func mustReserve(t *testing.T, s *PortReservationStore, id string, start, size i
 // TestPortReservations_InitializeCreatesEmptyEnvelope proves guarded first
 // adoption writes a valid versioned registry under the store's home.
 func TestPortReservations_InitializeCreatesEmptyEnvelope(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	s := NewPortReservationStore(home)
 	if err := s.Initialize(nil); err != nil {
@@ -51,6 +52,7 @@ func TestPortReservations_InitializeCreatesEmptyEnvelope(t *testing.T) {
 // TestPortReservations_InitializeGuardBlocksMissing proves a missing registry
 // is created only through the guard, and a refused guard leaves no file.
 func TestPortReservations_InitializeGuardBlocksMissing(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	s := NewPortReservationStore(home)
 
@@ -93,6 +95,7 @@ func TestPortReservations_InitializeGuardBlocksMissing(t *testing.T) {
 // store object (a second app instance) observes the first's committed
 // reservations instead of starting a parallel allocation space.
 func TestPortReservations_TwoStoresShareRegistry(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	a := newPortStore(t, home)
 	b := newPortStore(t, home)
@@ -134,6 +137,7 @@ func TestPortReservations_TwoStoresShareRegistry(t *testing.T) {
 // IDs keep their stored interval — including its width — after the configured
 // start/size changes, and new IDs never overlap the old records.
 func TestPortReservations_ChangedConfigKeepsPersistedIntervals(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	s := newPortStore(t, home)
 	if err := s.Initialize(nil); err != nil {
@@ -167,6 +171,7 @@ func TestPortReservations_ChangedConfigKeepsPersistedIntervals(t *testing.T) {
 // TestPortReservations_Exhaustion proves a full space reports the typed
 // exhaustion error rather than overlapping a persisted interval.
 func TestPortReservations_Exhaustion(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	s := newPortStore(t, home)
 	if err := s.Initialize(nil); err != nil {
@@ -181,6 +186,7 @@ func TestPortReservations_Exhaustion(t *testing.T) {
 // TestPortReservations_InvalidRangeConfig proves malformed configured
 // start/size fails before any allocation arithmetic runs.
 func TestPortReservations_InvalidRangeConfig(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	s := newPortStore(t, home)
 	if err := s.Initialize(nil); err != nil {
@@ -203,6 +209,7 @@ func TestPortReservations_InvalidRangeConfig(t *testing.T) {
 // TestPortReservations_RejectsInvalidIDs proves empty/garbage IDs never reach
 // the registry.
 func TestPortReservations_RejectsInvalidIDs(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	s := newPortStore(t, home)
 	if err := s.Initialize(nil); err != nil {
@@ -218,6 +225,7 @@ func TestPortReservations_RejectsInvalidIDs(t *testing.T) {
 // TestPortReservations_CorruptDataFailsClosed proves every malformed envelope
 // shape surfaces the typed error and leaves the bytes byte-for-byte intact.
 func TestPortReservations_CorruptDataFailsClosed(t *testing.T) {
+	t.Parallel()
 	cases := map[string]string{
 		"truncated":          `{"version": 1, "reservations": {"a"`,
 		"null file":          `null`,
@@ -264,6 +272,7 @@ func TestPortReservations_CorruptDataFailsClosed(t *testing.T) {
 // TestPortReservations_FutureSchemaRefused proves a newer-version registry —
 // intact data from a newer binary — fails closed with the schema error.
 func TestPortReservations_FutureSchemaRefused(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	s := NewPortReservationStore(home)
 	content := `{"version": 99, "reservations": {}}`
@@ -281,6 +290,7 @@ func TestPortReservations_FutureSchemaRefused(t *testing.T) {
 // TestPortReservations_WriteFailure keeps the refusal honest: when the atomic
 // write cannot commit, the typed error surfaces and the prior bytes remain.
 func TestPortReservations_WriteFailure(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	s := newPortStore(t, home)
 	if err := s.Initialize(nil); err != nil {

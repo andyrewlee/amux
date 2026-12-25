@@ -13,6 +13,7 @@ import (
 // backup is pruned, a fresh one retained. Pinning this matters because the
 // fallback is the only signal a crashed write leaves behind.
 func TestPruneStaleBackupModTimeFallback(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(filepath.Join(root, "metadata"))
 	managedRoot := filepath.Join(root, "workspaces")
@@ -78,6 +79,7 @@ func TestPruneStaleBackupModTimeFallback(t *testing.T) {
 // is retained and reported — without a trustworthy repo/root the store cannot
 // prove it stale, so it must not silently drop it.
 func TestPruneStaleRetainsUnreadableMetadata(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(filepath.Join(root, "metadata"))
 	repo := filepath.Join(root, "repo")
@@ -113,6 +115,7 @@ func TestPruneStaleRetainsUnreadableMetadata(t *testing.T) {
 // cleanup) while its metadata is still meaningful. The sibling record — same
 // repo, non-primary root inside the managed root — prunes normally.
 func TestPruneStalePrimaryCheckoutKeepsMissingRoot(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(filepath.Join(root, "metadata"))
 	managedRoot := filepath.Join(root, "workspaces")
@@ -171,6 +174,7 @@ func TestPruneStalePrimaryCheckoutKeepsMissingRoot(t *testing.T) {
 // exclusion: a missing root outside the managed tree (an external checkout the
 // user deleted by hand) must not be reaped as amux-managed state.
 func TestPruneStaleOutsideManagedRootRetained(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(filepath.Join(root, "metadata"))
 	managedRoot := filepath.Join(root, "workspaces")
@@ -214,6 +218,7 @@ func TestPruneStaleOutsideManagedRootRetained(t *testing.T) {
 // exists stays, an invalid lock filename is skipped in place, a lock whose
 // path can't even be opened accumulates an error, and a true orphan is removed.
 func TestPruneOrphanLocksBranches(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(filepath.Join(root, "metadata"))
 	repo := filepath.Join(root, "repo")

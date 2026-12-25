@@ -19,6 +19,7 @@ import (
 // and one intermittently fails as WorkspaceDeleteFailed; the lock serializes the
 // mutations so all three succeed.
 func TestDeleteWorkspace_ConcurrentSameRepoDeletesAllSucceed(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 
 	tmp := t.TempDir()

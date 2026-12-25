@@ -13,6 +13,7 @@ import (
 // the service merges the winner's stored fields instead of overwriting them
 // with the sparse transient snapshot.
 func TestPrependPrimaryCheckout_AdoptsConcurrentRecord(t *testing.T) {
+	t.Parallel()
 	repo := testutil.InitRepo(t)
 
 	concurrent := &data.Workspace{
@@ -52,6 +53,7 @@ func TestPrependPrimaryCheckout_AdoptsConcurrentRecord(t *testing.T) {
 // competing record → the transient snapshot is persisted as the new record
 // and no merge pass runs.
 func TestPrependPrimaryCheckout_CreatesWhenAbsent(t *testing.T) {
+	t.Parallel()
 	repo := testutil.InitRepo(t)
 
 	var loadCalls, saveCalls int

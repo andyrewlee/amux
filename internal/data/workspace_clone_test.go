@@ -9,6 +9,7 @@ import (
 // on the source after cloning and asserts the clone is unaffected — the
 // async-snapshot contract.
 func TestWorkspaceClone_DeepCopiesReferenceFields(t *testing.T) {
+	t.Parallel()
 	src := &Workspace{
 		Name:     "ws",
 		Repo:     "/repo",
@@ -36,6 +37,7 @@ func TestWorkspaceClone_DeepCopiesReferenceFields(t *testing.T) {
 // known-copied set — a new reference field added without a Clone branch is a
 // silent aliasing bug this test catches at add time.
 func TestWorkspaceClone_CoversAllReferenceFields(t *testing.T) {
+	t.Parallel()
 	copied := map[string]bool{"Env": true, "OpenTabs": true}
 	wsType := reflect.TypeOf(Workspace{})
 	for i := 0; i < wsType.NumField(); i++ {
@@ -52,6 +54,7 @@ func TestWorkspaceClone_CoversAllReferenceFields(t *testing.T) {
 // TestWorkspaceClone_ValueFieldsVerbatim guards identity fields: a clone is
 // the same record, so storeID and the scalar identity fields copy verbatim.
 func TestWorkspaceClone_ValueFieldsVerbatim(t *testing.T) {
+	t.Parallel()
 	src := &Workspace{Name: "ws", Repo: "/repo", Root: "/repo/ws", Assistant: "claude", Shelved: true}
 	src.storeID = "deadbeefcafebabe"
 	clone := src.Clone()

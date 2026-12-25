@@ -10,6 +10,7 @@ import (
 // makes IsDeleting true, ClearDeleting removes the marker without touching
 // metadata, and Delete removes the marker along with the whole metadata dir.
 func TestWorkspaceStore_DeleteTombstone(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 
@@ -64,6 +65,7 @@ func TestWorkspaceStore_DeleteTombstone(t *testing.T) {
 // TestWorkspaceStore_ClearDeletingOlderThan covers the age check: only a marker
 // past the age goes, and a marker rewritten by a new delete is young again.
 func TestWorkspaceStore_ClearDeletingOlderThan(t *testing.T) {
+	t.Parallel()
 	store := NewWorkspaceStore(t.TempDir())
 	ws := &Workspace{Name: "tomb", Repo: "/repo", Root: "/repo/tomb"}
 	if err := store.Save(ws); err != nil {

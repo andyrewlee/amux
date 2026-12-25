@@ -16,6 +16,7 @@ import (
 // TestRemoveProjectNilProject covers the early-return guard: a nil project must
 // surface messages.Error without ever touching the registry.
 func TestRemoveProjectNilProject(t *testing.T) {
+	t.Parallel()
 	reg := &testutil.FakeProjectRegistry{}
 	svc := New(reg, nil, nil, "")
 
@@ -118,6 +119,7 @@ func TestRemoveProjectSuccess(t *testing.T) {
 }
 
 func TestRemoveProjectStopsProjectScriptsAndReleasesPorts(t *testing.T) {
+	t.Parallel()
 	repo := t.TempDir()
 	workspaceRoot := t.TempDir()
 	ws := data.NewWorkspace("feature", "feature", "main", repo, workspaceRoot)
@@ -156,6 +158,7 @@ func TestRemoveProjectStopsProjectScriptsAndReleasesPorts(t *testing.T) {
 // against a real on-disk registry: a registered project is unregistered and the
 // projects.json no longer lists it.
 func TestRemoveProjectSuccessWithRealRegistry(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	registry := data.NewRegistry(filepath.Join(dir, "projects.json"))
 	if err := registry.AddProject("/path/to/keep"); err != nil {
@@ -191,6 +194,7 @@ func TestRemoveProjectSuccessWithRealRegistry(t *testing.T) {
 }
 
 func TestRemoveProjectCleansMetadataAndSessionsButLeavesFiles(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	repo := filepath.Join(dir, "repo")
 	workspaceRoot := filepath.Join(dir, "workspaces", "repo", "feature")
@@ -229,6 +233,7 @@ func TestRemoveProjectCleansMetadataAndSessionsButLeavesFiles(t *testing.T) {
 }
 
 func TestRemoveProjectCleansKnownSessionsWithoutMetadataStore(t *testing.T) {
+	t.Parallel()
 	repo := t.TempDir()
 	ws := data.NewWorkspace("feature", "feature", "main", repo, filepath.Join(repo, "feature"))
 	project := data.NewProject(repo)
@@ -250,6 +255,7 @@ func TestRemoveProjectCleansKnownSessionsWithoutMetadataStore(t *testing.T) {
 }
 
 func TestPruneMissingTemporaryProjectsKeepsNonTemporaryMissingPaths(t *testing.T) {
+	t.Parallel()
 	missingTemp := filepath.Join(t.TempDir(), "gone", "repo")
 	missingNonTemp := filepath.Join(string(filepath.Separator), "amux-missing-volume", "repo")
 	registry := &testutil.FakeProjectRegistry{}
@@ -265,6 +271,7 @@ func TestPruneMissingTemporaryProjectsKeepsNonTemporaryMissingPaths(t *testing.T
 }
 
 func TestLoadProjectsReconcilesMetadataOnlyOnInitialLoad(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	metadataRoot := filepath.Join(root, "metadata")
 	store := data.NewWorkspaceStore(metadataRoot)
@@ -305,6 +312,7 @@ func TestLoadProjectsReconcilesMetadataOnlyOnInitialLoad(t *testing.T) {
 }
 
 func TestLoadProjectsReconciliationKillsSessionsForMissingManagedRoot(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	metadataRoot := filepath.Join(root, "metadata")
 	managedRoot := filepath.Join(root, "workspaces")
@@ -354,6 +362,7 @@ func TestLoadProjectsReconciliationKillsSessionsForMissingManagedRoot(t *testing
 }
 
 func TestPruneMissingTemporaryProjectCleansOwnedStateButLeavesWorkspaceFiles(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	missingRepo := filepath.Join(root, "gone", "repo")
 	workspaceRoot := filepath.Join(root, "workspaces", "repo", "feature")
@@ -393,6 +402,7 @@ func TestPruneMissingTemporaryProjectCleansOwnedStateButLeavesWorkspaceFiles(t *
 // TestRemoveProjectRealRegistryUnknownPathIsNoop documents that removing a path
 // the registry never tracked is a benign no-op that still emits ProjectRemoved.
 func TestRemoveProjectRealRegistryUnknownPathIsNoop(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	registry := data.NewRegistry(filepath.Join(dir, "projects.json"))
 	if err := registry.AddProject("/path/to/keep"); err != nil {
@@ -420,6 +430,7 @@ func TestRemoveProjectRealRegistryUnknownPathIsNoop(t *testing.T) {
 // TestStopAllNilService guards the s == nil branch: calling StopAll on a nil
 // receiver must not panic.
 func TestStopAllNilService(t *testing.T) {
+	t.Parallel()
 	var svc *Service
 	svc.StopAll() // must not panic
 }
@@ -427,6 +438,7 @@ func TestStopAllNilService(t *testing.T) {
 // TestStopAllNilScripts guards the s.scripts == nil branch: a service without a
 // ScriptRunner is a safe no-op.
 func TestStopAllNilScripts(t *testing.T) {
+	t.Parallel()
 	svc := New(nil, nil, nil, "")
 	if svc.scripts != nil {
 		t.Fatalf("expected nil scripts for service built without a ScriptRunner")
@@ -439,6 +451,7 @@ func TestStopAllNilScripts(t *testing.T) {
 // completes without spawning or killing any external process, and remains
 // idempotent across repeated calls.
 func TestStopAllWithIdleScriptRunner(t *testing.T) {
+	t.Parallel()
 	runner := process.NewScriptRunner(6300, 10)
 	svc := New(nil, nil, runner, "")
 

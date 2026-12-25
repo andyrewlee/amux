@@ -22,6 +22,7 @@ import (
 // (load, set OpenTabs, Save — see app_persistence.go) rather than any dedicated
 // store method. Many rounds make the race surface reliably under -race.
 func TestWorkspaceStore_UpsertFromDiscovery_NoLostUpdateUnderConcurrency(t *testing.T) {
+	t.Parallel()
 	const rounds = 60
 
 	for round := 0; round < rounds; round++ {
@@ -106,6 +107,7 @@ func TestWorkspaceStore_UpsertFromDiscovery_NoLostUpdateUnderConcurrency(t *test
 }
 
 func TestWorkspaceStore_SaveLoadDelete(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 
@@ -165,6 +167,7 @@ func TestWorkspaceStore_SaveLoadDelete(t *testing.T) {
 }
 
 func TestWorkspaceStoreCreatesPrivateMetadataDir(t *testing.T) {
+	t.Parallel()
 	root := filepath.Join(t.TempDir(), "metadata")
 	store := NewWorkspaceStore(root)
 	ws := &Workspace{
@@ -187,6 +190,7 @@ func TestWorkspaceStoreCreatesPrivateMetadataDir(t *testing.T) {
 }
 
 func TestWorkspaceStore_LoadsWindowsBackupWhenPrimaryMissing(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 	ws := &Workspace{
@@ -221,6 +225,7 @@ func TestWorkspaceStore_LoadsWindowsBackupWhenPrimaryMissing(t *testing.T) {
 }
 
 func TestWorkspaceStore_List(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 
@@ -262,6 +267,7 @@ func TestWorkspaceStore_List(t *testing.T) {
 }
 
 func TestWorkspaceStore_ListByRepo(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 
@@ -299,6 +305,7 @@ func TestWorkspaceStore_ListByRepo(t *testing.T) {
 }
 
 func TestWorkspaceStore_LoadNotFound(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 
@@ -314,6 +321,7 @@ func TestWorkspaceStore_LoadNotFound(t *testing.T) {
 }
 
 func TestWorkspaceStore_ListByRepo_SkipsArchived(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 
@@ -342,6 +350,7 @@ func TestWorkspaceStore_ListByRepo_SkipsArchived(t *testing.T) {
 }
 
 func TestWorkspaceStore_LoadCorruptNamesID(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 
