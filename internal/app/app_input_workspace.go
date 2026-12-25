@@ -256,7 +256,7 @@ func (a *App) handleWorkspaceSetupComplete(msg messages.WorkspaceSetupComplete) 
 // handleWorkspaceCreateFailed handles the WorkspaceCreateFailed message.
 func (a *App) handleWorkspaceCreateFailed(msg messages.WorkspaceCreateFailed) tea.Cmd {
 	var cmds []tea.Cmd
-	if msg.Workspace != nil {
+	if msg.Workspace != nil && !msg.Refused {
 		a.lifecycle.clearCreatingWorkspace(msg.Workspace)
 		if cmd := a.dashboard.SetWorkspaceCreating(msg.Workspace, false); cmd != nil {
 			cmds = append(cmds, cmd)

@@ -50,6 +50,10 @@ type WorkspaceSetupComplete struct {
 type WorkspaceCreateFailed struct {
 	Workspace *data.Workspace
 	Err       error
+	// Refused marks a create that never started because another operation
+	// already owns the workspace. That operation's in-flight mark and dashboard
+	// row are not this failure's to settle.
+	Refused bool
 }
 
 // WorkspaceDeleted is sent when a workspace is deleted

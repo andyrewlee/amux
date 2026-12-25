@@ -99,6 +99,7 @@ func (a *App) handleCreateWorkspace(msg messages.CreateWorkspace) []tea.Cmd {
 					return messages.WorkspaceCreateFailed{
 						Workspace: pending,
 						Err:       err,
+						Refused:   true,
 					}
 				})
 				return cmds
