@@ -39,6 +39,9 @@ const (
 	DialogCommitWorkspace = "commit_workspace"
 	DialogMergeWorkspace  = "merge_workspace"
 	DialogMergeConflict   = "merge_conflict"
+	// DialogMergeInProgress reports that the requested merge never started
+	// because the repository was already mid-merge.
+	DialogMergeInProgress = "merge_in_progress"
 	DialogTrustScripts    = "trust_scripts"
 	DialogShelveWorkspace = "shelve_workspace"
 	// DialogBulkShelveWorkspace confirms shelving the dashboard's marked
