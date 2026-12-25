@@ -279,7 +279,9 @@ func TestSidebarInputReattachClearsFailureLatch(t *testing.T) {
 func TestSidebarInputRequestCountBound(t *testing.T) {
 	release := make(chan struct{})
 	defer close(release)
+	entered := make(chan struct{}, 1)
 	send := func(s string) error {
+		entered <- struct{}{}
 		<-release // park so the queue stays full
 		return nil
 	}
@@ -291,9 +293,19 @@ func TestSidebarInputRequestCountBound(t *testing.T) {
 
 	// First paste parks in send; second queues; the third exceeds the
 	// in-flight + queued capacity and must refuse with a toast.
-	for i := 0; i < 3; i++ {
-		m.Update(tea.PasteMsg{Content: "x"})
+	m.Update(tea.PasteMsg{Content: "x"})
+	select {
+	case <-entered: // hold the first send so queued+in-flight reaches the bound
+	case <-time.After(5 * time.Second):
+		t.Fatal("first paste never reached send")
 	}
+	m.Update(tea.PasteMsg{Content: "x"})
+	select {
+	case msg := <-sink:
+		t.Fatalf("second paste is within the bound but surfaced %#v", msg)
+	default:
+	}
+	m.Update(tea.PasteMsg{Content: "x"})
 	select {
 	case msg := <-sink:
 		toast, ok := msg.(messages.Toast)
