@@ -96,6 +96,7 @@ func TestRunSetupAsyncPropagatesError(t *testing.T) {
 }
 
 func TestRunSetupAsyncNilScriptsCompletesWithoutError(t *testing.T) {
+	t.Parallel()
 	svc := New(nil, nil, nil, t.TempDir())
 	ws := data.NewWorkspace("w", "w", "main", "/repo", "/repo/w")
 	msg, ok := svc.RunSetupAsync(ws)().(messages.WorkspaceSetupComplete)
@@ -159,6 +160,7 @@ func TestToggleScriptAsyncFailedStartReportsStopped(t *testing.T) {
 // script-facing method — the TUI calls these unconditionally, so a service
 // without a runner must degrade to documented zero values, never panic.
 func TestScriptAccessorsNilService(t *testing.T) {
+	t.Parallel()
 	var nilSvc *Service
 	ws := data.NewWorkspace("w", "w", "main", "/repo", "/repo/w")
 

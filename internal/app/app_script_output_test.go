@@ -11,6 +11,7 @@ import (
 	"github.com/andyrewlee/amux/internal/data"
 	"github.com/andyrewlee/amux/internal/messages"
 	"github.com/andyrewlee/amux/internal/process"
+	"github.com/andyrewlee/amux/internal/testutil"
 	"github.com/andyrewlee/amux/internal/ui/common"
 )
 
@@ -175,7 +176,7 @@ func TestHandleShowScriptOutput_LiveSetupFlow(t *testing.T) {
 	// Wait for the live publish to carry output before opening — the flag
 	// publishes at admission, ahead of the first bytes, and the open + tick
 	// reads are only meaningful once content is flowing.
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(testutil.FinishTimeout)
 	for {
 		text, live := scripts.LiveSetupOutput(ws)
 		if live && strings.Contains(text, "live-line") {

@@ -1,23 +1,31 @@
 package e2e
 
-import "time"
+import (
+	"time"
+
+	"github.com/andyrewlee/amux/internal/testutil"
+)
 
 // Timeouts and poll intervals shared across the e2e suite. Each constant
 // documents the real-world event it bounds so individual tests don't grow
 // their own slightly-different numbers.
 const (
+	// exitConfirmTimeout bounds the wait for a killed app to be reaped. SIGKILL
+	// is not negotiable, so only a badly loaded machine comes near it.
+	exitConfirmTimeout = testutil.FinishTimeout
+
 	// closeLoopTimeout bounds one full close-the-loop pass: app start, UI
 	// render, fake-agent spawn inside tmux, and the keystroke bytes landing in
 	// the agent's log file.
-	closeLoopTimeout = 30 * time.Second
+	closeLoopTimeout = testutil.FinishTimeout
 
 	// workspaceAgentTimeout bounds workspace creation (git worktree add) plus
 	// agent tab spawn and the matching tmux session appearing.
-	workspaceAgentTimeout = 30 * time.Second
+	workspaceAgentTimeout = testutil.FinishTimeout
 
 	// persistenceTimeout bounds an app start/quit cycle around persisted tmux
-	// sessions; shorter than the agent timeouts because no worktree is created.
-	persistenceTimeout = 15 * time.Second
+	// sessions.
+	persistenceTimeout = testutil.FinishTimeout
 
 	// prefixInterKeyDelay spaces the keys of a leader-key sequence far enough
 	// apart for the app's prefix-mode state machine to observe each key.
@@ -27,12 +35,11 @@ const (
 	// leader byte. The palette's footer is the only screen proof that
 	// prefix mode armed — sending the command key before then types it into
 	// the pane.
-	prefixArmTimeout = 5 * time.Second
+	prefixArmTimeout = testutil.FinishTimeout
 
 	// dialogGestureTimeout bounds the wait for a confirmed dialog's title to
-	// leave the screen — long enough to survive a loaded runner, short
-	// enough to fail fast when the gesture was dropped.
-	dialogGestureTimeout = 10 * time.Second
+	// leave the screen.
+	dialogGestureTimeout = testutil.FinishTimeout
 
 	// wheelThrottleDelay paces wheel events past the app's 15ms wheel
 	// throttle (mouseEventFilter in cmd/amux) so neither event is dropped.

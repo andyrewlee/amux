@@ -110,7 +110,7 @@ func TestPaneLaunchLifecyclePrepareConsume(t *testing.T) {
 func TestPaneLaunchLifecyclePrepareDiscard(t *testing.T) {
 	stubTempRoot(t, t.TempDir())
 
-	p, err := Prepare("/tmp", "echo hi", nil)
+	p, err := Prepare(t.TempDir(), "echo hi", nil)
 	if err != nil {
 		t.Fatalf("Prepare: %v", err)
 	}
@@ -123,7 +123,7 @@ func TestPaneLaunchLifecyclePrepareDiscard(t *testing.T) {
 	assertClass(t, p.Dir(), now, classAbsent)
 
 	// A partial attempt (crashed writer) is equally discardable.
-	partial, err := Prepare("/tmp", "echo hi", nil)
+	partial, err := Prepare(t.TempDir(), "echo hi", nil)
 	if err != nil {
 		t.Fatalf("Prepare: %v", err)
 	}
@@ -142,7 +142,7 @@ func TestPaneLaunchLifecyclePrepareDiscard(t *testing.T) {
 func TestPaneLaunchLifecycleCrashPartialSweep(t *testing.T) {
 	root := t.TempDir()
 	stubTempRoot(t, root)
-	p, err := Prepare("/tmp", "echo hi", nil)
+	p, err := Prepare(t.TempDir(), "echo hi", nil)
 	if err != nil {
 		t.Fatalf("Prepare: %v", err)
 	}
@@ -170,7 +170,7 @@ func TestPaneLaunchLifecycleCrashPartialSweep(t *testing.T) {
 func TestPaneLaunchLifecycleBudgetSweep(t *testing.T) {
 	root := t.TempDir()
 	stubTempRoot(t, root)
-	p, err := Prepare("/tmp", "echo hi", nil)
+	p, err := Prepare(t.TempDir(), "echo hi", nil)
 	if err != nil {
 		t.Fatalf("Prepare: %v", err)
 	}
@@ -194,7 +194,7 @@ func TestPaneLaunchLifecycleBudgetSweep(t *testing.T) {
 // destroyed (expired --consume--> consumed) and reports stage-expired.
 func TestPaneLaunchLifecycleExpiredConsume(t *testing.T) {
 	stubTempRoot(t, t.TempDir())
-	p, err := Prepare("/tmp", "echo hi", nil)
+	p, err := Prepare(t.TempDir(), "echo hi", nil)
 	if err != nil {
 		t.Fatalf("Prepare: %v", err)
 	}
@@ -223,7 +223,7 @@ func TestPaneLaunchLifecycleExpiredConsume(t *testing.T) {
 func TestPaneLaunchLifecycleForeignRefuses(t *testing.T) {
 	root := t.TempDir()
 	stubTempRoot(t, root)
-	p, err := Prepare("/tmp", "echo hi", nil)
+	p, err := Prepare(t.TempDir(), "echo hi", nil)
 	if err != nil {
 		t.Fatalf("Prepare: %v", err)
 	}

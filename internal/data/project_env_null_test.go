@@ -11,6 +11,7 @@ import (
 // decodes to allocated empty state: the next Set assigns into it instead of
 // panicking, persists the v1 envelope, and reloads the exact values.
 func TestProjectEnvStoreLegacyNull_SetRoundTrip(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	store := NewProjectEnvStore(dir)
 	repo := t.TempDir()
@@ -37,6 +38,7 @@ func TestProjectEnvStoreLegacyNull_SetRoundTrip(t *testing.T) {
 // assertion: legacy null loads as a non-nil empty map and the read leaves
 // the file's bytes untouched.
 func TestProjectEnvStoreLegacyNull_ReadReturnsEmpty(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	store := NewProjectEnvStore(dir)
 
@@ -64,6 +66,7 @@ func TestProjectEnvStoreLegacyNull_ReadReturnsEmpty(t *testing.T) {
 // map, v1 empty map, and populated v0/v1. Every read must leave the
 // original bytes alone.
 func TestProjectEnvStoreLegacyNull_FixtureMatrix(t *testing.T) {
+	t.Parallel()
 	repo := t.TempDir()
 	key := NormalizePath(repo)
 	fixtures := []struct {
@@ -130,6 +133,7 @@ func TestProjectEnvStoreLegacyNull_FixtureMatrix(t *testing.T) {
 // authoritative-write path), and an independent repo entry survives a
 // normal round trip alongside it.
 func TestProjectEnvStoreLegacyNull_ClearAfterNull(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	store := NewProjectEnvStore(dir)
 	repoA, repoB := t.TempDir(), t.TempDir()
@@ -155,6 +159,7 @@ func TestProjectEnvStoreLegacyNull_ClearAfterNull(t *testing.T) {
 // TestProjectEnvStoreWriteRefusesNewerSchema mirrors the trust registry's
 // refusal: a newer-schema file is never clobbered, byte for byte.
 func TestProjectEnvStoreWriteRefusesNewerSchema(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	store := NewProjectEnvStore(dir)
 	repo := t.TempDir()

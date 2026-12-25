@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/andyrewlee/amux/internal/testutil"
 )
 
 // realTmuxServerWithKeepalive returns Options for an isolated tmux server kept
@@ -197,7 +199,7 @@ func showWindowOption(t *testing.T, opts Options, session, key string) string {
 
 func waitForSessionExists(t *testing.T, opts Options, session string) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(testutil.FinishTimeout)
 	for time.Now().Before(deadline) {
 		out, _ := exec.Command("tmux", tmuxArgs(opts, "list-sessions", "-F", "#{session_name}")...).CombinedOutput()
 		for _, line := range strings.Split(string(out), "\n") {

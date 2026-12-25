@@ -11,6 +11,7 @@ import (
 // stored under is gone, only a snapshot-time resolution can still match and
 // dedup them.
 func TestWorkspaceRecordSet_ByRepoUsesCanonicalPathsFromSnapshot(t *testing.T) {
+	t.Parallel()
 	base := NormalizePath(t.TempDir())
 	realDir := filepath.Join(base, "real")
 	repo := filepath.Join(realDir, "repo")
@@ -64,6 +65,7 @@ func TestWorkspaceRecordSet_ByRepoUsesCanonicalPathsFromSnapshot(t *testing.T) {
 // record is still charged to the repo its raw JSON names, through a symlink,
 // and to no other.
 func TestWorkspaceRecordSet_ByRepoAttributesUnreadableRecordByHint(t *testing.T) {
+	t.Parallel()
 	base := NormalizePath(t.TempDir())
 	repo := filepath.Join(base, "repo")
 	other := filepath.Join(base, "other")

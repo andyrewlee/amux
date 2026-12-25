@@ -8,6 +8,7 @@ import (
 )
 
 func TestWorkspaceStore_LoadMetadataFor(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 
@@ -84,6 +85,7 @@ func TestWorkspaceStore_LoadMetadataFor(t *testing.T) {
 }
 
 func TestWorkspaceStore_LoadMetadataFor_NotFound(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 
@@ -105,6 +107,7 @@ func TestWorkspaceStore_LoadMetadataFor_NotFound(t *testing.T) {
 }
 
 func TestWorkspaceStore_LoadMetadataFor_AppliesDefaults(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 
@@ -154,6 +157,7 @@ func TestWorkspaceStore_LoadMetadataFor_AppliesDefaults(t *testing.T) {
 }
 
 func TestWorkspaceStore_LoadMetadataFor_PreservesExistingAssistantWhenStoredEmpty(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 
@@ -192,6 +196,7 @@ func TestWorkspaceStore_LoadMetadataFor_PreservesExistingAssistantWhenStoredEmpt
 }
 
 func TestWorkspaceStore_LoadMetadataFor_FallbackLookupPreservesExistingAssistantWhenStoredEmpty(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 	store.SetDefaultAssistant("claude")
@@ -234,6 +239,7 @@ func TestWorkspaceStore_LoadMetadataFor_FallbackLookupPreservesExistingAssistant
 }
 
 func TestWorkspaceStore_LoadMetadataFor_CorruptedFile(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 

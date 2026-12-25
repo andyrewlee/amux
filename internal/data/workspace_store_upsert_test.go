@@ -9,6 +9,7 @@ import (
 // wins — the sparse candidate is not written and the stored record comes
 // back for the caller to merge or adopt.
 func TestWorkspaceStore_SaveIfAbsent_ReturnsConcurrentWinner(t *testing.T) {
+	t.Parallel()
 	store := NewWorkspaceStore(t.TempDir())
 
 	winner := &Workspace{
@@ -45,6 +46,7 @@ func TestWorkspaceStore_SaveIfAbsent_ReturnsConcurrentWinner(t *testing.T) {
 // TestWorkspaceStore_SaveIfAbsent_CreatesWhenAbsent covers the other half:
 // no competing record → the candidate is written and reported created.
 func TestWorkspaceStore_SaveIfAbsent_CreatesWhenAbsent(t *testing.T) {
+	t.Parallel()
 	store := NewWorkspaceStore(t.TempDir())
 
 	candidate := &Workspace{Repo: "/repo", Root: "/root/ws", Branch: "feature"}

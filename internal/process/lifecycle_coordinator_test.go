@@ -205,14 +205,14 @@ func TestRunSetup_SecondRequestBusy(t *testing.T) {
 	wsRoot := t.TempDir()
 	readyPath := filepath.Join(t.TempDir(), "setup-started")
 
-	writeWorkspaceConfig(t, repo, `{"setup-workspace": ["touch `+readyPath+`; sleep 30"]}`)
+	writeWorkspaceConfig(t, repo, `{"setup-workspace": ["touch `+readyPath+`; sleep 300"]}`)
 	runner := NewScriptRunner(6200, 10)
 	trustRepo(t, runner, repo)
 	ws := &data.Workspace{Repo: repo, Root: wsRoot}
 
 	setupDone := make(chan error, 1)
 	go func() { setupDone <- runner.RunSetup(ws) }()
-	testutil.Eventually(t, 3*time.Second, 10*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 10*time.Millisecond, func() bool {
 		_, err := os.Stat(readyPath)
 		return err == nil
 	}, "setup command never started")
@@ -222,6 +222,7 @@ func TestRunSetup_SecondRequestBusy(t *testing.T) {
 			_ = ForceKillProcess(pid)
 		}
 		runner.StopAll()
+		<-setupDone // it uses the temp dirs until it returns
 	})
 
 	err := runner.RunSetup(ws)
@@ -237,21 +238,21 @@ func TestRunSetup_SecondRequestBusy(t *testing.T) {
 
 // TestRunSetup_TeardownCancelsQueuedCommands pins generation invalidation:
 // teardown mid-sequence must prevent every QUEUED command, not just the one
-// in flight. Setup is ["sleep 30", "touch <marker>"]; teardown during the
+// in flight. Setup is ["sleep 300", "touch <marker>"]; teardown during the
 // sleep kills it, and the marker must never be created.
 func TestRunSetup_TeardownCancelsQueuedCommands(t *testing.T) {
 	repo := t.TempDir()
 	wsRoot := t.TempDir()
 	marker := filepath.Join(wsRoot, "second-command-ran")
 
-	writeWorkspaceConfig(t, repo, `{"setup-workspace": ["sleep 30", "touch `+marker+`"]}`)
+	writeWorkspaceConfig(t, repo, `{"setup-workspace": ["sleep 300", "touch `+marker+`"]}`)
 	runner := NewScriptRunner(6200, 10)
 	trustRepo(t, runner, repo)
 	ws := &data.Workspace{Repo: repo, Root: wsRoot}
 
 	setupDone := make(chan error, 1)
 	go func() { setupDone <- runner.RunSetup(ws) }()
-	testutil.Eventually(t, 3*time.Second, 10*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 10*time.Millisecond, func() bool {
 		return setupProcessPID(runner, ws) != 0
 	}, "first setup command never started")
 	pid := setupProcessPID(runner, ws)
@@ -269,7 +270,7 @@ func TestRunSetup_TeardownCancelsQueuedCommands(t *testing.T) {
 
 	select {
 	case <-setupDone:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("RunSetup never returned after teardown")
 	}
 	// Bounded window for a hypothetical queued command to have run — it must
@@ -320,15 +321,15 @@ func TestStopAll_DrainsLifecycle(t *testing.T) {
 	wsRoot := t.TempDir()
 	readyPath := filepath.Join(t.TempDir(), "setup-started")
 
-	writeWorkspaceConfig(t, repo, `{"setup-workspace": ["touch `+readyPath+`; sleep 30"]}`)
+	writeWorkspaceConfig(t, repo, `{"setup-workspace": ["touch `+readyPath+`; sleep 300"]}`)
 	runner := NewScriptRunner(6200, 10)
 	trustRepo(t, runner, repo)
 	ws := &data.Workspace{Repo: repo, Root: wsRoot}
-	ws.Scripts.OnDone = "sleep 30"
+	ws.Scripts.OnDone = "sleep 300"
 
 	setupDone := make(chan error, 1)
 	go func() { setupDone <- runner.RunSetup(ws) }()
-	testutil.Eventually(t, 3*time.Second, 10*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 10*time.Millisecond, func() bool {
 		_, err := os.Stat(readyPath)
 		return err == nil
 	}, "setup command never started")
@@ -349,7 +350,7 @@ func TestStopAll_DrainsLifecycle(t *testing.T) {
 
 	select {
 	case <-setupDone:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("setup did not exit after StopAll")
 	}
 	if !processGone(pid) {
@@ -384,7 +385,7 @@ func TestReleaseWorkspace_ParksDuringSetup(t *testing.T) {
 
 	setupDone := make(chan error, 1)
 	go func() { setupDone <- runner.RunSetup(ws) }()
-	testutil.Eventually(t, 3*time.Second, 10*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 10*time.Millisecond, func() bool {
 		return runner.lifecycle.live(scriptWorkspaceKey(ws))
 	}, "setup never reached the coordinator")
 
@@ -398,12 +399,12 @@ func TestReleaseWorkspace_ParksDuringSetup(t *testing.T) {
 		if err != nil {
 			t.Fatalf("RunSetup() error = %v", err)
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("setup never finished")
 	}
 	// The parked release drains on the next nothing-alive observation — the
 	// indicator sync's IsRunning poll is the guaranteed caller.
-	testutil.Eventually(t, 3*time.Second, 10*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 10*time.Millisecond, func() bool {
 		runner.IsRunning(ws)
 		_, held := runner.PortAllocated(ws)
 		return !held

@@ -64,7 +64,7 @@ func writeFileForGOOS(goos, path string, data []byte, perm os.FileMode) error {
 		_ = tmp.Close()
 		return err
 	}
-	if err := tmp.Sync(); err != nil {
+	if err := syncFile(tmp); err != nil {
 		_ = tmp.Close()
 		return err
 	}
@@ -98,7 +98,7 @@ func syncDir(dir string) error {
 	if err != nil {
 		return err
 	}
-	if err := file.Sync(); err != nil {
+	if err := syncFile(file); err != nil {
 		_ = file.Close()
 		return err
 	}

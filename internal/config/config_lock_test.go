@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/andyrewlee/amux/internal/fsatomic"
+	"github.com/andyrewlee/amux/internal/testutil"
 )
 
 // TestSaveUISettings_BlocksWhileLockHeld proves the config save transaction
@@ -47,7 +48,7 @@ func TestSaveUISettings_BlocksWhileLockHeld(t *testing.T) {
 	fsatomic.UnlockFile(held)
 	select {
 	case <-done:
-	case <-time.After(5 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("saveUISettings never completed after the sibling lock was released")
 	}
 
@@ -94,7 +95,7 @@ func TestSaveAssistants_BlocksWhileLockHeld(t *testing.T) {
 	fsatomic.UnlockFile(held)
 	select {
 	case <-done:
-	case <-time.After(5 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("saveAssistants never completed after the sibling lock was released")
 	}
 }

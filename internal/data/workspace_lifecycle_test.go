@@ -7,12 +7,14 @@ import "testing"
 // never touch shelves, flag clears always land on live, and the projection
 // is total over every flag × presence combination.
 func TestWorkspaceRecordLifecycleFormallyChecked(t *testing.T) {
+	t.Parallel()
 	if err := WorkspaceRecordLifecycleCheck(); err != nil {
 		t.Fatalf("workspace record lifecycle machine failed model checking: %v", err)
 	}
 }
 
 func TestRecordLifecycleStateProjection(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		archived, shelved bool
 		presence          WorktreePresence
@@ -43,6 +45,7 @@ func TestRecordLifecycleStateProjection(t *testing.T) {
 }
 
 func TestRecordLifecycleStateNilSafe(t *testing.T) {
+	t.Parallel()
 	var w *Workspace
 	if got := w.RecordLifecycleState(WorktreeAbsent); got != RecordLive {
 		t.Fatalf("nil workspace must project live, got %v", got)
@@ -57,6 +60,7 @@ func TestRecordLifecycleStateNilSafe(t *testing.T) {
 // resolved back to live may of course be archived again later by an ordinary
 // rescan — that is a new lifecycle, not a stuck intent.)
 func TestRecordShelveIntentAlwaysResolves(t *testing.T) {
+	t.Parallel()
 	for _, event := range workspaceRecordMachine.Events() {
 		to, ok := workspaceRecordMachine.Next(RecordShelveIntent, event)
 		if !ok {
@@ -78,6 +82,7 @@ func TestRecordShelveIntentAlwaysResolves(t *testing.T) {
 // the table-checked gate must keep exempting — so rewiring prune onto the
 // table cannot change which records it reaps.
 func TestRecordPurgeGatesMatchPrune(t *testing.T) {
+	t.Parallel()
 	for _, archived := range []bool{false, true} {
 		for _, shelved := range []bool{false, true} {
 			w := &Workspace{Archived: archived, Shelved: shelved}

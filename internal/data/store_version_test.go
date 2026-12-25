@@ -15,6 +15,7 @@ import (
 // closed on a version newer than it knows.
 
 func TestRegistry_V0FileReadsUnchanged(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "projects.json")
 	repo := t.TempDir()
@@ -34,6 +35,7 @@ func TestRegistry_V0FileReadsUnchanged(t *testing.T) {
 }
 
 func TestRegistry_V1RoundTrip(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "projects.json")
 	repo := t.TempDir()
@@ -59,6 +61,7 @@ func TestRegistry_V1RoundTrip(t *testing.T) {
 }
 
 func TestRegistry_UnknownVersionFailsClosed(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "projects.json")
 	fixture := `{"version":99,"projects":[{"name":"repo","path":"/x"}]}`
@@ -72,6 +75,7 @@ func TestRegistry_UnknownVersionFailsClosed(t *testing.T) {
 }
 
 func TestProjectEnv_V0FileReadsUnchanged(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	store := NewProjectEnvStore(dir)
 	repo := t.TempDir()
@@ -86,6 +90,7 @@ func TestProjectEnv_V0FileReadsUnchanged(t *testing.T) {
 }
 
 func TestProjectEnv_V1RoundTrip(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	store := NewProjectEnvStore(dir)
 	repo := t.TempDir()
@@ -105,6 +110,7 @@ func TestProjectEnv_V1RoundTrip(t *testing.T) {
 }
 
 func TestProjectEnv_UnknownVersionDegradesToEmpty(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	store := NewProjectEnvStore(dir)
 	repo := t.TempDir()
@@ -120,6 +126,7 @@ func TestProjectEnv_UnknownVersionDegradesToEmpty(t *testing.T) {
 }
 
 func TestWorkspaceStore_V0FileReadsUnchanged(t *testing.T) {
+	t.Parallel()
 	store := NewWorkspaceStore(t.TempDir())
 	ws := NewWorkspace("ws", "feat", "main", t.TempDir(), t.TempDir())
 	// Write a v0 fixture directly (no version key).
@@ -142,6 +149,7 @@ func TestWorkspaceStore_V0FileReadsUnchanged(t *testing.T) {
 }
 
 func TestWorkspaceStore_V1RoundTrip(t *testing.T) {
+	t.Parallel()
 	store := NewWorkspaceStore(t.TempDir())
 	ws := NewWorkspace("ws", "feat", "main", t.TempDir(), t.TempDir())
 	if err := store.Save(ws); err != nil {
@@ -164,6 +172,7 @@ func TestWorkspaceStore_V1RoundTrip(t *testing.T) {
 }
 
 func TestWorkspaceStore_UnknownVersionFailsClosed(t *testing.T) {
+	t.Parallel()
 	store := NewWorkspaceStore(t.TempDir())
 	ws := NewWorkspace("ws", "feat", "main", t.TempDir(), t.TempDir())
 	id := ws.ID()
@@ -185,6 +194,7 @@ func TestWorkspaceStore_UnknownVersionFailsClosed(t *testing.T) {
 // genuinely corrupt files still take the designed wholesale-replace path.
 
 func TestRegistry_WriteRefusesNewerSchema(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "projects.json")
 	repo := t.TempDir()
@@ -216,6 +226,7 @@ func TestRegistry_WriteRefusesNewerSchema(t *testing.T) {
 }
 
 func TestProjectEnv_WriteRefusesNewerSchema(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	store := NewProjectEnvStore(dir)
 	fixture := `{"version":99,"env":{"/x":{"A":"1"}}}`
@@ -232,6 +243,7 @@ func TestProjectEnv_WriteRefusesNewerSchema(t *testing.T) {
 }
 
 func TestProjectEnv_CorruptFilePreservesAndRefuses(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	store := NewProjectEnvStore(dir)
 	if err := os.WriteFile(store.Path(), []byte(`{not json`), 0o600); err != nil {
@@ -256,6 +268,7 @@ func TestProjectEnv_CorruptFilePreservesAndRefuses(t *testing.T) {
 }
 
 func TestProjectScriptStore_WriteRefusesNewerSchema(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	store := NewProjectScriptStore(dir)
 	fixture := `{"version":99,"scripts":{"/x":{"setup":"x"}}}`
@@ -272,6 +285,7 @@ func TestProjectScriptStore_WriteRefusesNewerSchema(t *testing.T) {
 }
 
 func TestProjectScriptStore_CorruptFilePreservesAndRefuses(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	store := NewProjectScriptStore(dir)
 	if err := os.WriteFile(store.Path(), []byte(`{not json`), 0o600); err != nil {

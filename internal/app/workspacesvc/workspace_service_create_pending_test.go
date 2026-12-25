@@ -114,7 +114,7 @@ func TestCreateWorkspacePanicReleasesRepoGitLock(t *testing.T) {
 		if !errors.Is(failed.Err, secondErr) {
 			t.Fatalf("expected second create error, got %v", failed.Err)
 		}
-	case <-time.After(200 * time.Millisecond):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("second create blocked, repo git lock was not released")
 	}
 }
@@ -145,6 +145,7 @@ func TestCreateWorkspaceEmptyBaseDefaultsToDefaultBranch(t *testing.T) {
 }
 
 func TestResolveBaseReturnsExplicitOverride(t *testing.T) {
+	t.Parallel()
 	// An explicit base is returned as-is, regardless of the repo.
 	got := ResolveBase("/nonexistent", "feature")
 	if got != "feature" {
@@ -153,6 +154,7 @@ func TestResolveBaseReturnsExplicitOverride(t *testing.T) {
 }
 
 func TestResolveBaseFallsBackToHEADForNonRepo(t *testing.T) {
+	t.Parallel()
 	// A non-repo path can't determine a default branch; fallback is HEAD.
 	got := ResolveBase("/nonexistent", "")
 	if got != "HEAD" {
@@ -161,6 +163,7 @@ func TestResolveBaseFallsBackToHEADForNonRepo(t *testing.T) {
 }
 
 func TestResolveBaseDetectsMainBranch(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 
 	repo := t.TempDir()

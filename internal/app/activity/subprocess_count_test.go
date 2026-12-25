@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andyrewlee/amux/internal/testutil"
 	"github.com/andyrewlee/amux/internal/tmux"
 )
 
@@ -184,7 +185,7 @@ func TestActivityScan_FallbackCapturesBoundedParallel(t *testing.T) {
 		if entered.Add(1) <= 2 {
 			select {
 			case <-enteredTwo:
-			case <-time.After(3 * time.Second):
+			case <-time.After(testutil.FinishTimeout):
 			}
 		}
 		inflight.Add(-1)

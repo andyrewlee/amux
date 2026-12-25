@@ -1,8 +1,11 @@
 package e2e
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -34,6 +37,64 @@ func TestCleanupStaleBuiltAmuxBinariesProtectsLiveAndFreshBuilds(t *testing.T) {
 	assertPathExists(t, legacyFresh)
 	assertPathExists(t, invalidFresh)
 	assertPathExists(t, unrelated)
+}
+
+type recordingTB struct{ errs []string }
+
+func (r *recordingTB) Helper() {}
+
+func (r *recordingTB) Errorf(format string, args ...any) {
+	r.errs = append(r.errs, fmt.Sprintf(format, args...))
+}
+
+func TestConfirmExitReportsUnconfirmedExitAndKillErrors(t *testing.T) {
+	exited := make(chan struct{})
+	close(exited)
+	running := make(chan struct{})
+
+	for _, tt := range []struct {
+		name     string
+		procDone chan struct{}
+		killErr  error
+		timeout  time.Duration
+		wantGone bool
+		wantErrs int
+	}{
+		{"exited", exited, nil, exitConfirmTimeout, true, 0},
+		{"zombie-only group answers EPERM", exited, syscall.EPERM, exitConfirmTimeout, true, 0},
+		{"kill failed for another reason", exited, syscall.EINVAL, exitConfirmTimeout, true, 1},
+		{"still running", running, nil, time.Millisecond, false, 1},
+		{"still running and not killable", running, syscall.EPERM, time.Millisecond, false, 1},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := &recordingTB{}
+			if gone := confirmExit(rec, tt.procDone, tt.killErr, tt.timeout); gone != tt.wantGone {
+				t.Errorf("confirmExit() = %v, want %v", gone, tt.wantGone)
+			}
+			if len(rec.errs) != tt.wantErrs {
+				t.Errorf("reported %q, want %d failures", rec.errs, tt.wantErrs)
+			}
+		})
+	}
+}
+
+func TestReportRacesFailsOnEveryReport(t *testing.T) {
+	dir := t.TempDir()
+	rec := &recordingTB{}
+	reportRaces(rec, dir)
+	if len(rec.errs) != 0 {
+		t.Fatalf("reported %q for a directory without race reports", rec.errs)
+	}
+
+	for _, pid := range []string{"101", "102"} {
+		if err := os.WriteFile(filepath.Join(dir, "report."+pid), []byte("race in "+pid), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reportRaces(rec, dir)
+	if got := strings.Join(rec.errs, "\n"); len(rec.errs) != 2 || !strings.Contains(got, "race in 101") || !strings.Contains(got, "race in 102") {
+		t.Fatalf("reported %q, want both race reports", rec.errs)
+	}
 }
 
 func makeE2EBuildDir(t *testing.T, root, suffix, owner string, modTime time.Time) string {

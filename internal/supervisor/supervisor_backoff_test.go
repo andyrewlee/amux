@@ -6,44 +6,34 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/andyrewlee/amux/internal/testutil"
 )
 
 func TestSupervisor_BackoffIsCancellable(t *testing.T) {
-	ctx := context.Background()
-	s := New(ctx)
+	synctest.Test(t, func(t *testing.T) {
+		s := New(context.Background())
 
-	started := make(chan struct{}, 1)
-	// Real timer (no WithSleep stub) with a large backoff. A worker mid-backoff
-	// must observe context cancellation and return promptly instead of sleeping
-	// out the full backoff.
-	s.Start("flapping", func(ctx context.Context) error {
-		select {
-		case started <- struct{}{}:
-		default:
-		}
-		return errors.New("fail")
-	}, WithRestartPolicy(RestartOnError), WithBackoff(10*time.Second), WithMaxBackoff(10*time.Second))
+		// Real timer (no WithSleep stub) with a large backoff. A worker
+		// mid-backoff must observe context cancellation and return promptly
+		// instead of sleeping out the full backoff.
+		s.Start("flapping", func(ctx context.Context) error {
+			return errors.New("fail")
+		}, WithRestartPolicy(RestartOnError), WithBackoff(10*time.Second), WithMaxBackoff(10*time.Second))
 
-	// Wait until the worker has failed at least once and is inside the backoff.
-	<-started
-	time.Sleep(50 * time.Millisecond)
+		// The worker has failed once and is inside the backoff.
+		synctest.Wait()
 
-	done := make(chan bool, 1)
-	go func() {
-		done <- s.StopWithTimeout(2 * time.Second)
-	}()
-
-	select {
-	case clean := <-done:
-		if !clean {
+		start := time.Now()
+		if !s.StopWithTimeout(2 * time.Second) {
 			t.Fatalf("StopWithTimeout returned false; backoff wait was not cancellable")
 		}
-	case <-time.After(3 * time.Second):
-		t.Fatalf("StopWithTimeout hung on an uninterruptible backoff sleep")
-	}
+		if waited := time.Since(start); waited != 0 {
+			t.Fatalf("StopWithTimeout took %v of backoff time, want an immediate cancel", waited)
+		}
+	})
 }
 
 func TestSupervisor_BackoffResetsAfterRecovery(t *testing.T) {
@@ -96,7 +86,7 @@ func TestSupervisor_BackoffResetsAfterRecovery(t *testing.T) {
 		}),
 	)
 
-	testutil.WaitForAtomic(t, func() int32 { return atomic.LoadInt32(&callCount) }, 3, time.Second)
+	testutil.WaitForAtomic(t, func() int32 { return atomic.LoadInt32(&callCount) }, 3, testutil.FinishTimeout)
 
 	mu.Lock()
 	defer mu.Unlock()
@@ -153,7 +143,7 @@ func TestSupervisor_BackoffRecoveryKeepsMaxRestartsCumulative(t *testing.T) {
 		WithSleep(func(time.Duration) {}),
 	)
 
-	testutil.WaitForAtomic(t, func() int32 { return atomic.LoadInt32(&callCount) }, 3, time.Second)
+	testutil.WaitForAtomic(t, func() int32 { return atomic.LoadInt32(&callCount) }, 3, testutil.FinishTimeout)
 
 	select {
 	case <-tooFar:

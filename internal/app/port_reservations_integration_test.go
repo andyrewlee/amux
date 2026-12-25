@@ -12,6 +12,7 @@ import (
 
 	"github.com/andyrewlee/amux/internal/data"
 	"github.com/andyrewlee/amux/internal/process"
+	"github.com/andyrewlee/amux/internal/testutil"
 	"github.com/andyrewlee/amux/internal/tmux"
 )
 
@@ -88,7 +89,7 @@ func mustStoredID(t *testing.T, ws *data.Workspace) data.WorkspaceID {
 // port env and returns the "AMUX_PORT=N AMUX_PORT_RANGE=B-E" line.
 func portReservationsRunEnv(t *testing.T, host *tmuxRunSessionHost, sessionName string) string {
 	t.Helper()
-	deadline := time.Now().Add(15 * time.Second)
+	deadline := time.Now().Add(testutil.FinishTimeout)
 	for time.Now().Before(deadline) {
 		out := host.Tail(sessionName, 20)
 		for _, line := range strings.Split(out, "\n") {

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/andyrewlee/amux/internal/panelaunch"
+	"github.com/andyrewlee/amux/internal/testutil"
 )
 
 // TestPaneLaunchRealBinary exercises the private pane-launch transport
@@ -126,17 +127,17 @@ func TestPaneLaunchRealBinary(t *testing.T) {
 			t.Fatalf("pane_start_command leaked env marker: %q", startCmd)
 		}
 
-		deadline := time.Now().Add(10 * time.Second)
+		var lastEnv string
+		deadline := time.Now().Add(testutil.FinishTimeout)
 		for time.Now().Before(deadline) {
 			raw, _ := os.ReadFile(outFile)
-			if s := string(raw); s != "" {
-				if !strings.Contains(s, "E2E_MARKER="+marker) {
-					t.Fatalf("pane env missing marker; env file:\n%s", s)
-				}
+			// A non-empty file can still be half written, so only the deadline
+			// says the marker is missing.
+			if lastEnv = string(raw); strings.Contains(lastEnv, "E2E_MARKER="+marker) {
 				return
 			}
 			time.Sleep(25 * time.Millisecond)
 		}
-		t.Fatal("pane never wrote env output")
+		t.Fatalf("pane env missing marker; env file:\n%s", lastEnv)
 	})
 }

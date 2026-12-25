@@ -192,7 +192,7 @@ func TestRunOnDone_FailureNotifiesAndRecords(t *testing.T) {
 		if got.st != ScriptOnDone || got.ws != ws {
 			t.Fatalf("listener got %+v, want on-done for ws", got)
 		}
-	case <-time.After(3 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("exit listener never fired")
 	}
 	entry, ok := runner.LastScriptOutputs(ws)[ScriptOnDone]
@@ -225,7 +225,7 @@ func TestRunOnDone_SuccessNoNotification(t *testing.T) {
 	}
 	// Wait until the transcript lands (the Wait goroutine records before it
 	// would notify), then give the (absent) notify a beat.
-	testutil.Eventually(t, 3*time.Second, 10*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 10*time.Millisecond, func() bool {
 		_, ok := runner.LastScriptOutputs(ws)[ScriptOnDone]
 		return ok
 	}, "success transcript never recorded")
@@ -381,7 +381,7 @@ func TestLiveSetupOutput_StreamsWhileRunningAndClearsAfter(t *testing.T) {
 
 	// Poll until the live tail carries the first command's output — bounded
 	// so a broken publish fails the test rather than hanging it.
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(testutil.FinishTimeout)
 	var text string
 	var live bool
 	for time.Now().Before(deadline) {

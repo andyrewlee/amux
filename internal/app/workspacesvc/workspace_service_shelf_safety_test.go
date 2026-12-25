@@ -41,6 +41,7 @@ func shelfSafetyHarness(t *testing.T) (svc *Service, project *data.Project, stor
 // TestCreateWorkspace_RefusesShelvedName: creating over a shelf would attach to
 // its kept branch and then replace its record.
 func TestCreateWorkspace_RefusesShelvedName(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name     string
 		label    string
@@ -86,6 +87,7 @@ func TestCreateWorkspace_RefusesShelvedName(t *testing.T) {
 // TestCreateWorkspace_AllowsNonShelvedLeftover: an accidental archive (its
 // worktree vanished) does not reserve the name.
 func TestCreateWorkspace_AllowsNonShelvedLeftover(t *testing.T) {
+	t.Parallel()
 	svc, project, store, managed, _, creates := shelfSafetyHarness(t)
 	leftover := data.NewWorkspace("feat", "feat", "main", project.Path, filepath.Join(managed, project.Name, "feat"))
 	leftover.Archived = true
@@ -103,6 +105,7 @@ func TestCreateWorkspace_AllowsNonShelvedLeftover(t *testing.T) {
 // TestCreateWorkspace_RefusesWhenShelfUnknown: if the records cannot be listed
 // the name may be a shelf's, so the create stops.
 func TestCreateWorkspace_RefusesWhenShelfUnknown(t *testing.T) {
+	t.Parallel()
 	listErr := errors.New("metadata unreadable")
 	store := &testutil.FakeWorkspaceStore{
 		ListByRepoIncludingArchivedFunc: func(string) ([]*data.Workspace, error) { return nil, listErr },
@@ -122,6 +125,7 @@ func TestCreateWorkspace_RefusesWhenShelfUnknown(t *testing.T) {
 // a record with no branch would be a delete that calls itself a shelve. The
 // stored record decides, whatever the caller's snapshot says.
 func TestShelveWorkspace_RefusesWithoutBranch(t *testing.T) {
+	t.Parallel()
 	for _, snapshotBranch := range []string{"", "stale"} {
 		t.Run("snapshot branch "+snapshotBranch, func(t *testing.T) {
 			svc, project, ws, store := newShelveHarness(t, &testutil.FakeGitOps{RemoveWorkspaceFunc: func(_, _ string) error {

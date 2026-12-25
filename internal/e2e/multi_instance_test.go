@@ -39,7 +39,7 @@ func TestTwoInstancesShareWorkspaceWithoutAttachWar(t *testing.T) {
 	opts := tmux.Options{ServerName: server, ConfigPath: "/dev/null"}
 
 	// Instance A creates the workspace and its agent tab.
-	sessionA, cleanupA, err := StartPTYSession(PTYOptions{Home: home, Env: env})
+	sessionA, cleanupA, err := StartPTYSession(t, PTYOptions{Home: home, Env: env})
 	if err != nil {
 		t.Fatalf("start instance A: %v", err)
 	}
@@ -52,7 +52,7 @@ func TestTwoInstancesShareWorkspaceWithoutAttachWar(t *testing.T) {
 	// AMUX_TMUX_SYNC_INTERVAL (the app clamps values below 500ms), so its
 	// adoption attempts land inside A's later create→attach windows — the
 	// race a "probe for clients, else -d" policy used to lose.
-	sessionB, cleanupB, err := StartPTYSession(PTYOptions{Home: home, Env: withSyncInterval(env, "500ms")})
+	sessionB, cleanupB, err := StartPTYSession(t, PTYOptions{Home: home, Env: withSyncInterval(env, "500ms")})
 	if err != nil {
 		t.Fatalf("start instance B: %v", err)
 	}

@@ -157,7 +157,7 @@ func TestRunUnlessWorkspaceMutationInFlightBlocksDeleteMarkUntilCallbackReturns(
 
 	select {
 	case <-entered:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("timed out waiting for guarded callback to start")
 	}
 
@@ -180,13 +180,13 @@ func TestRunUnlessWorkspaceMutationInFlightBlocksDeleteMarkUntilCallbackReturns(
 		if !ok {
 			t.Fatal("expected guarded callback to run")
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("timed out waiting for guarded callback completion")
 	}
 
 	select {
 	case <-markDone:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("timed out waiting for delete mark after callback completion")
 	}
 
@@ -240,7 +240,7 @@ func TestSyncWorkspaceTabsInsideGuardNeverReacquiresPhaseLock(t *testing.T) {
 
 	select {
 	case <-entered:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("timed out waiting for guarded callback to start")
 	}
 
@@ -264,7 +264,7 @@ func TestSyncWorkspaceTabsInsideGuardNeverReacquiresPhaseLock(t *testing.T) {
 		if err != nil {
 			t.Fatalf("SyncWorkspaceTabs() error = %v", err)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("SyncWorkspaceTabs blocked inside the guard — nested phaseMu acquisition")
 	}
 
@@ -273,13 +273,13 @@ func TestSyncWorkspaceTabsInsideGuardNeverReacquiresPhaseLock(t *testing.T) {
 		if !ok {
 			t.Fatal("expected guarded callback to run")
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("timed out waiting for guarded callback completion")
 	}
 
 	select {
 	case <-markDone:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("timed out waiting for delete mark after callback completion")
 	}
 }

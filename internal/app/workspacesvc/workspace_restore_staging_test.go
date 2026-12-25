@@ -7,6 +7,7 @@ import "testing"
 // only from a present dir with a verified identity, and every in-flight
 // stage still able to complete.
 func TestRestoreStagingMachineFormallyChecked(t *testing.T) {
+	t.Parallel()
 	if err := RestoreStagingCheck(); err != nil {
 		t.Fatalf("restore staging machine failed model checking: %v", err)
 	}
@@ -17,6 +18,7 @@ func TestRestoreStagingMachineFormallyChecked(t *testing.T) {
 // at one call site cannot silently move the restore into the other lineage
 // (which would either leak a created worktree or roll back an adopted one).
 func TestRestoreStagingStepRejectsLineageCrossing(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		from  restoreStagingState
 		event restoreStagingEvent
@@ -42,6 +44,7 @@ func TestRestoreStagingStepRejectsLineageCrossing(t *testing.T) {
 // the table's failure edges: exactly the created-lineage stages owe a
 // rollback, and exactly they transition to restoreRolledBack on failure.
 func TestRestoreStagingRollbackObligation(t *testing.T) {
+	t.Parallel()
 	for _, from := range []restoreStagingState{
 		restoreValidating, restoreAdopting, restoreAttaching,
 		restoreHeldAdopted, restoreHeldCreated,

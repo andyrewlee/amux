@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/creack/pty"
+
+	"github.com/andyrewlee/amux/internal/testutil"
 )
 
 // These tests pin the attach-exclusivity MECHANISM against a real tmux
@@ -104,7 +106,7 @@ func (r *ptyRecorder) output() string {
 // fixture, not an environmental limitation.
 func waitForClientCount(t *testing.T, opts Options, session string, want int, what string) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(testutil.FinishTimeout)
 	var last int
 	for time.Now().Before(deadline) {
 		count, err := SessionClientCount(session, opts)
@@ -179,7 +181,7 @@ func TestDetachingAttachEvictsClients(t *testing.T) {
 	// text users saw flash before the war settled. The recorder accumulates
 	// across reads, so a notice straddling a read boundary is still seen.
 	var sawNotice bool
-	deadline := time.Now().Add(3 * time.Second)
+	deadline := time.Now().Add(testutil.FinishTimeout)
 	for time.Now().Before(deadline) && !sawNotice {
 		sawNotice = strings.Contains(victimOut.output(), "[detached")
 		time.Sleep(50 * time.Millisecond)

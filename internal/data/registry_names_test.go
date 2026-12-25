@@ -7,6 +7,7 @@ import (
 )
 
 func TestRegistry_AddProjectMintsUniqueNamesForSameBasename(t *testing.T) {
+	t.Parallel()
 	tmpDir := t.TempDir()
 	registryPath := filepath.Join(tmpDir, "projects.json")
 
@@ -37,6 +38,7 @@ func TestRegistry_AddProjectMintsUniqueNamesForSameBasename(t *testing.T) {
 }
 
 func TestRegistry_AddProjectMintSkipsCaseInsensitiveCollision(t *testing.T) {
+	t.Parallel()
 	tmpDir := t.TempDir()
 	registryPath := filepath.Join(tmpDir, "projects.json")
 
@@ -58,6 +60,7 @@ func TestRegistry_AddProjectMintSkipsCaseInsensitiveCollision(t *testing.T) {
 }
 
 func TestRegistry_EntriesRepairsDuplicateNamesFromLegacyFile(t *testing.T) {
+	t.Parallel()
 	tmpDir := t.TempDir()
 	registryPath := filepath.Join(tmpDir, "projects.json")
 	codeCheckfu := filepath.Join(tmpDir, "Code", "checkfu")
@@ -102,6 +105,7 @@ func TestRegistry_EntriesRepairsDuplicateNamesFromLegacyFile(t *testing.T) {
 }
 
 func TestRegistry_RenameProject(t *testing.T) {
+	t.Parallel()
 	tmpDir := t.TempDir()
 	registryPath := filepath.Join(tmpDir, "projects.json")
 	codeCheckfu := filepath.Join(tmpDir, "Code", "checkfu")
@@ -146,6 +150,7 @@ func TestRegistry_RenameProject(t *testing.T) {
 }
 
 func TestRegistry_SavePreservesStoredNames(t *testing.T) {
+	t.Parallel()
 	tmpDir := t.TempDir()
 	registryPath := filepath.Join(tmpDir, "projects.json")
 	codeCheckfu := filepath.Join(tmpDir, "Code", "checkfu")

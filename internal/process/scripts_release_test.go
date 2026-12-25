@@ -78,7 +78,7 @@ func TestScriptRunnerReleaseWorkspaceGatedByRunningSetup(t *testing.T) {
 		done <- runner.RunSetup(ws)
 	}()
 
-	testutil.Eventually(t, 3*time.Second, 10*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 10*time.Millisecond, func() bool {
 		return runner.IsRunning(ws)
 	}, "timed out waiting for setup script to be tracked as running")
 

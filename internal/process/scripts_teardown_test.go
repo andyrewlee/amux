@@ -49,8 +49,8 @@ func TestScriptRunner_StopAll(t *testing.T) {
 	repoB := t.TempDir()
 	rootB := t.TempDir()
 
-	writeWorkspaceConfig(t, repoA, `{"run": "sleep 30"}`)
-	writeWorkspaceConfig(t, repoB, `{"run": "sleep 30"}`)
+	writeWorkspaceConfig(t, repoA, `{"run": "sleep 300"}`)
+	writeWorkspaceConfig(t, repoB, `{"run": "sleep 300"}`)
 
 	runner := NewScriptRunner(6200, 10)
 	useTempTrust(t, runner)
@@ -75,7 +75,7 @@ func TestScriptRunner_StopAll(t *testing.T) {
 	pidB := cmdB.Process.Pid
 
 	// Backstop: if any assertion below fails the processes still get reaped so
-	// the test never leaves an orphaned "sleep 30".
+	// the test never leaves an orphaned "sleep 300".
 	t.Cleanup(func() {
 		_ = ForceKillProcess(pidA)
 		_ = ForceKillProcess(pidB)
@@ -95,10 +95,10 @@ func TestScriptRunner_StopAll(t *testing.T) {
 	}
 
 	// Prove the real processes actually died, not just that the map was reset.
-	testutil.Eventually(t, 2*time.Second, 20*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 20*time.Millisecond, func() bool {
 		return processGone(pidA)
 	}, "process A (pid %d) still running after StopAll", pidA)
-	testutil.Eventually(t, 2*time.Second, 20*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 20*time.Millisecond, func() bool {
 		return processGone(pidB)
 	}, "process B (pid %d) still running after StopAll", pidB)
 
@@ -173,7 +173,7 @@ func TestScriptRunner_StopForceKillsStuckProcess(t *testing.T) {
 		done: done, // Never closes: forces Stop's timeout branch.
 	})
 
-	testutil.Eventually(t, 2*time.Second, 20*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 20*time.Millisecond, func() bool {
 		_, statErr := os.Stat(readyPath)
 		return statErr == nil
 	}, "script did not install TERM trap")
@@ -196,7 +196,7 @@ func TestScriptRunner_StopForceKillsStuckProcess(t *testing.T) {
 		if err == nil {
 			t.Fatal("expected helper to exit from SIGKILL, got nil Wait error")
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatalf("SIGTERM-ignoring process (pid %d) still running; escalation to SIGKILL did not reap it", pid)
 	}
 	close(done)
@@ -213,7 +213,7 @@ func TestScriptRunner_StopForceKillsStuckProcess(t *testing.T) {
 // `current == running` guard in RunScript's monitor goroutine: a dying run's
 // monitor must not delete the entry that a newer run for the same workspace
 // installed. Run #1 exits immediately ("exit 0"); run #2 (same workspace,
-// nonconcurrent) is long-lived ("sleep 30"). Even after run #1's monitor
+// nonconcurrent) is long-lived ("sleep 300"). Even after run #1's monitor
 // goroutine fires, run #2's entry must survive and Stop must reap it.
 //
 // This test is inherently timing-sensitive: run #1's monitor may fire before or
@@ -244,7 +244,7 @@ func TestScriptRunner_NonconcurrentRestartKeepsNewEntry(t *testing.T) {
 	// RunScript first Stops the prior run, then registers this one. The monitor
 	// guard must stop run #1's (now stale) monitor from deleting run #2's entry.
 	// Re-trust because the config content (and thus its approved hash) changed.
-	writeWorkspaceConfig(t, repo, `{"run": "sleep 30"}`)
+	writeWorkspaceConfig(t, repo, `{"run": "sleep 300"}`)
 	if err := runner.TrustRepoScripts(repo); err != nil {
 		t.Fatalf("TrustRepoScripts(#2): %v", err)
 	}
@@ -254,7 +254,7 @@ func TestScriptRunner_NonconcurrentRestartKeepsNewEntry(t *testing.T) {
 	}
 	pid2 := cmd2.Process.Pid
 
-	// Backstop so a failure never leaves an orphaned "sleep 30".
+	// Backstop so a failure never leaves an orphaned "sleep 300".
 	t.Cleanup(func() { _ = ForceKillProcess(pid2) })
 
 	// Run #2's entry must remain registered across a window long enough for run
@@ -271,7 +271,7 @@ func TestScriptRunner_NonconcurrentRestartKeepsNewEntry(t *testing.T) {
 	if err := runner.Stop(ws); err != nil {
 		t.Fatalf("Stop(#2) error = %v", err)
 	}
-	testutil.Eventually(t, 2*time.Second, 20*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 20*time.Millisecond, func() bool {
 		return processGone(pid2)
 	}, "run #2 (pid %d) still running after Stop", pid2)
 	if runner.IsRunning(ws) {
@@ -305,14 +305,14 @@ func TestBeginTeardown_DrainsSetupBeforeReturning(t *testing.T) {
 
 	// Setup blocks until killed; the ready file proves the process is live
 	// before teardown begins so the drain has something real to reap.
-	writeWorkspaceConfig(t, repo, `{"setup-workspace": ["touch `+readyPath+`; sleep 30"]}`)
+	writeWorkspaceConfig(t, repo, `{"setup-workspace": ["touch `+readyPath+`; sleep 300"]}`)
 	runner := NewScriptRunner(6200, 10)
 	trustRepo(t, runner, repo)
 	ws := &data.Workspace{Repo: repo, Root: wsRoot}
 
 	setupDone := make(chan error, 1)
 	go func() { setupDone <- runner.RunSetup(ws) }()
-	testutil.Eventually(t, 3*time.Second, 10*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 10*time.Millisecond, func() bool {
 		_, err := os.Stat(readyPath)
 		return err == nil
 	}, "setup command never started")
@@ -339,7 +339,7 @@ func TestBeginTeardown_DrainsSetupBeforeReturning(t *testing.T) {
 		if err == nil {
 			t.Fatal("canceled setup returned nil error")
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("RunSetup never returned after teardown canceled it")
 	}
 	if runner.IsRunning(ws) {
@@ -357,12 +357,12 @@ func TestBeginTeardown_DrainsOnDone(t *testing.T) {
 
 	runner := NewScriptRunner(6200, 10)
 	ws := &data.Workspace{Repo: repo, Root: wsRoot}
-	ws.Scripts.OnDone = "touch " + readyPath + "; sleep 30"
+	ws.Scripts.OnDone = "touch " + readyPath + "; sleep 300"
 
 	if err := runner.RunOnDone(ws, "amux-x-tab-1"); err != nil {
 		t.Fatalf("RunOnDone() error = %v", err)
 	}
-	testutil.Eventually(t, 3*time.Second, 10*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 10*time.Millisecond, func() bool {
 		_, err := os.Stat(readyPath)
 		return err == nil
 	}, "on-done hook never started")
@@ -388,14 +388,14 @@ func TestBeginTeardown_FailedDrainReleasesGate(t *testing.T) {
 	wsRoot := t.TempDir()
 	readyPath := filepath.Join(t.TempDir(), "setup-started")
 
-	writeWorkspaceConfig(t, repo, `{"setup-workspace": ["touch `+readyPath+`; sleep 30"]}`)
+	writeWorkspaceConfig(t, repo, `{"setup-workspace": ["touch `+readyPath+`; sleep 300"]}`)
 	runner := NewScriptRunner(6200, 10)
 	trustRepo(t, runner, repo)
 	ws := &data.Workspace{Repo: repo, Root: wsRoot}
 
 	setupDone := make(chan error, 1)
 	go func() { setupDone <- runner.RunSetup(ws) }()
-	testutil.Eventually(t, 3*time.Second, 10*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 10*time.Millisecond, func() bool {
 		_, err := os.Stat(readyPath)
 		return err == nil
 	}, "setup command never started")
@@ -404,6 +404,7 @@ func TestBeginTeardown_FailedDrainReleasesGate(t *testing.T) {
 		if pid != 0 {
 			_ = ForceKillProcess(pid)
 		}
+		<-setupDone // it uses the temp dirs until it returns
 	})
 
 	killErr := errors.New("kill failed")

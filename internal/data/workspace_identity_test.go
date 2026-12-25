@@ -10,6 +10,7 @@ import (
 // case is the one that matters — artifacts stamped under the old path hash
 // stay reachable only if ComputedID is in the set.
 func TestWorkspaceIdentitySet(t *testing.T) {
+	t.Parallel()
 	t.Run("persisted and drifted: store key plus computed form", func(t *testing.T) {
 		f := newDriftFixture(t)
 		if err := f.store.Save(f.ws); err != nil {
@@ -81,6 +82,7 @@ func TestWorkspaceIdentitySet(t *testing.T) {
 // consumers (port reservations) can refuse an unsaved workspace instead of
 // silently keying on a drifting root path.
 func TestWorkspaceStoredID(t *testing.T) {
+	t.Parallel()
 	t.Run("unsaved reports false", func(t *testing.T) {
 		f := newDriftFixture(t)
 		if id, ok := f.ws.StoredID(); ok || id != "" {

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/andyrewlee/amux/internal/data"
+	"github.com/andyrewlee/amux/internal/testutil"
 	"github.com/andyrewlee/amux/internal/tmux"
 )
 
@@ -151,11 +152,8 @@ func TestAgentManagerStartsTmuxServerOutsideWorkspace(t *testing.T) {
 	}
 }
 
-// ptyTestTimeout bounds waits for real tmux spawn/session/marker work —
-// sized to the e2e suite's spawn conventions (~30s), not per-command
-// latency. Waiting loops exit early on success, so the bound costs nothing
-// on the happy path but must survive a loaded host.
-const ptyTestTimeout = 30 * time.Second
+// ptyTestTimeout bounds waits for real tmux spawn/session/marker work.
+const ptyTestTimeout = testutil.FinishTimeout
 
 func waitForPTYTestSession(t *testing.T, sessionName string, opts tmux.Options) {
 	t.Helper()

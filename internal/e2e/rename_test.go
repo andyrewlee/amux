@@ -25,7 +25,7 @@ func TestWorkspaceRenameThroughDialog(t *testing.T) {
 	server := fmt.Sprintf("amux-e2e-rename-%d", time.Now().UnixNano())
 	defer killTmuxServer(t, server)
 
-	session, cleanup, err := StartPTYSession(PTYOptions{
+	session, cleanup, err := StartPTYSession(t, PTYOptions{
 		Home: home,
 		Env:  sessionEnv(binDir, server),
 	})
@@ -69,7 +69,7 @@ func TestWorkspaceRenameThroughDialog(t *testing.T) {
 		t.Fatalf("waiting for exit: %v", err)
 	}
 
-	restart, restartCleanup, err := StartPTYSession(PTYOptions{
+	restart, restartCleanup, err := StartPTYSession(t, PTYOptions{
 		Home: home,
 		Env:  sessionEnv(binDir, server),
 	})

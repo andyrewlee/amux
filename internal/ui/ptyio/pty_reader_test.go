@@ -8,6 +8,8 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+
+	"github.com/andyrewlee/amux/internal/testutil"
 )
 
 // scriptedReader drives RunPTYReader through deterministic exit paths: it
@@ -141,13 +143,13 @@ func runReaderAndForward(t *testing.T, r io.Reader, cancel <-chan struct{}, cfg 
 
 	select {
 	case <-readerDone:
-	case <-time.After(2 * time.Second):
-		t.Fatal("RunPTYReader did not return within 2s (msgCh likely never closed)")
+	case <-time.After(testutil.FinishTimeout):
+		t.Fatal("RunPTYReader did not return (msgCh likely never closed)")
 	}
 	select {
 	case <-forwardDone:
-	case <-time.After(2 * time.Second):
-		t.Fatal("ForwardPTYMsgs did not return within 2s (msgCh not closed exactly once)")
+	case <-time.After(testutil.FinishTimeout):
+		t.Fatal("ForwardPTYMsgs did not return (msgCh not closed exactly once)")
 	}
 
 	mu.Lock()
@@ -275,7 +277,7 @@ func TestRunPTYReaderCancelWakesDeadlineReader(t *testing.T) {
 	}
 	select {
 	case <-reader.cleared:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("read deadline was not cleared when reader exited")
 	}
 }

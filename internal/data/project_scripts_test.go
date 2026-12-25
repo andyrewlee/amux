@@ -11,6 +11,7 @@ import (
 )
 
 func TestProjectScriptStore_RoundTrip(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	store := NewProjectScriptStore(dir)
 	repo := t.TempDir()
@@ -34,6 +35,7 @@ func TestProjectScriptStore_RoundTrip(t *testing.T) {
 }
 
 func TestProjectScriptStore_EmptyConfigDeletes(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	store := NewProjectScriptStore(dir)
 	repo := t.TempDir()
@@ -52,6 +54,7 @@ func TestProjectScriptStore_EmptyConfigDeletes(t *testing.T) {
 }
 
 func TestProjectScriptStore_KeysAreNormalizedAndIsolated(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	store := NewProjectScriptStore(dir)
 	repo := t.TempDir()
@@ -70,6 +73,7 @@ func TestProjectScriptStore_KeysAreNormalizedAndIsolated(t *testing.T) {
 }
 
 func TestProjectScriptStore_CorruptFileReadsEmpty(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	store := NewProjectScriptStore(dir)
 	if err := os.WriteFile(store.Path(), []byte("{not json"), 0o600); err != nil {
@@ -108,6 +112,7 @@ func TestProjectScriptStore_CorruptFileReadsEmpty(t *testing.T) {
 }
 
 func TestProjectScriptStore_CorruptSetPreservesOccupiedBackup(t *testing.T) {
+	t.Parallel()
 	// A second corruption while .bak is occupied refuses without destroying
 	// either file — the registry's never-recover-a-stale-backup rule.
 	dir := t.TempDir()
@@ -135,6 +140,7 @@ func TestProjectScriptStore_CorruptSetPreservesOccupiedBackup(t *testing.T) {
 }
 
 func TestProjectScriptStore_SetReadFailureIsNotCorruption(t *testing.T) {
+	t.Parallel()
 	// A read failure that is not decode corruption refuses the write as-is —
 	// the file may be perfectly healthy and must not be moved to .bak.
 	dir := t.TempDir()
@@ -152,6 +158,7 @@ func TestProjectScriptStore_SetReadFailureIsNotCorruption(t *testing.T) {
 }
 
 func TestProjectScriptStore_FutureVersionRejected(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	store := NewProjectScriptStore(dir)
 	if err := os.WriteFile(store.Path(), []byte(`{"version": 99, "scripts": {}}`), 0o600); err != nil {

@@ -33,7 +33,7 @@ func TestCorruptConfigBootsToDashboard(t *testing.T) {
 		t.Fatalf("write corrupt config: %v", err)
 	}
 
-	session, cleanup, err := StartPTYSession(PTYOptions{
+	session, cleanup, err := StartPTYSession(t, PTYOptions{
 		Home: home,
 		Env:  sessionEnv(binDir, server),
 	})

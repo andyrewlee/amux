@@ -41,6 +41,7 @@ func newTestEnvelope(t *testing.T) *projectEnvelope[string] {
 }
 
 func TestProjectEnvelope_RoundTripAndEmptyDelete(t *testing.T) {
+	t.Parallel()
 	s := newTestEnvelope(t)
 	repo := t.TempDir()
 	if err := s.set(repo, "value"); err != nil {
@@ -67,6 +68,7 @@ func TestProjectEnvelope_RoundTripAndEmptyDelete(t *testing.T) {
 }
 
 func TestProjectEnvelope_CorruptWritePreservesAndRefuses(t *testing.T) {
+	t.Parallel()
 	s := newTestEnvelope(t)
 	if err := os.WriteFile(s.Path(), []byte("{not json"), 0o644); err != nil {
 		t.Fatal(err)
@@ -94,6 +96,7 @@ func TestProjectEnvelope_CorruptWritePreservesAndRefuses(t *testing.T) {
 }
 
 func TestProjectEnvelope_SchemaRefusalIsNotCorruption(t *testing.T) {
+	t.Parallel()
 	s := newTestEnvelope(t)
 	if err := os.WriteFile(s.Path(), []byte(`{"version":99,"records":{}}`), 0o644); err != nil {
 		t.Fatal(err)
@@ -118,6 +121,7 @@ func TestProjectEnvelope_SchemaRefusalIsNotCorruption(t *testing.T) {
 }
 
 func TestProjectEnvelope_RejectsEmptyRepoPath(t *testing.T) {
+	t.Parallel()
 	s := newTestEnvelope(t)
 	if err := s.set("", "v"); err == nil {
 		t.Fatal("set with empty repo path returned nil")

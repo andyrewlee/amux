@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/andyrewlee/amux/internal/testutil"
 )
 
 // The real-binary end of the Phase B agent-facing surface: `amux --skill`,
@@ -148,7 +150,7 @@ func TestAgentCLIVerbsRealBinary(t *testing.T) {
 		out, err := exec.Command("tmux", "-L", server, "-f", "/dev/null",
 			"list-panes", "-t", "amux-ws1-tab-dead9-1", "-F", "#{pane_dead}").CombinedOutput()
 		return err == nil && strings.TrimSpace(string(out)) == "1"
-	}, 5*time.Second, "pane in amux-ws1-tab-dead9-1 never died")
+	}, testutil.FinishTimeout, "pane in amux-ws1-tab-dead9-1 never died")
 	deadOut, deadErr := amux("send", "--session", "amux-ws1-tab-dead9-1", "--text", "hello?")
 	if deadErr == nil || !strings.Contains(deadOut, "exited") {
 		t.Fatalf("send to a dead pane must fail with 'exited', got: %v\n%s", deadErr, deadOut)
@@ -172,7 +174,7 @@ func TestAgentCLIVerbsRealBinary(t *testing.T) {
 		out, err := exec.Command("tmux", "-L", server, "-f", "/dev/null",
 			"list-panes", "-t", "amux-ws2-run-silent-1", "-F", "#{pane_dead}").CombinedOutput()
 		return err == nil && strings.TrimSpace(string(out)) == "1"
-	}, 5*time.Second, "silent pane in amux-ws2-run-silent-1 never died")
+	}, testutil.FinishTimeout, "silent pane in amux-ws2-run-silent-1 never died")
 	if out, err := amux("send", "--workspace", "silent-e2e", "--text", "anyone?"); err == nil {
 		t.Fatalf("send to a dead pane that never reported must fail, got success:\n%s", out)
 	} else if code := exitCodeOf(t, err); code != 4 {
@@ -255,7 +257,7 @@ func TestWaitExitPassthroughRealBinary(t *testing.T) {
 		out, err := exec.Command("tmux", "-L", server, "-f", "/dev/null",
 			"list-panes", "-t", "amux-ws1-run-stale", "-F", "#{pane_dead}").CombinedOutput()
 		return err == nil && strings.TrimSpace(string(out)) == "1"
-	}, 5*time.Second, "stale pane never died")
+	}, testutil.FinishTimeout, "stale pane never died")
 
 	// The fresh session: exits 7 a few seconds in — after wait is
 	// watching. This is the orchestrator's shape: start wait, then spawn
@@ -291,5 +293,5 @@ func waitForCapture(t *testing.T, server, session, want string) {
 		out, err := exec.Command("tmux", "-L", server, "-f", "/dev/null",
 			"capture-pane", "-p", "-t", session).CombinedOutput()
 		return err == nil && strings.Contains(string(out), want)
-	}, 5*time.Second, "pane in %s never showed %q", session, want)
+	}, testutil.FinishTimeout, "pane in %s never showed %q", session, want)
 }

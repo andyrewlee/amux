@@ -13,6 +13,7 @@ import (
 )
 
 func TestRollbackWorkspaceCreationCleansRecoverableUnregisteredWorkspace(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	workspacesRoot := filepath.Join(tmp, "workspaces")
 	projectPath := filepath.Join(tmp, "repo-real")
@@ -151,7 +152,7 @@ func TestRollbackWorkspaceCreationSerializesAgainstSameRepoGitMutation(t *testin
 	// hanging).
 	select {
 	case <-removeEntered:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("timed out waiting for rollback RemoveWorkspace after releasing the create lock")
 	}
 

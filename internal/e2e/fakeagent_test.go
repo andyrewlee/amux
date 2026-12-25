@@ -9,9 +9,10 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/creack/pty"
+
+	"github.com/andyrewlee/amux/internal/testutil"
 )
 
 var (
@@ -143,7 +144,7 @@ func TestFakeAgentRecordsRawCarriageReturn(t *testing.T) {
 		defer mu.Unlock()
 		return bytes.Contains(out.Bytes(), []byte("FAKEAGENT READY"))
 	}
-	waitForCond(t, bannerSeen, 5*time.Second, "fake agent never signaled readiness")
+	waitForCond(t, bannerSeen, testutil.FinishTimeout, "fake agent never signaled readiness")
 
 	// Deliver text + a literal CR the way amux delivers agent input. In raw mode
 	// the agent must record 0x0D, not a line-discipline-translated NL.
@@ -152,7 +153,7 @@ func TestFakeAgentRecordsRawCarriageReturn(t *testing.T) {
 	}
 
 	want := []byte{0x68, 0x65, 0x6c, 0x6c, 0x6f, 0x0d} // "hello" + CR
-	got, ok := waitForFileBytes(logPath, want, 5*time.Second)
+	got, ok := waitForFileBytes(logPath, want, testutil.FinishTimeout)
 	if !ok {
 		t.Fatalf("fake agent did not record raw bytes\n got: % x\nwant: % x", got, want)
 	}

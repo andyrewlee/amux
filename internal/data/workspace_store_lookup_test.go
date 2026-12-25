@@ -8,6 +8,7 @@ import (
 )
 
 func TestWorkspaceStore_LoadMetadataForFallsBackToPathMatch(t *testing.T) {
+	t.Parallel()
 	storeRoot := t.TempDir()
 	store := NewWorkspaceStore(storeRoot)
 
@@ -98,6 +99,7 @@ func TestWorkspaceStore_LoadMetadataForFallsBackToPathMatch(t *testing.T) {
 }
 
 func TestWorkspaceStore_FallbackPrefersActiveOverArchived(t *testing.T) {
+	t.Parallel()
 	storeRoot := t.TempDir()
 	store := NewWorkspaceStore(storeRoot)
 
@@ -169,6 +171,7 @@ func TestWorkspaceStore_FallbackPrefersActiveOverArchived(t *testing.T) {
 }
 
 func TestWorkspaceStore_FallbackPrefersNewestCreated(t *testing.T) {
+	t.Parallel()
 	storeRoot := t.TempDir()
 	store := NewWorkspaceStore(storeRoot)
 

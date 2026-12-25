@@ -39,6 +39,7 @@ func tabsNamed(names ...string) []data.TabInfo {
 // a queued tab capture must not resurrect stale Env/Scripts/flags over a
 // concurrent field update that landed after the snapshot was taken.
 func TestSaveWorkspaceTabs_NarrowWritePreservesOtherFields(t *testing.T) {
+	t.Parallel()
 	svc, ws, store := newTabPersistHarness(t)
 
 	// A concurrent writer changes Env on the committed record AFTER the
@@ -72,6 +73,7 @@ func TestSaveWorkspaceTabs_NarrowWritePreservesOtherFields(t *testing.T) {
 // TestSaveWorkspaceTabs_OlderSequenceLoses verifies a stale capture that
 // executes after a newer one is dropped instead of reverting the record.
 func TestSaveWorkspaceTabs_OlderSequenceLoses(t *testing.T) {
+	t.Parallel()
 	svc, ws, store := newTabPersistHarness(t)
 
 	committed, err := svc.SaveWorkspaceTabs(ws, 5, tabsNamed("new"), 0)
@@ -99,6 +101,7 @@ func TestSaveWorkspaceTabs_OlderSequenceLoses(t *testing.T) {
 // store failure leaves the sequence uncommitted so the app's re-dirty retry
 // can still persist that capture.
 func TestSaveWorkspaceTabs_FailedWriteDoesNotCommitSequence(t *testing.T) {
+	t.Parallel()
 	store := data.NewWorkspaceStore(t.TempDir())
 	ws := data.NewWorkspace("feat", "feat", "main", t.TempDir(), t.TempDir()+"/feat")
 	if err := store.Save(ws); err != nil {
@@ -125,6 +128,7 @@ func TestSaveWorkspaceTabs_FailedWriteDoesNotCommitSequence(t *testing.T) {
 // workspace mid-mutation reports a benign uncommitted skip and the record is
 // untouched — the lifecycle's own requeue path owns the retry.
 func TestSaveWorkspaceTabs_MutationInFlightSkips(t *testing.T) {
+	t.Parallel()
 	svc, ws, store := newTabPersistHarness(t)
 	svc.mutationInFlight = func(checked *data.Workspace) bool {
 		return checked.Root == ws.Root
@@ -156,6 +160,7 @@ func TestSaveWorkspaceTabs_MutationInFlightSkips(t *testing.T) {
 // the predicate must NEVER run — a predicate call inside the guarded write
 // re-acquires the lifecycle read lock and deadlocks behind a queued writer.
 func TestSaveWorkspaceTabs_AtomicGuardWrapsWholeSave(t *testing.T) {
+	t.Parallel()
 	svc, ws, store := newTabPersistHarness(t)
 	entries := 0
 	svc.mutationInFlightGuard = func(_ *data.Workspace, fn func()) bool {
@@ -187,6 +192,7 @@ func TestSaveWorkspaceTabs_AtomicGuardWrapsWholeSave(t *testing.T) {
 // fallback inside the same single guard hold: the missing-record create is
 // part of the atomic save, and the predicate stays untouched there too.
 func TestSaveWorkspaceTabs_AtomicGuardCoversMissingRecordCreate(t *testing.T) {
+	t.Parallel()
 	store := data.NewWorkspaceStore(t.TempDir())
 	svc := New(nil, store, nil, t.TempDir())
 	ws := data.NewWorkspace("ghost", "feat", "main", t.TempDir(), t.TempDir()+"/feat")
@@ -220,6 +226,7 @@ func TestSaveWorkspaceTabs_AtomicGuardCoversMissingRecordCreate(t *testing.T) {
 // guard: the store must not be touched and the sequence must NOT be marked
 // committed, so the lifecycle requeue path can retry the same capture.
 func TestSaveWorkspaceTabs_AtomicGuardRejectionSkipsSave(t *testing.T) {
+	t.Parallel()
 	svc, ws, store := newTabPersistHarness(t)
 	svc.mutationInFlightGuard = func(*data.Workspace, func()) bool { return false }
 	svc.mutationInFlight = func(*data.Workspace) bool {
@@ -256,6 +263,7 @@ func TestSaveWorkspaceTabs_AtomicGuardRejectionSkipsSave(t *testing.T) {
 // predicate-only compatibility: without an atomic guard the mutation probe
 // still suppresses the missing-record whole-create fallback.
 func TestSaveWorkspaceTabs_PredicateSkipsMissingRecordCreate(t *testing.T) {
+	t.Parallel()
 	store := data.NewWorkspaceStore(t.TempDir())
 	svc := New(nil, store, nil, t.TempDir())
 	ws := data.NewWorkspace("ghost", "feat", "main", t.TempDir(), t.TempDir()+"/feat")
@@ -276,6 +284,7 @@ func TestSaveWorkspaceTabs_PredicateSkipsMissingRecordCreate(t *testing.T) {
 // a workspace that exists only in memory gets a whole-record create, not an
 // error — Update deliberately never creates.
 func TestSaveWorkspaceTabs_CreatesMissingRecord(t *testing.T) {
+	t.Parallel()
 	store := data.NewWorkspaceStore(t.TempDir())
 	svc := New(nil, store, nil, t.TempDir())
 	ws := data.NewWorkspace("ghost", "feat", "main", t.TempDir(), t.TempDir()+"/feat")
@@ -300,6 +309,7 @@ func TestSaveWorkspaceTabs_CreatesMissingRecord(t *testing.T) {
 // is scoped per workspace ID — one workspace's high sequence must not gate
 // another's first write.
 func TestSaveWorkspaceTabs_SequencesArePerWorkspace(t *testing.T) {
+	t.Parallel()
 	svc, ws, _ := newTabPersistHarness(t)
 	other := data.NewWorkspace("other", "other", "main", ws.Repo, ws.Repo+"-other/feat")
 	if err := svc.store.Save(other); err != nil {
@@ -318,6 +328,7 @@ func TestSaveWorkspaceTabs_SequencesArePerWorkspace(t *testing.T) {
 // of the plan: the intent write is a field transaction, so fields another
 // writer committed after the caller's snapshot survive the shelve.
 func TestShelveIntent_PreservesConcurrentFieldWrites(t *testing.T) {
+	t.Parallel()
 	svc, project, ws, store := newShelveHarness(t, &testutil.FakeGitOps{
 		RemoveWorkspaceFunc: func(_, _ string) error { return nil },
 	})
@@ -349,6 +360,7 @@ func TestShelveIntent_PreservesConcurrentFieldWrites(t *testing.T) {
 // counterpart: the restore's field transaction must not revert a rename
 // that committed while the restore was in flight.
 func TestRestoreUnarchive_PreservesConcurrentFieldWrites(t *testing.T) {
+	t.Parallel()
 	svc, project, ws, store := newShelveHarness(t, &testutil.FakeGitOps{
 		AttachWorkspaceFunc: func(_, workspacePath, _ string) error {
 			return os.MkdirAll(filepath.Join(workspacePath, ".git"), 0o755)
@@ -382,6 +394,7 @@ func TestRestoreUnarchive_PreservesConcurrentFieldWrites(t *testing.T) {
 // write applies only OpenTabs to the fresh record: concurrent Env/Name edits
 // and the stored ActiveTabIndex (not tmux state) survive the commit.
 func TestSyncWorkspaceTabs_FieldwisePreservesUnownedFields(t *testing.T) {
+	t.Parallel()
 	svc, ws, store := newTabPersistHarness(t)
 
 	if err := store.SetEnv(ws.MetadataID(), map[string]string{"LIVE": "yes"}); err != nil {
@@ -425,6 +438,7 @@ func TestSyncWorkspaceTabs_FieldwisePreservesUnownedFields(t *testing.T) {
 // suppression relies on: tabs the record already holds are a no-op, so
 // wrote=false — no self-write marker may be recorded.
 func TestSyncWorkspaceTabs_NoOpReportsFalse(t *testing.T) {
+	t.Parallel()
 	svc, ws, store := newTabPersistHarness(t)
 	tabs := tabsNamed("a", "b")
 	if err := store.Update(ws.MetadataID(), func(fresh *data.Workspace) (bool, error) {
@@ -447,6 +461,7 @@ func TestSyncWorkspaceTabs_NoOpReportsFalse(t *testing.T) {
 // with no stored record gets the caller's snapshot written whole with the
 // observed tabs applied.
 func TestSyncWorkspaceTabs_MissingRecordCreates(t *testing.T) {
+	t.Parallel()
 	store := data.NewWorkspaceStore(t.TempDir())
 	svc := New(nil, store, nil, t.TempDir())
 	ws := data.NewWorkspace("feat", "feat", "main", t.TempDir(), t.TempDir()+"/feat")

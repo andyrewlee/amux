@@ -81,6 +81,7 @@ func (f *driftFixture) recordIDs() []string {
 }
 
 func TestSameStoredWorkspaceIdentity_CanonicalMatch(t *testing.T) {
+	t.Parallel()
 	f := newDriftFixture(t)
 	if err := f.store.Save(f.ws); err != nil {
 		t.Fatal(err)
@@ -92,6 +93,7 @@ func TestSameStoredWorkspaceIdentity_CanonicalMatch(t *testing.T) {
 }
 
 func TestSameStoredWorkspaceIdentity_DriftedCandidate(t *testing.T) {
+	t.Parallel()
 	f := newDriftFixture(t)
 	f.createRoot()
 	if err := f.store.Save(f.ws); err != nil {
@@ -113,6 +115,7 @@ func TestSameStoredWorkspaceIdentity_DriftedCandidate(t *testing.T) {
 }
 
 func TestSameStoredWorkspaceIdentity_NoMatchCases(t *testing.T) {
+	t.Parallel()
 	f := newDriftFixture(t)
 	if err := f.store.Save(f.ws); err != nil {
 		t.Fatal(err)
@@ -143,6 +146,7 @@ func TestSameStoredWorkspaceIdentity_NoMatchCases(t *testing.T) {
 }
 
 func TestSave_DriftKeepsSingleRecord(t *testing.T) {
+	t.Parallel()
 	f := newDriftFixture(t)
 	// Save unresolved-form key (root missing), then the root appears. ID()
 	// stays pinned to the persisted key; ComputedID drifts to the resolved
@@ -183,6 +187,7 @@ func TestSave_DriftKeepsSingleRecord(t *testing.T) {
 // vanishes and ComputedID flips to the unresolved form. The persisted key is
 // the identity, so re-saving under drift must keep exactly that record.
 func TestSave_ResolvedKeySurvivesRootRemoval(t *testing.T) {
+	t.Parallel()
 	f := newDriftFixture(t)
 	f.createRoot()
 	if err := f.store.Save(f.ws); err != nil {
@@ -205,6 +210,7 @@ func TestSave_ResolvedKeySurvivesRootRemoval(t *testing.T) {
 }
 
 func TestSave_DriftedRecord_MutationsStaySingle(t *testing.T) {
+	t.Parallel()
 	f := newDriftFixture(t)
 	if err := f.store.Save(f.ws); err != nil {
 		t.Fatal(err)
@@ -233,6 +239,7 @@ func TestSave_DriftedRecord_MutationsStaySingle(t *testing.T) {
 }
 
 func TestSave_GenuinelyDifferentWorkspaceLeavesRecordAlone(t *testing.T) {
+	t.Parallel()
 	f := newDriftFixture(t)
 	if err := f.store.Save(f.ws); err != nil {
 		t.Fatal(err)
@@ -251,6 +258,7 @@ func TestSave_GenuinelyDifferentWorkspaceLeavesRecordAlone(t *testing.T) {
 // Save there is no store key, so ID() is the path-derived hash — the same
 // value ComputedID reports. After Save, ID() freezes at the minted key.
 func TestID_UnsavedWorkspaceUsesComputedForm(t *testing.T) {
+	t.Parallel()
 	f := newDriftFixture(t)
 	if f.ws.ID() != f.ws.ComputedID() {
 		t.Fatal("unsaved workspace ID() must equal ComputedID()")

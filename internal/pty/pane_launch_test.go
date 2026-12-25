@@ -107,16 +107,16 @@ func TestPaneLaunchViewerDeliversEnv(t *testing.T) {
 	}
 
 	waitForPTYTestSession(t, sessionName, opts)
+	var lastEnv string
 	deadline := time.Now().Add(ptyTestTimeout)
 	for time.Now().Before(deadline) {
 		raw, _ := os.ReadFile(outFile)
-		if s := string(raw); s != "" {
-			if !strings.Contains(s, "WORKSPACE_ROOT="+ws.Root) {
-				t.Fatal("pane env missing WORKSPACE_ROOT")
-			}
+		// A non-empty file can still be half written, so only the deadline says
+		// the value is missing.
+		if lastEnv = string(raw); strings.Contains(lastEnv, "WORKSPACE_ROOT="+ws.Root) {
 			return
 		}
 		time.Sleep(25 * time.Millisecond)
 	}
-	t.Fatal("pane never wrote env output")
+	t.Fatalf("pane env missing WORKSPACE_ROOT; env file:\n%s", lastEnv)
 }

@@ -294,7 +294,7 @@ func TestPaneLaunchSpecFileLayout(t *testing.T) {
 		t.Skip("pane launch is unix-only")
 	}
 	stubTempRoot(t, t.TempDir())
-	p, err := Prepare("/tmp", "echo hi", nil)
+	p, err := Prepare(t.TempDir(), "echo hi", nil)
 	if err != nil {
 		t.Fatalf("Prepare: %v", err)
 	}

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/andyrewlee/amux/internal/data"
+	"github.com/andyrewlee/amux/internal/testutil"
 )
 
 // TestScriptRunnerRunSetupUntrustedDoesNotExecute proves that an untrusted
@@ -99,7 +100,7 @@ func TestScriptRunnerWsScriptsRunWithoutTrust(t *testing.T) {
 	if _, err := runner.RunScript(ws, ScriptRun); err != nil {
 		t.Fatalf("RunScript() error = %v (ws.Scripts.* must not be gated)", err)
 	}
-	if err := waitForFile(marker, 2*time.Second); err != nil {
+	if err := waitForFile(marker, testutil.FinishTimeout); err != nil {
 		t.Fatalf("user-entered ws.Scripts.Run did not execute: %v", err)
 	}
 }

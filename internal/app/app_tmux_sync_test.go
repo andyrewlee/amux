@@ -75,7 +75,7 @@ func TestHandleTmuxTabsSyncResult_SaveAndDeleteMarkAreAtomic(t *testing.T) {
 
 	select {
 	case <-store.saveStarted:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("timed out waiting for sync save to start")
 	}
 
@@ -95,13 +95,13 @@ func TestHandleTmuxTabsSyncResult_SaveAndDeleteMarkAreAtomic(t *testing.T) {
 
 	select {
 	case <-cmdDone:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("timed out waiting for sync save command to complete")
 	}
 
 	select {
 	case <-markDone:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("timed out waiting for delete mark after sync save completion")
 	}
 

@@ -13,6 +13,7 @@ import (
 // not a retry path.
 
 func TestWorkspaceCleanupSnapshot_NoStore(t *testing.T) {
+	t.Parallel()
 	svc := New(nil, nil, nil, "")
 	ws := data.NewWorkspace("ws", "feat", "main", "/repo", "/repo/.amux/ws")
 	if got := svc.WorkspaceCleanupSnapshot(ws); got != WorkspaceCleanupNone {
@@ -21,6 +22,7 @@ func TestWorkspaceCleanupSnapshot_NoStore(t *testing.T) {
 }
 
 func TestWorkspaceCleanupSnapshot_NoTombstone(t *testing.T) {
+	t.Parallel()
 	store := data.NewWorkspaceStore(t.TempDir())
 	svc := New(nil, store, nil, "")
 	ws := data.NewWorkspace("ws", "feat", "main", t.TempDir(), t.TempDir())
@@ -33,6 +35,7 @@ func TestWorkspaceCleanupSnapshot_NoTombstone(t *testing.T) {
 }
 
 func TestWorkspaceCleanupSnapshot_Interrupted(t *testing.T) {
+	t.Parallel()
 	store := data.NewWorkspaceStore(t.TempDir())
 	svc := New(nil, store, nil, "")
 	ws := data.NewWorkspace("ws", "feat", "main", t.TempDir(), t.TempDir())
@@ -53,6 +56,7 @@ func TestWorkspaceCleanupSnapshot_Interrupted(t *testing.T) {
 }
 
 func TestWorkspaceCleanupSnapshot_Pending(t *testing.T) {
+	t.Parallel()
 	store := data.NewWorkspaceStore(t.TempDir())
 	svc := New(nil, store, nil, "")
 	ws := data.NewWorkspace("ws", "feat", "main", t.TempDir(), t.TempDir())
@@ -74,6 +78,7 @@ func TestWorkspaceCleanupSnapshot_Pending(t *testing.T) {
 // while the canonical store ID differs) still surfaces — mirroring
 // finishInterruptedDelete's identity-set probe.
 func TestWorkspaceCleanupSnapshot_AliasID(t *testing.T) {
+	t.Parallel()
 	store := data.NewWorkspaceStore(t.TempDir())
 	svc := New(nil, store, nil, "")
 	ws := data.NewWorkspace("ws", "feat", "main", t.TempDir(), t.TempDir())
@@ -99,6 +104,7 @@ func TestWorkspaceCleanupSnapshot_AliasID(t *testing.T) {
 // The probe is diagnostics only — a spy store proves no mutating call is
 // ever issued, even when a tombstone exists.
 func TestWorkspaceCleanupSnapshot_NeverMutates(t *testing.T) {
+	t.Parallel()
 	var mark, clr, del, save, update int
 	store := &testutil.FakeWorkspaceStore{
 		IsDeletingFunc: func(data.WorkspaceID) bool { return true },
@@ -139,6 +145,7 @@ func TestWorkspaceCleanupSnapshot_NeverMutates(t *testing.T) {
 // signature cannot distinguish absence from failure, and None is the
 // honest low-side answer.
 func TestWorkspaceCleanupSnapshot_ProbeErrorIsNotPending(t *testing.T) {
+	t.Parallel()
 	store := &testutil.FakeWorkspaceStore{
 		IsDeletingFunc: func(data.WorkspaceID) bool { return false },
 	}

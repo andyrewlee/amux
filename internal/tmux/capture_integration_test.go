@@ -5,7 +5,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
+
+	"github.com/andyrewlee/amux/internal/testutil"
 )
 
 func TestCapturePane_ResolvesActivePaneID(t *testing.T) {
@@ -17,7 +18,7 @@ func TestCapturePane_ResolvesActivePaneID(t *testing.T) {
 	// CapturePane should succeed (may return nil if no scrollback yet). Poll
 	// until it resolves instead of guessing a fixed settle time.
 	var err error
-	if !eventually(5*time.Second, func() bool {
+	if !eventually(testutil.FinishTimeout, func() bool {
 		_, err = CapturePane("cap-resolve", opts)
 		return err == nil
 	}) {
@@ -33,7 +34,7 @@ func TestCapturePaneTail_ResolvesActivePaneID(t *testing.T) {
 
 	// Poll for the echo output rather than sleeping a fixed window.
 	var text string
-	if !eventually(5*time.Second, func() bool {
+	if !eventually(testutil.FinishTimeout, func() bool {
 		out, ok := CapturePaneTail("tail-resolve", 10, opts)
 		if ok {
 			text = out
@@ -54,7 +55,7 @@ func TestCapturePaneTail_CapturesDetachedSession(t *testing.T) {
 	createSession(t, opts, "tail-detached", "echo detached-marker; sleep 300")
 
 	var text string
-	if !eventually(5*time.Second, func() bool {
+	if !eventually(testutil.FinishTimeout, func() bool {
 		out, ok := CapturePaneTail("tail-detached", 10, opts)
 		if ok {
 			text = out
@@ -90,7 +91,7 @@ func TestCapturePaneTail_FallsBackFromDeadActivePane(t *testing.T) {
 		t.Fatalf("send-keys: %v\n%s", err, out)
 	}
 
-	if !eventually(5*time.Second, func() bool {
+	if !eventually(testutil.FinishTimeout, func() bool {
 		args := tmuxArgs(opts, "display-message", "-p", "-t", "tail-dead-active:.0", "#{pane_dead}")
 		cmd := exec.Command("tmux", args...)
 		out, err := cmd.Output()
@@ -100,7 +101,7 @@ func TestCapturePaneTail_FallsBackFromDeadActivePane(t *testing.T) {
 	}
 
 	var text string
-	if !eventually(5*time.Second, func() bool {
+	if !eventually(testutil.FinishTimeout, func() bool {
 		out, ok := CapturePaneTail("tail-dead-active", 10, opts)
 		if ok {
 			text = out
@@ -124,7 +125,7 @@ func TestSessionPaneID_ResolvesForDetachedSession(t *testing.T) {
 		paneID string
 		err    error
 	)
-	eventually(5*time.Second, func() bool {
+	eventually(testutil.FinishTimeout, func() bool {
 		paneID, err = sessionPaneID("pane-id-detached", opts)
 		return err == nil && paneID != ""
 	})
@@ -147,7 +148,7 @@ func TestCapturePane_PrefixCollisionSafety(t *testing.T) {
 	// Capture from cap-1 should only get cap-1's content, not cap-10's. Poll for
 	// the capture instead of a fixed settle wait.
 	var text string
-	if !eventually(5*time.Second, func() bool {
+	if !eventually(testutil.FinishTimeout, func() bool {
 		out, ok := CapturePaneTail("cap-1", 10, opts)
 		if ok {
 			text = out
@@ -167,7 +168,7 @@ func TestCapturePaneFullData_PreservesTrailingSpaces(t *testing.T) {
 	// Wait for the printf to land in the pane buffer — the shell spawns
 	// asynchronously after new-session returns.
 	var full []byte
-	if !eventually(5*time.Second, func() bool {
+	if !eventually(testutil.FinishTimeout, func() bool {
 		paneID, err := sessionPaneID("snapshot-trailing-spaces", opts)
 		if err != nil {
 			return false
@@ -191,7 +192,7 @@ func TestCapturePane_PreservesTrailingSpaces(t *testing.T) {
 	)
 	// Wait for the printf output to land in the pane buffer.
 	var scrollback []byte
-	if !eventually(5*time.Second, func() bool {
+	if !eventually(testutil.FinishTimeout, func() bool {
 		out, err := CapturePane("capture-trailing-spaces", opts)
 		if err != nil {
 			return false

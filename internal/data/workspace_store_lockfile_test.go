@@ -8,6 +8,7 @@ import (
 // TestWorkspaceStore_RemovesLockFileOnDelete proves the sibling <id>.lock
 // rendezvous file is cleaned up on Delete instead of leaking forever.
 func TestWorkspaceStore_RemovesLockFileOnDelete(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 
@@ -38,6 +39,7 @@ func TestWorkspaceStore_RemovesLockFileOnDelete(t *testing.T) {
 // key the identity, so the record — and its lock file — stay under the
 // minted key while the moved path is saved into it.
 func TestWorkspaceStore_RootMutationKeepsPersistedKey(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 

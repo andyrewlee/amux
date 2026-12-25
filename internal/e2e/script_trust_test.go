@@ -55,7 +55,7 @@ func startTrustSession(t *testing.T, repo string) (*PTYSession, tmux.Options, fu
 	opts := tmux.Options{ServerName: server, ConfigPath: "/dev/null"}
 	t.Cleanup(func() { killTmuxServer(t, server) })
 
-	session, cleanup, err := StartPTYSession(PTYOptions{
+	session, cleanup, err := StartPTYSession(t, PTYOptions{
 		Home: home,
 		Env:  sessionEnv(binDir, server),
 	})

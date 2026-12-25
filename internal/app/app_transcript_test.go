@@ -13,6 +13,7 @@ import (
 
 	"github.com/andyrewlee/amux/internal/config"
 	"github.com/andyrewlee/amux/internal/messages"
+	"github.com/andyrewlee/amux/internal/testutil"
 	"github.com/andyrewlee/amux/internal/ui/center"
 	"github.com/andyrewlee/amux/internal/ui/common"
 	"github.com/andyrewlee/amux/internal/vterm"
@@ -83,7 +84,7 @@ func TestHandlePrefixCopyTranscript_CopiesActiveTab(t *testing.T) {
 		if !strings.Contains(text, "transcript-marker line") {
 			t.Fatalf("clipboard text = %q, missing transcript content", text)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("clipboard write never ran")
 	}
 	toast, ok := msg.(messages.Toast)

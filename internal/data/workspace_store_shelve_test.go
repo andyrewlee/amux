@@ -8,6 +8,7 @@ import (
 )
 
 func TestWorkspaceStore_ShelvedRoundTrips(t *testing.T) {
+	t.Parallel()
 	store := NewWorkspaceStore(t.TempDir())
 	repo := t.TempDir()
 	ws := &Workspace{
@@ -27,6 +28,7 @@ func TestWorkspaceStore_ShelvedRoundTrips(t *testing.T) {
 }
 
 func TestWorkspaceStore_PruneSkipsShelved(t *testing.T) {
+	t.Parallel()
 	store := NewWorkspaceStore(t.TempDir())
 	repo := t.TempDir()
 	managed := t.TempDir()
@@ -83,6 +85,7 @@ func TestWorkspaceStore_PruneSkipsShelved(t *testing.T) {
 }
 
 func TestWorkspaceStore_DiscoveryClearsShelved(t *testing.T) {
+	t.Parallel()
 	store := NewWorkspaceStore(t.TempDir())
 	repo := t.TempDir()
 	root := t.TempDir() // worktree exists again — discovery found it
@@ -111,6 +114,7 @@ func TestWorkspaceStore_DiscoveryClearsShelved(t *testing.T) {
 // reload) and whitespace on a stored name (hand-edited files flow through
 // unvalidated).
 func TestWorkspaceStore_LoadMetadataFor_MergesShelvedAndTrimsName(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 

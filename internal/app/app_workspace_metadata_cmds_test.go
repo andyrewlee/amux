@@ -12,6 +12,7 @@ import (
 	"github.com/andyrewlee/amux/internal/app/workspacesvc"
 	"github.com/andyrewlee/amux/internal/data"
 	"github.com/andyrewlee/amux/internal/messages"
+	"github.com/andyrewlee/amux/internal/testutil"
 	"github.com/andyrewlee/amux/internal/ui/common"
 )
 
@@ -91,13 +92,7 @@ func (s *gatedProjectEnv) Set(repo string, env map[string]string) error {
 
 func waitForStoreCalls(t *testing.T, calls *atomic.Int32, want int32) {
 	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
-	for calls.Load() < want && time.Now().Before(deadline) {
-		time.Sleep(time.Millisecond)
-	}
-	if calls.Load() < want {
-		t.Fatalf("store not reached within 2s: calls=%d, want %d", calls.Load(), want)
-	}
+	testutil.WaitForAtomic(t, calls.Load, want, testutil.FinishTimeout)
 }
 
 // runAsyncWrite runs cmd off the test goroutine, proves the store parked
@@ -111,7 +106,7 @@ func runAsyncWrite(t *testing.T, cmd tea.Cmd, calls *atomic.Int32, release chan 
 	select {
 	case msg := <-done:
 		return msg
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("write cmd did not finish after gate release")
 		return nil
 	}

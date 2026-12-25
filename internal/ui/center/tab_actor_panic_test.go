@@ -51,7 +51,7 @@ func TestTabActor_PanicReleasesTabMu(t *testing.T) {
 	go func() {
 		done <- m.RunTabActor(ctx)
 	}()
-	testutil.Eventually(t, time.Second, 10*time.Millisecond, m.isTabActorReady, "actor never became ready")
+	testutil.Eventually(t, testutil.FinishTimeout, 10*time.Millisecond, m.isTabActorReady, "actor never became ready")
 
 	var panicked atomic.Bool
 	tab.testApplyHook = func() {
@@ -63,10 +63,10 @@ func TestTabActor_PanicReleasesTabMu(t *testing.T) {
 	if !m.sendTabEvent(newPanicWriteEvent(tab, wsID, []byte("boom"))) {
 		t.Fatal("panicking write event was not accepted by the actor")
 	}
-	testutil.Eventually(t, 2*time.Second, 10*time.Millisecond, panicked.Load, "apply hook never ran")
+	testutil.Eventually(t, testutil.FinishTimeout, 10*time.Millisecond, panicked.Load, "apply hook never ran")
 	// Recovery is complete only once the mutex is acquirable AND the write
 	// accounting settled (pending drained, the in-flight breadcrumb cleared).
-	testutil.Eventually(t, 2*time.Second, 10*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 10*time.Millisecond, func() bool {
 		if !tab.mu.TryLock() {
 			return false
 		}
@@ -78,7 +78,7 @@ func TestTabActor_PanicReleasesTabMu(t *testing.T) {
 	if !m.sendTabEvent(newPanicWriteEvent(tab, wsID, []byte("after-panic"))) {
 		t.Fatal("post-panic write event was not accepted")
 	}
-	testutil.Eventually(t, 2*time.Second, 10*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 10*time.Millisecond, func() bool {
 		tab.mu.Lock()
 		defer tab.mu.Unlock()
 		return strings.Contains(tab.Terminal.Render(), "after-panic")
@@ -90,7 +90,7 @@ func TestTabActor_PanicReleasesTabMu(t *testing.T) {
 		if err != nil {
 			t.Fatalf("RunTabActor() error = %v", err)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("timed out waiting for actor to stop")
 	}
 }

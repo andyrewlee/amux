@@ -41,7 +41,7 @@ func TestRunScriptLifecycleHosted(t *testing.T) {
 	opts := tmux.Options{ServerName: server, ConfigPath: "/dev/null"}
 	t.Cleanup(func() { killTmuxServer(t, server) })
 
-	session, cleanup, err := StartPTYSession(PTYOptions{
+	session, cleanup, err := StartPTYSession(t, PTYOptions{
 		Home:   home,
 		Env:    sessionEnv(binDir, server),
 		Width:  180,
@@ -152,13 +152,14 @@ func TestTmuxServerDeathDegradesGracefully(t *testing.T) {
 	home := t.TempDir()
 	writeRegistry(t, home, repo)
 	writeConfig(t, home, false)
-	binDir := writeStubAssistant(t, home, "claude")
+	const banner = "DEATH-E2E-AGENT-UP"
+	binDir := writeStubAssistantScript(t, home, "claude", "#!/bin/sh\necho "+banner+"\nsleep 1000\n")
 
 	server := fmt.Sprintf("amux-e2e-death-%d", time.Now().UnixNano())
 	opts := tmux.Options{ServerName: server, ConfigPath: "/dev/null"}
 	t.Cleanup(func() { killTmuxServer(t, server) })
 
-	session, cleanup, err := StartPTYSession(PTYOptions{
+	session, cleanup, err := StartPTYSession(t, PTYOptions{
 		Home: home,
 		Env:  sessionEnv(binDir, server),
 	})
@@ -173,7 +174,15 @@ func TestTmuxServerDeathDegradesGracefully(t *testing.T) {
 
 	// One live agent tab before the kill.
 	createAgentTab(t, session)
-	waitForAgentSessions(t, opts, persistenceTimeout)
+	// The session exists before amux's tmux client attaches to it, and only an
+	// attached client prints "[server exited]". The agent's own output on
+	// screen, with a client listed, proves the attach finished.
+	waitForUIContains(t, session, banner, persistenceTimeout)
+	agentSession := waitForAgentSessions(t, opts, persistenceTimeout)[0]
+	waitForCond(t, func() bool {
+		attached, err := tmux.SessionHasClients(agentSession, opts)
+		return err == nil && attached
+	}, persistenceTimeout, "amux never attached a client to %s", agentSession)
 
 	killTmuxServer(t, server)
 

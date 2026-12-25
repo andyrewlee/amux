@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/andyrewlee/amux/internal/testutil/testwait"
 )
 
 // The .lock files LockFile guards are flock(LOCK_EX) rendezvous files whose
@@ -113,7 +115,7 @@ func TestLockFileCrossProcessMutualExclusion(t *testing.T) {
 		// Expected: parent acquired the lock once the child released it.
 	case err := <-acqErr:
 		t.Fatalf("parent LockFile() error after child released: %v", err)
-	case <-time.After(5 * time.Second):
+	case <-time.After(testwait.FinishTimeout):
 		t.Fatal("parent never acquired the lock after the child released it: handoff is broken")
 	}
 
@@ -180,7 +182,7 @@ func (c *flockChild) waitUntilHoldsLock(t *testing.T) {
 		}
 	case err := <-readErr:
 		t.Fatalf("reading child readiness: %v", err)
-	case <-time.After(10 * time.Second):
+	case <-time.After(testwait.FinishTimeout):
 		t.Fatal("child never signaled it acquired the lock")
 	}
 }
@@ -203,7 +205,7 @@ func (c *flockChild) waitExit(t *testing.T) {
 		if err != nil {
 			t.Fatalf("child exited with error: %v", err)
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(testwait.FinishTimeout):
 		t.Fatal("child did not exit after releasing the lock")
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/andyrewlee/amux/internal/process"
+	"github.com/andyrewlee/amux/internal/testutil"
 )
 
 func TestNew_EchoCommand(t *testing.T) {
@@ -22,7 +23,7 @@ func TestNew_EchoCommand(t *testing.T) {
 	// Read output until we see "hello" or timeout
 	buf := make([]byte, 1024)
 	var output strings.Builder
-	deadline := time.After(2 * time.Second)
+	deadline := time.After(testutil.FinishTimeout)
 	for {
 		select {
 		case <-deadline:
@@ -273,7 +274,7 @@ func TestTerminal_CloseDoesNotBlockAfterForceKillTimeout(t *testing.T) {
 		if got != pid {
 			t.Fatalf("ForceKillProcess pid = %d, want %d", got, pid)
 		}
-	case <-time.After(500 * time.Millisecond):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("Close did not reach force-kill path")
 	}
 
@@ -282,7 +283,7 @@ func TestTerminal_CloseDoesNotBlockAfterForceKillTimeout(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Close() error = %v", err)
 		}
-	case <-time.After(500 * time.Millisecond):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("Close blocked after force-kill timeout")
 	}
 }
@@ -324,7 +325,7 @@ func TestTerminal_EnvPropagation(t *testing.T) {
 
 	buf := make([]byte, 4096)
 	var output strings.Builder
-	deadline := time.After(2 * time.Second)
+	deadline := time.After(testutil.FinishTimeout)
 	for {
 		select {
 		case <-deadline:
@@ -381,13 +382,13 @@ func TestTerminal_ConcurrentWriteAndClose(t *testing.T) {
 	select {
 	case <-done:
 		// success - concurrent write and close did not panic
-	case <-time.After(3 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Error("concurrent write/close timed out")
 	}
 }
 
 func TestTerminal_ConcurrentClose(t *testing.T) {
-	term, err := New("sleep 10", t.TempDir(), nil)
+	term, err := New("sleep 300", t.TempDir(), nil)
 	if err != nil {
 		t.Fatalf("New failed: %v", err)
 	}
@@ -411,7 +412,7 @@ func TestTerminal_ConcurrentClose(t *testing.T) {
 	select {
 	case <-done:
 		// success
-	case <-time.After(5 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Error("concurrent close timed out")
 	}
 }
@@ -436,7 +437,7 @@ func TestTerminal_ReadEOFAfterProcessExit(t *testing.T) {
 	defer term.Close()
 
 	buf := make([]byte, 256)
-	deadline := time.After(2 * time.Second)
+	deadline := time.After(testutil.FinishTimeout)
 	for {
 		select {
 		case <-deadline:

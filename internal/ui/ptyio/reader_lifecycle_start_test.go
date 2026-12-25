@@ -8,6 +8,8 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+
+	"github.com/andyrewlee/amux/internal/testutil"
 )
 
 // startReaderHarness wires StartReaderOptions around a scripted reader so
@@ -75,8 +77,8 @@ func (h *startReaderHarness) waitForward(t *testing.T) {
 	t.Helper()
 	select {
 	case <-h.forwardDone:
-	case <-time.After(2 * time.Second):
-		t.Fatal("Forward did not return within 2s (reader never closed msgCh)")
+	case <-time.After(testutil.FinishTimeout):
+		t.Fatal("Forward did not return (reader never closed msgCh)")
 	}
 }
 

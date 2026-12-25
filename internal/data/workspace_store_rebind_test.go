@@ -8,6 +8,7 @@ import (
 )
 
 func TestRebindRootUpdatesRecordInPlace(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	store := NewWorkspaceStore(dir)
 	repo := filepath.Join(dir, "repo")
@@ -96,6 +97,7 @@ func TestRebindRootUpdatesRecordInPlace(t *testing.T) {
 }
 
 func TestRebindRootIdempotentNoOp(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	store := NewWorkspaceStore(dir)
 	repo := filepath.Join(dir, "repo")
@@ -123,6 +125,7 @@ func TestRebindRootIdempotentNoOp(t *testing.T) {
 }
 
 func TestRebindRootRefusesBadTargets(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	store := NewWorkspaceStore(dir)
 	repo := filepath.Join(dir, "repo")
@@ -156,6 +159,7 @@ func TestRebindRootRefusesBadTargets(t *testing.T) {
 }
 
 func TestRebindRootRefusesShadowingAnotherRecord(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	store := NewWorkspaceStore(dir)
 	repo := filepath.Join(dir, "repo")
@@ -181,6 +185,7 @@ func TestRebindRootRefusesShadowingAnotherRecord(t *testing.T) {
 }
 
 func TestRebindRootRefusesCaseVariantRootCollision(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	store := NewWorkspaceStore(dir)
 	repo := filepath.Join(dir, "repo")
@@ -228,6 +233,7 @@ func TestRebindRootRefusesCaseVariantRootCollision(t *testing.T) {
 }
 
 func TestRebindRootMissingRecordFails(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	store := NewWorkspaceStore(dir)
 	if err := store.RebindRoot("nonexistent", filepath.Join(dir, "new")); err == nil {

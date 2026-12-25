@@ -35,6 +35,7 @@ func gitTestRepo(t *testing.T, dir string) {
 // resolve (drifted key) must still match the discovered worktree by
 // canonical repo+root — never flap hidden↔visible across rescans.
 func TestLoadProjectsRescanDoesNotFlapArchiveDriftedKey(t *testing.T) {
+	t.Parallel()
 	base := t.TempDir()
 	realDir := filepath.Join(base, "real")
 	repo := filepath.Join(realDir, "repo")
@@ -111,6 +112,7 @@ func TestLoadProjectsRescanDoesNotFlapArchiveDriftedKey(t *testing.T) {
 // recovery unfinished). Without the check, UpsertFromDiscovery resurrects
 // the row mid-delete.
 func TestLoadProjectsRescanSkipsTombstonedDiscovery(t *testing.T) {
+	t.Parallel()
 	base := t.TempDir()
 	repo := filepath.Join(base, "repo")
 	managed := filepath.Join(base, "managed")

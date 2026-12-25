@@ -6,6 +6,8 @@ import (
 	"os"
 	"testing"
 	"time"
+
+	"github.com/andyrewlee/amux/internal/testutil/testwait"
 )
 
 // holdStoreRead parks the first read inside a store's transaction until
@@ -38,7 +40,7 @@ func awaitDone(t *testing.T, ch <-chan struct{}, what string) {
 	t.Helper()
 	select {
 	case <-ch:
-	case <-time.After(5 * time.Second):
+	case <-time.After(testwait.FinishTimeout):
 		t.Fatalf("%s never completed after the lock was released", what)
 	}
 }
@@ -49,6 +51,7 @@ func awaitDone(t *testing.T, ch <-chan struct{}, what string) {
 // flock must park B until A's write lands, so the final file keeps both
 // repos. Without the flock B commits early and A's stale read clobbers it.
 func TestProjectEnvStore_ConcurrentSetsKeepBothUpdates(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	repoA, repoB := "/repo/a", "/repo/b"
 
@@ -91,6 +94,7 @@ func TestProjectEnvStore_ConcurrentSetsKeepBothUpdates(t *testing.T) {
 // TestProjectScriptStore_ConcurrentSetsKeepBothUpdates mirrors the env-store
 // proof for project-scripts.json.
 func TestProjectScriptStore_ConcurrentSetsKeepBothUpdates(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	repoA, repoB := "/repo/a", "/repo/b"
 
@@ -135,6 +139,7 @@ func TestProjectScriptStore_ConcurrentSetsKeepBothUpdates(t *testing.T) {
 // externally held exclusive lock (the shape a second process takes) must
 // park the writer until released.
 func TestProjectEnvStore_SetBlocksWhileLockHeld(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	store := NewProjectEnvStore(dir)
 

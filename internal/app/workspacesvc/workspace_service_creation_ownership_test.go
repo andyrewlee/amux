@@ -21,6 +21,7 @@ import (
 // readiness cases stay fake-driven so they do not wait on a filesystem that
 // always exposes .git promptly.
 func TestCreateWorkspaceRollbackBranchOwnership(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	workspacesRoot := filepath.Join(tmp, "managed")
 	repo := testutil.InitRepo(t)

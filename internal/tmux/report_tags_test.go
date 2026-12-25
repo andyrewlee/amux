@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/andyrewlee/amux/internal/agentstatus"
+	"github.com/andyrewlee/amux/internal/testutil"
 )
 
 // ---------------------------------------------------------------------------
@@ -122,7 +123,7 @@ func TestEnsureDetachedSessionInstallsWorkingTap(t *testing.T) {
 		t.Fatalf("EnsureDetachedSession: %v", err)
 	}
 
-	deadline := time.Now().Add(8 * time.Second)
+	deadline := time.Now().Add(testutil.FinishTimeout)
 	for time.Now().Before(deadline) {
 		reports, err := PaneReports(opts)
 		if err == nil {
@@ -181,7 +182,7 @@ func TestCreateDetachedSessionInstallsWorkingTap(t *testing.T) {
 		t.Fatalf("CreateDetachedSession: %v", err)
 	}
 
-	deadline := time.Now().Add(8 * time.Second)
+	deadline := time.Now().Add(testutil.FinishTimeout)
 	for time.Now().Before(deadline) {
 		reports, err := PaneReports(opts)
 		if err == nil {
@@ -258,10 +259,13 @@ func TestTapWritesToReportingPaneAfterSplit(t *testing.T) {
 	skipIfNoTmux(t)
 	opts := testServer(t)
 
-	emitter := t.TempDir() + "/emit.sh"
+	dir := t.TempDir()
+	emitter := dir + "/emit.sh"
+	splitDone := dir + "/split-done"
 	// Emit after the split below has landed, so the active pane is no
 	// longer the reporting pane when the report arrives.
-	script := "#!/bin/sh\nsleep 2\nprintf '\\033]7501;state=working:app=split-test\\007'\nsleep 30\n"
+	script := "#!/bin/sh\nwhile [ ! -f '" + splitDone + "' ]; do sleep 0.05; done\n" +
+		"printf '\\033]7501;state=working:app=split-test\\007'\nsleep 300\n"
 	if err := os.WriteFile(emitter, []byte(script), 0o755); err != nil {
 		t.Fatalf("write emitter: %v", err)
 	}
@@ -275,8 +279,11 @@ func TestTapWritesToReportingPaneAfterSplit(t *testing.T) {
 	if out, err := runTmuxCmd(splitCmd); err != nil {
 		t.Fatalf("split-window: %v (%s)", err, string(out))
 	}
+	if err := os.WriteFile(splitDone, nil, 0o600); err != nil {
+		t.Fatalf("signal emitter: %v", err)
+	}
 
-	deadline := time.Now().Add(8 * time.Second)
+	deadline := time.Now().Add(testutil.FinishTimeout)
 	for time.Now().Before(deadline) {
 		listCmd, cancelList := tmuxCommand(opts, "list-panes", "-t", "tap-split", "-F",
 			"#{pane_id}|#{@amux_reported_state}|#{pane_active}")

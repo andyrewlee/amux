@@ -35,10 +35,10 @@ func TestSidebarWriter_PanicReleasesTSMu(t *testing.T) {
 	if !m.enqueueSidebarWrite(ts, sidebarWriteReq{chunk: []byte("boom"), workspaceID: "ws", tabID: "t"}) {
 		t.Fatal("panicking request fell back")
 	}
-	testutil.Eventually(t, 2*time.Second, 10*time.Millisecond, panicked.Load, "apply hook never ran")
+	testutil.Eventually(t, testutil.FinishTimeout, 10*time.Millisecond, panicked.Load, "apply hook never ran")
 	// The recover leaves the worker looping: the mutex is acquirable again
 	// (never wedged by the panic-held lock) and the queue drains.
-	testutil.Eventually(t, 2*time.Second, 10*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 10*time.Millisecond, func() bool {
 		if !ts.mu.TryLock() {
 			return false
 		}
@@ -50,7 +50,7 @@ func TestSidebarWriter_PanicReleasesTSMu(t *testing.T) {
 	if !m.enqueueSidebarWrite(ts, sidebarWriteReq{chunk: []byte("after-panic"), workspaceID: "ws", tabID: "t"}) {
 		t.Fatal("post-panic request fell back")
 	}
-	testutil.Eventually(t, 2*time.Second, 10*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 10*time.Millisecond, func() bool {
 		return strings.Contains(renderSidebarScreen(ts), "after-panic")
 	}, "post-panic request never reached the terminal")
 	if strings.Contains(renderSidebarScreen(ts), "boom") {

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/andyrewlee/amux/internal/process"
+	"github.com/andyrewlee/amux/internal/testutil"
 )
 
 // walkCloseTable steps the compiled escalation table through events and
@@ -59,7 +60,7 @@ func TestCloseModelDifferential_NaturalExitThenClose(t *testing.T) {
 	}
 	assertCloseReaderContract(t, term, openRunning, true)
 
-	waitUntilTerminal(t, 2*time.Second, func() bool { return !term.Running() })
+	waitUntilTerminal(t, testutil.FinishTimeout, func() bool { return !term.Running() })
 	got := term.snapshotClose(phaseOpen).state()
 	if got != openExited {
 		t.Fatalf("after natural exit state = %v, want %v", got, openExited)

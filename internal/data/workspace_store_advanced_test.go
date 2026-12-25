@@ -6,9 +6,12 @@ import (
 	"runtime"
 	"testing"
 	"time"
+
+	"github.com/andyrewlee/amux/internal/testutil/testwait"
 )
 
 func TestWorkspaceStore_NormalizesRuntime(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 
@@ -36,6 +39,7 @@ func TestWorkspaceStore_NormalizesRuntime(t *testing.T) {
 }
 
 func TestWorkspaceStore_InitializesNilEnv(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 
@@ -62,6 +66,7 @@ func TestWorkspaceStore_InitializesNilEnv(t *testing.T) {
 }
 
 func TestWorkspaceStore_LoadLegacyCreatedFormat(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 
@@ -103,6 +108,7 @@ func TestWorkspaceStore_LoadLegacyCreatedFormat(t *testing.T) {
 }
 
 func TestWorkspaceStore_LoadAppliesDefaults(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 
@@ -151,6 +157,7 @@ func TestWorkspaceStore_LoadAppliesDefaults(t *testing.T) {
 }
 
 func TestWorkspaceStore_LoadAppliesConfiguredDefaultAssistant(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 	store.SetDefaultAssistant("codex")
@@ -188,6 +195,7 @@ func TestWorkspaceStore_LoadAppliesConfiguredDefaultAssistant(t *testing.T) {
 }
 
 func TestWorkspaceStore_ListByRepo_NormalizesSymlinks(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 
@@ -231,6 +239,7 @@ func TestWorkspaceStore_ListByRepo_NormalizesSymlinks(t *testing.T) {
 // archived workspaces, but ListByRepoIncludingArchived (used by the
 // load/reattach path) returns both live and archived workspaces for the repo.
 func TestWorkspaceStore_ListByRepoIncludingArchived_IncludesArchived(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 
@@ -274,6 +283,7 @@ func TestWorkspaceStore_ListByRepoIncludingArchived_IncludesArchived(t *testing.
 }
 
 func TestWorkspaceStore_LoadRejectsInvalidWorkspaceID(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 
@@ -286,6 +296,7 @@ func TestWorkspaceStore_LoadRejectsInvalidWorkspaceID(t *testing.T) {
 }
 
 func TestWorkspaceStore_DeleteWaitsForWorkspaceLock(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("windows lock implementation is best-effort")
 	}
@@ -325,7 +336,7 @@ func TestWorkspaceStore_DeleteWaitsForWorkspaceLock(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Delete() error = %v", err)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(testwait.FinishTimeout):
 		t.Fatal("Delete() did not complete after lock release")
 	}
 
@@ -335,6 +346,7 @@ func TestWorkspaceStore_DeleteWaitsForWorkspaceLock(t *testing.T) {
 }
 
 func TestWorkspaceStore_DeleteRejectsInvalidWorkspaceID(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 	marker := filepath.Join(root, "marker.txt")
@@ -358,6 +370,7 @@ func TestWorkspaceStore_DeleteRejectsInvalidWorkspaceID(t *testing.T) {
 // contract: one ListAll round serves every repo filter with results identical
 // to the per-repo path for a mixed store (live + archived + other-repo).
 func TestWorkspaceStore_ListAll_ByRepoMatchesListByRepo(t *testing.T) {
+	t.Parallel()
 	store := NewWorkspaceStore(t.TempDir())
 	repo := "/home/user/repo"
 	other := "/home/user/other"
@@ -410,6 +423,7 @@ func TestWorkspaceStore_ListAll_ByRepoMatchesListByRepo(t *testing.T) {
 // permissive direction (concurrent runs) must never be reached through an
 // unknown value.
 func TestWorkspaceStore_LoadNormalizesUnknownScriptMode(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 

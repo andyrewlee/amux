@@ -7,6 +7,7 @@ import (
 )
 
 func TestNormalizePath_ReResolvesAfterPathCreated(t *testing.T) {
+	t.Parallel()
 	base := t.TempDir()
 	realRoot := filepath.Join(base, "real")
 	if err := os.MkdirAll(realRoot, 0o755); err != nil {
@@ -42,6 +43,7 @@ func TestNormalizePath_ReResolvesAfterPathCreated(t *testing.T) {
 }
 
 func TestNormalizePath_ReResolvesAfterSymlinkRetarget(t *testing.T) {
+	t.Parallel()
 	base := t.TempDir()
 
 	realA := filepath.Join(base, "real-a")
@@ -94,6 +96,7 @@ func TestNormalizePath_ReResolvesAfterSymlinkRetarget(t *testing.T) {
 // it compares equal to its absolute spelling; NormalizePath must NOT do this
 // (identity hashes stay CWD-independent).
 func TestCanonicalPath_AbsolutizesRelativeInput(t *testing.T) {
+	t.Parallel()
 	rel := filepath.Join("tmp", "canonicalpath-rel-probe")
 	abs, err := filepath.Abs(rel)
 	if err != nil {
@@ -116,6 +119,7 @@ func TestCanonicalPath_AbsolutizesRelativeInput(t *testing.T) {
 // any spelling of "." return "" rather than resolving to the process CWD —
 // a "." input must never match CWD in lookup comparisons.
 func TestCanonicalPath_EmptyAndDotYieldEmpty(t *testing.T) {
+	t.Parallel()
 	for _, in := range []string{"", "  ", ".", " . ", "./"} {
 		if got := CanonicalPath(in); got != "" {
 			t.Fatalf("CanonicalPath(%q) = %q, want empty", in, got)
@@ -127,6 +131,7 @@ func TestCanonicalPath_EmptyAndDotYieldEmpty(t *testing.T) {
 // fallback policy: an unresolvable (nonexistent) absolute path returns the
 // cleaned absolute form, not "" and not an error.
 func TestCanonicalPath_NonexistentTailFallsBackCleaned(t *testing.T) {
+	t.Parallel()
 	missing := filepath.Join(t.TempDir(), "no-such-dir", "leaf")
 	got := CanonicalPath(missing + "  ")
 	want := filepath.Clean(missing)
@@ -140,6 +145,7 @@ func TestCanonicalPath_NonexistentTailFallsBackCleaned(t *testing.T) {
 // spelling, so canonicalProjectPath must NOT collapse it to the target —
 // that's what CanonicalPath is for.
 func TestCanonicalProjectPath_DoesNotResolveSymlinks(t *testing.T) {
+	t.Parallel()
 	base := t.TempDir()
 	realProj := filepath.Join(base, "real-proj")
 	if err := os.MkdirAll(realProj, 0o755); err != nil {
@@ -163,6 +169,7 @@ func TestCanonicalProjectPath_DoesNotResolveSymlinks(t *testing.T) {
 }
 
 func TestPathWithin_ContractMatrix(t *testing.T) {
+	t.Parallel()
 	root := filepath.Join("repo", "ws")
 	cases := []struct {
 		name      string
@@ -198,6 +205,7 @@ func TestPathWithin_ContractMatrix(t *testing.T) {
 }
 
 func TestPathWithin_IsLexicalOnly(t *testing.T) {
+	t.Parallel()
 	// The kernel must not canonicalize: a symlinked candidate spelling stays
 	// inside its lexical root — alias expansion is the caller's contract.
 	base := t.TempDir()

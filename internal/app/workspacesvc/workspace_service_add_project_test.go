@@ -10,6 +10,7 @@ import (
 )
 
 func TestAddProjectRediscoversManagedWorktreesAfterRemoval(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 	root := t.TempDir()
 	repo := filepath.Join(root, "repo")

@@ -7,6 +7,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/andyrewlee/amux/internal/messages"
+	"github.com/andyrewlee/amux/internal/testutil"
 	"github.com/andyrewlee/amux/internal/ui/sidebar"
 )
 
@@ -15,7 +16,7 @@ import (
 func writeSidebarOutput(t *testing.T, app *App, written <-chan tea.Msg, wsID, tabID, data string) tea.Msg {
 	t.Helper()
 	app.Update(messages.SidebarPTYOutput{WorkspaceID: wsID, TabID: tabID, Data: []byte(data)})
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(testutil.FinishTimeout)
 	for time.Now().Before(deadline) {
 		app.Update(messages.SidebarPTYFlush{WorkspaceID: wsID, TabID: tabID})
 		select {

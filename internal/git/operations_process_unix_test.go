@@ -29,7 +29,7 @@ func TestGitHelperProcess(t *testing.T) {
 	}
 	pidFile := os.Getenv("AMUX_GIT_HELPER_PIDFILE")
 	spawn := func(detach bool) {
-		child := exec.Command("sleep", "30")
+		child := exec.Command("sleep", "300")
 		child.Stdout = os.Stdout
 		child.Stderr = os.Stderr
 		if detach {
@@ -49,7 +49,7 @@ func TestGitHelperProcess(t *testing.T) {
 		// Leader stays alive; the descendant inherits the output pipe and
 		// belongs to the helper's process group.
 		spawn(false)
-		time.Sleep(30 * time.Second)
+		time.Sleep(300 * time.Second)
 	case "exit-group-child":
 		// Leader exits while a same-group descendant holds the pipe.
 		spawn(false)
@@ -81,7 +81,7 @@ func helperCmd(t *testing.T, mode, pidFile string) *exec.Cmd {
 
 func readHelperPID(t *testing.T, pidFile string) int {
 	t.Helper()
-	raw := testutil.PollUntil(5*time.Second, 10*time.Millisecond, func() ([]byte, bool) {
+	raw := testutil.PollUntil(testutil.FinishTimeout, 10*time.Millisecond, func() ([]byte, bool) {
 		b, err := os.ReadFile(pidFile)
 		return b, err == nil && len(b) > 0
 	})
@@ -124,8 +124,9 @@ func TestRunGitCommandCancelTerminatesProcessGroup(t *testing.T) {
 	res := <-done
 	elapsed := time.Since(start)
 
-	// group grace (200ms) + drain bound (500ms) + generous slack.
-	if elapsed > 4*time.Second {
+	// The kill and drain budgets add up to under a second; the bound only has
+	// to sit below the helper's 300s life and above any scheduling delay.
+	if elapsed > testutil.FinishTimeout {
 		t.Fatalf("cancellation took %v, want bounded return", elapsed)
 	}
 	if !res.killed {
@@ -135,14 +136,14 @@ func TestRunGitCommandCancelTerminatesProcessGroup(t *testing.T) {
 		t.Fatalf("expected error from killed command, got nil")
 	}
 
-	waitForPIDExit(t, childPID, 5*time.Second)
+	waitForPIDExit(t, childPID, testutil.FinishTimeout)
 }
 
 func TestRunGitCommandWaitDelayBoundsDetachedDescendant(t *testing.T) {
 	pidFile := filepath.Join(t.TempDir(), "child.pid")
 	cmd := helperCmd(t, "exit-detached-child", pidFile)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
 	start := time.Now()
@@ -150,8 +151,8 @@ func TestRunGitCommandWaitDelayBoundsDetachedDescendant(t *testing.T) {
 	elapsed := time.Since(start)
 
 	// The leader exited cleanly but the detached descendant still holds the
-	// pipe: WaitDelay must abort the drain instead of waiting 30s.
-	if elapsed > 3*time.Second {
+	// pipe: WaitDelay must abort the drain instead of waiting out its 300s.
+	if elapsed > testutil.FinishTimeout {
 		t.Fatalf("lingering detached descendant blocked Wait for %v", elapsed)
 	}
 	if !errors.Is(err, exec.ErrWaitDelay) {
@@ -163,7 +164,7 @@ func TestRunGitCommandWaitDelayBoundsDetachedDescendant(t *testing.T) {
 	if err := process.ForceKillProcess(pid); err != nil {
 		t.Fatalf("cleanup kill of pid %d: %v", pid, err)
 	}
-	waitForPIDExit(t, pid, 5*time.Second)
+	waitForPIDExit(t, pid, testutil.FinishTimeout)
 }
 
 func TestRunGitCommandCancelWhileDescendantHoldsPipe(t *testing.T) {
@@ -187,16 +188,16 @@ func TestRunGitCommandCancelWhileDescendantHoldsPipe(t *testing.T) {
 	<-done
 	elapsed := time.Since(start)
 
-	if elapsed > 4*time.Second {
+	if elapsed > testutil.FinishTimeout {
 		t.Fatalf("cancellation with lingering child took %v, want bounded return", elapsed)
 	}
-	waitForPIDExit(t, childPID, 5*time.Second)
+	waitForPIDExit(t, childPID, testutil.FinishTimeout)
 }
 
 // TestRunGitCtxDeadlineTerminatesAliasDescendants drives the real git wrapper:
 // a `!` alias runs through sh, so the sleeper is a descendant of the git
 // leader. Only the group kill bounds this; the leader alone would leave the
-// sleeper holding the pipes until its natural exit (30s).
+// sleeper holding the pipes until its natural exit (300s).
 func TestRunGitCtxDeadlineTerminatesAliasDescendants(t *testing.T) {
 	skipIfNoGit(t)
 	repo := initRepo(t)
@@ -205,10 +206,10 @@ func TestRunGitCtxDeadlineTerminatesAliasDescendants(t *testing.T) {
 	defer cancel()
 
 	start := time.Now()
-	_, err := RunGitCtx(ctx, repo, "-c", "alias.hang=!sleep 30", "hang")
+	_, err := RunGitCtx(ctx, repo, "-c", "alias.hang=!sleep 300", "hang")
 	elapsed := time.Since(start)
 
-	if elapsed > 4*time.Second {
+	if elapsed > testutil.FinishTimeout {
 		t.Fatalf("RunGitCtx returned after %v, want deadline plus cleanup budget", elapsed)
 	}
 	if !errors.Is(err, context.DeadlineExceeded) {

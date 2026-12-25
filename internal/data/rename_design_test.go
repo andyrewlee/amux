@@ -33,6 +33,7 @@ func seedRenameWorkspace(t *testing.T, name string) (*WorkspaceStore, WorkspaceI
 // from Repo/Root only, so relabeling never relocates the record or touches any
 // ID-keyed tmux session / tag / worktree.
 func TestRenameWorkspaceLabelDesign_StoreIntegration(t *testing.T) {
+	t.Parallel()
 	store, id := seedRenameWorkspace(t, "old-name")
 	path := store.workspacePath(id)
 
@@ -78,6 +79,7 @@ func TestRenameWorkspaceLabelDesign_StoreIntegration(t *testing.T) {
 // validation.ValidateWorkspaceName rejects the corresponding label through the
 // store, and that a rejected rename leaves the stored record untouched.
 func TestRenameWorkspace_RejectsInvalidName(t *testing.T) {
+	t.Parallel()
 	invalid := map[string]string{
 		"empty":            "",
 		"consecutive dots": "a..b",
@@ -105,6 +107,7 @@ func TestRenameWorkspace_RejectsInvalidName(t *testing.T) {
 // TestRenameWorkspace_NoOpSameName asserts renaming to the current name is a
 // no-op that does not error.
 func TestRenameWorkspace_NoOpSameName(t *testing.T) {
+	t.Parallel()
 	store, id := seedRenameWorkspace(t, "same")
 	if err := store.Rename(id, "same"); err != nil {
 		t.Fatalf("Rename() to same name should be a no-op, got %v", err)

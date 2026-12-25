@@ -85,7 +85,7 @@ func TestSidebarWriteIntegrity(t *testing.T) {
 		}
 		select {
 		case <-entered:
-		case <-time.After(3 * time.Second):
+		case <-time.After(testutil.FinishTimeout):
 			t.Fatal("worker never reached the pre-lock pause")
 		}
 
@@ -293,7 +293,7 @@ func TestSidebarWriterEpoch(t *testing.T) {
 
 		// A completion from the current stream drains normally.
 		m.Update(SidebarTabWritten{WorkspaceID: "ws", TabID: string(tabID), clip: []byte("fresh"), epoch: 7})
-		testutil.Eventually(t, 2*time.Second, 5*time.Millisecond, func() bool {
+		testutil.Eventually(t, testutil.FinishTimeout, 5*time.Millisecond, func() bool {
 			got := copied()
 			return len(got) == 1 && got[0] == "fresh"
 		}, "current completion did not reach the clipboard drain")
@@ -311,7 +311,7 @@ func TestSidebarWriterEpoch(t *testing.T) {
 
 		copied := stubClipboard(t)
 		m.Update(SidebarTabWritten{WorkspaceID: "ws-old", TabID: string(tabID), clip: []byte("rebound"), epoch: 3})
-		testutil.Eventually(t, 2*time.Second, 5*time.Millisecond, func() bool {
+		testutil.Eventually(t, testutil.FinishTimeout, 5*time.Millisecond, func() bool {
 			got := copied()
 			return len(got) == 1 && got[0] == "rebound"
 		}, "rebound completion was not routed")
@@ -355,7 +355,7 @@ func TestSidebarWriterEpoch(t *testing.T) {
 		if !m.enqueueSidebarWrite(ts, sidebarWriteReq{chunk: []byte("live"), workspaceID: "ws", tabID: "t"}) {
 			t.Fatal("post-cycling enqueue fell back")
 		}
-		testutil.Eventually(t, 2*time.Second, 5*time.Millisecond, func() bool {
+		testutil.Eventually(t, testutil.FinishTimeout, 5*time.Millisecond, func() bool {
 			return strings.Contains(renderSidebarScreen(ts), "live")
 		}, "fresh stream did not deliver after stop/start cycles")
 	})
@@ -382,7 +382,7 @@ func TestSidebarWriterPendingPublication(t *testing.T) {
 		if !m.enqueueSidebarWrite(ts, sidebarWriteReq{chunk: []byte("ok\nagent(42) malloc: nano"), workspaceID: "ws", tabID: "t"}) {
 			t.Fatal("first chunk fell back")
 		}
-		testutil.Eventually(t, 2*time.Second, 5*time.Millisecond, func() bool {
+		testutil.Eventually(t, testutil.FinishTimeout, 5*time.Millisecond, func() bool {
 			return strings.Contains(renderSidebarScreen(ts), "ok")
 		}, "first chunk never applied")
 		ts.mu.Lock()
@@ -403,7 +403,7 @@ func TestSidebarWriterPendingPublication(t *testing.T) {
 		if !m.enqueueSidebarWrite(ts, sidebarWriteReq{chunk: []byte(" zone abandoned\ndone\n"), workspaceID: "ws", tabID: "t"}) {
 			t.Fatal("completing chunk fell back")
 		}
-		testutil.Eventually(t, 2*time.Second, 5*time.Millisecond, func() bool {
+		testutil.Eventually(t, testutil.FinishTimeout, 5*time.Millisecond, func() bool {
 			return strings.Contains(renderSidebarScreen(ts), "done")
 		}, "completing chunk never applied")
 		screen := renderSidebarScreen(ts)
@@ -417,7 +417,7 @@ func TestSidebarWriterPendingPublication(t *testing.T) {
 		if !m.enqueueSidebarWrite(ts, sidebarWriteReq{chunk: []byte("Retry(2)"), workspaceID: "ws", tabID: "t"}) {
 			t.Fatal("prompt tail fell back")
 		}
-		testutil.Eventually(t, 2*time.Second, 5*time.Millisecond, func() bool {
+		testutil.Eventually(t, testutil.FinishTimeout, 5*time.Millisecond, func() bool {
 			return strings.Contains(renderSidebarScreen(ts), "Retry(2)")
 		}, "idle-boundary release never showed the prompt tail")
 	})

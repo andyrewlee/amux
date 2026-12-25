@@ -13,6 +13,7 @@ import (
 // the callback mutates the record as committed on disk inside the lock, not
 // whatever snapshot the caller happens to hold.
 func TestWorkspaceStore_Update_CallbackSeesFreshRecord(t *testing.T) {
+	t.Parallel()
 	store := NewWorkspaceStore(t.TempDir())
 	ws := &Workspace{Name: "ws", Branch: "b", Repo: "/r", Root: "/rt"}
 	if err := store.Save(ws); err != nil {
@@ -38,6 +39,7 @@ func TestWorkspaceStore_Update_CallbackSeesFreshRecord(t *testing.T) {
 // TestWorkspaceStore_Update_NoChangeWritesNothing verifies a false changed
 // result performs no disk write — the file bytes must be identical.
 func TestWorkspaceStore_Update_NoChangeWritesNothing(t *testing.T) {
+	t.Parallel()
 	store := NewWorkspaceStore(t.TempDir())
 	ws := &Workspace{Name: "ws", Branch: "b", Repo: "/r", Root: "/rt"}
 	if err := store.Save(ws); err != nil {
@@ -69,6 +71,7 @@ func TestWorkspaceStore_Update_NoChangeWritesNothing(t *testing.T) {
 // TestWorkspaceStore_Update_CallbackErrorAborts verifies a callback error
 // propagates and leaves the committed record untouched.
 func TestWorkspaceStore_Update_CallbackErrorAborts(t *testing.T) {
+	t.Parallel()
 	store := NewWorkspaceStore(t.TempDir())
 	ws := &Workspace{Name: "ws", Branch: "b", Repo: "/r", Root: "/rt"}
 	if err := store.Save(ws); err != nil {
@@ -95,6 +98,7 @@ func TestWorkspaceStore_Update_CallbackErrorAborts(t *testing.T) {
 // changes Repo/Root aborts the write rather than silently remapping the
 // record.
 func TestWorkspaceStore_Update_RejectsIdentityMutation(t *testing.T) {
+	t.Parallel()
 	store := NewWorkspaceStore(t.TempDir())
 	ws := &Workspace{Name: "ws", Branch: "b", Repo: "/r", Root: "/rt"}
 	if err := store.Save(ws); err != nil {
@@ -119,6 +123,7 @@ func TestWorkspaceStore_Update_RejectsIdentityMutation(t *testing.T) {
 // TestWorkspaceStore_Update_RejectsSchemaBump verifies a callback cannot bump
 // the schema to a version this binary cannot read.
 func TestWorkspaceStore_Update_RejectsSchemaBump(t *testing.T) {
+	t.Parallel()
 	store := NewWorkspaceStore(t.TempDir())
 	ws := &Workspace{Name: "ws", Branch: "b", Repo: "/r", Root: "/rt"}
 	if err := store.Save(ws); err != nil {
@@ -137,6 +142,7 @@ func TestWorkspaceStore_Update_RejectsSchemaBump(t *testing.T) {
 // record — a workspace with no metadata gets fs.ErrNotExist, which callers
 // (e.g. the tab-persistence create fallback) branch on.
 func TestWorkspaceStore_Update_MissingRecord(t *testing.T) {
+	t.Parallel()
 	store := NewWorkspaceStore(t.TempDir())
 	ws := &Workspace{Name: "ws", Branch: "b", Repo: "/r", Root: "/rt"}
 	err := store.Update(ws.ID(), func(fresh *Workspace) (bool, error) {
@@ -156,6 +162,7 @@ func TestWorkspaceStore_Update_MissingRecord(t *testing.T) {
 // in parallel must both land — a load+Save pair loses one of them. Run under
 // -race via the package suite.
 func TestWorkspaceStore_Update_ConcurrentFieldWritesPreserveEachOther(t *testing.T) {
+	t.Parallel()
 	const rounds = 40
 	for round := 0; round < rounds; round++ {
 		store := NewWorkspaceStore(t.TempDir())
@@ -195,6 +202,7 @@ func TestWorkspaceStore_Update_ConcurrentFieldWritesPreserveEachOther(t *testing
 // migrated setters change only their own field: a stale caller snapshot can
 // no longer resurrect old Env/Scripts/tab state.
 func TestWorkspaceStore_FieldSetters_PreserveUnrelatedFields(t *testing.T) {
+	t.Parallel()
 	store := NewWorkspaceStore(t.TempDir())
 	ws := &Workspace{
 		Name:           "ws",
@@ -243,6 +251,7 @@ func TestWorkspaceStore_FieldSetters_PreserveUnrelatedFields(t *testing.T) {
 // retain the caller's map — mutating it after the call must not leak into
 // the persisted record.
 func TestWorkspaceStore_SetEnv_ClonesCallerMap(t *testing.T) {
+	t.Parallel()
 	store := NewWorkspaceStore(t.TempDir())
 	ws := &Workspace{Name: "ws", Branch: "b", Repo: "/r", Root: "/rt"}
 	if err := store.Save(ws); err != nil {
@@ -266,6 +275,7 @@ func TestWorkspaceStore_SetEnv_ClonesCallerMap(t *testing.T) {
 // TestWorkspaceStore_SetScripts_NormalizesModeAndSkipsNoop verifies the mode
 // normalization and that an unchanged write performs no file update.
 func TestWorkspaceStore_SetScripts_NormalizesModeAndSkipsNoop(t *testing.T) {
+	t.Parallel()
 	store := NewWorkspaceStore(t.TempDir())
 	ws := &Workspace{Name: "ws", Branch: "b", Repo: "/r", Root: "/rt", Scripts: ScriptsConfig{Setup: "x"}}
 	if err := store.Save(ws); err != nil {

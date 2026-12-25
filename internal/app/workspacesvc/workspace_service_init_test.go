@@ -25,6 +25,7 @@ func initTestRepo(t *testing.T, branch string) string {
 // the documented "reuse an existing branch" fallback succeeds instead of failing
 // hard. Error paths assert the adapter surfaces git failures unchanged.
 func TestDefaultGitOpsCreateWorkspace(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 
 	t.Run("creates worktree on a new branch from base", func(t *testing.T) {
@@ -99,6 +100,7 @@ func TestDefaultGitOpsCreateWorkspace(t *testing.T) {
 // the primary worktree and every added worktree are reported, and that the error
 // path surfaces when the project path is not a git repository.
 func TestDefaultGitOpsDiscoverWorkspaces(t *testing.T) {
+	t.Parallel()
 	skipIfNoGit(t)
 
 	t.Run("reports the primary worktree only for a fresh repo", func(t *testing.T) {
@@ -233,6 +235,7 @@ func (f *fakeAssistantStore) SetEnv(data.WorkspaceID, map[string]string) error {
 // nil-safe resolver: a nil receiver and a nil store both fall back to the package
 // default, while a wired store is consulted verbatim.
 func TestWorkspaceServiceResolvedDefaultAssistant(t *testing.T) {
+	t.Parallel()
 	t.Run("nil receiver falls back to default", func(t *testing.T) {
 		var svc *Service
 		if got := svc.resolvedDefaultAssistant(); got != data.DefaultAssistant {
@@ -259,6 +262,7 @@ func TestWorkspaceServiceResolvedDefaultAssistant(t *testing.T) {
 // existing inflight test leaves untouched: a nil receiver (which must report not
 // run) and a nil callback on an unguarded service (which must still report run).
 func TestWorkspaceServiceRunUnlessMutationInFlightGuards(t *testing.T) {
+	t.Parallel()
 	var nilService *Service
 	if nilService.runUnlessMutationInFlight(&data.Workspace{Root: "/r/ws"}, func() {}) {
 		t.Fatal("nil service should report the callback as not run")

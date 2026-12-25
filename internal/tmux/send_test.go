@@ -3,7 +3,8 @@ package tmux
 import (
 	"strings"
 	"testing"
-	"time"
+
+	"github.com/andyrewlee/amux/internal/testutil"
 )
 
 func TestValidSendKey(t *testing.T) {
@@ -65,7 +66,7 @@ func TestSendSessionTextAndCR(t *testing.T) {
 	if err := SendSessionText("send-echo", "hello amux", opts); err != nil {
 		t.Fatalf("SendSessionText: %v", err)
 	}
-	if !eventually(5*time.Second, func() bool {
+	if !eventually(testutil.FinishTimeout, func() bool {
 		return strings.Contains(capturePaneText(t, opts, "send-echo"), "hello amux")
 	}) {
 		t.Fatalf("literal text did not arrive: %q", capturePaneText(t, opts, "send-echo"))
@@ -73,7 +74,7 @@ func TestSendSessionTextAndCR(t *testing.T) {
 	if err := SendSessionKeys("send-echo", []string{"cr"}, opts); err != nil {
 		t.Fatalf("SendSessionKeys cr: %v", err)
 	}
-	if !eventually(5*time.Second, func() bool {
+	if !eventually(testutil.FinishTimeout, func() bool {
 		// Echo + cat's own output: the CR terminated the line, so cat
 		// read and re-printed it. (The tty's ICRNL translation means the
 		// byte reaches the reader as the line end, not a printable ^M.)
@@ -97,7 +98,7 @@ func TestSendSessionTextDashLeading(t *testing.T) {
 		if err := SendSessionText("send-dash", text, opts); err != nil {
 			t.Fatalf("SendSessionText(%q): %v", text, err)
 		}
-		if !eventually(5*time.Second, func() bool {
+		if !eventually(testutil.FinishTimeout, func() bool {
 			return strings.Contains(capturePaneText(t, opts, "send-dash"), text)
 		}) {
 			t.Fatalf("dash-leading text %q did not arrive verbatim: %q", text, capturePaneText(t, opts, "send-dash"))
@@ -149,7 +150,7 @@ func TestSendSessionTextRejectsUnknownSession(t *testing.T) {
 // program and not the spawning shell.
 func waitForPaneReady(t *testing.T, opts Options, session string) {
 	t.Helper()
-	if !eventually(5*time.Second, func() bool {
+	if !eventually(testutil.FinishTimeout, func() bool {
 		cmd, cancel := tmuxCommand(opts, "list-panes", "-t", session, "-F", "#{pane_current_command}")
 		out, err := runTmuxCmd(cmd)
 		cancel()

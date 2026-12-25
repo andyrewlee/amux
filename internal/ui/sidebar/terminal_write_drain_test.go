@@ -9,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/andyrewlee/amux/internal/messages"
+	"github.com/andyrewlee/amux/internal/testutil"
 	"github.com/andyrewlee/amux/internal/ui/ptyio"
 	"github.com/andyrewlee/amux/internal/vterm"
 )
@@ -156,7 +157,7 @@ func TestSidebarFlush_QueueFullFallbackPreservesOrder(t *testing.T) {
 	if !m.enqueueSidebarWrite(ts, sidebarWriteReq{chunk: []byte("after-fallback\r\n"), workspaceID: wsID, tabID: string(tabID)}) {
 		t.Fatal("post-fallback enqueue rejected — queue never drained")
 	}
-	deadline := time.Now().Add(3 * time.Second)
+	deadline := time.Now().Add(testutil.FinishTimeout)
 	for !strings.Contains(sidebarTranscript(ts), "after-fallback") {
 		if time.Now().After(deadline) {
 			t.Fatal("post-fallback write never applied")

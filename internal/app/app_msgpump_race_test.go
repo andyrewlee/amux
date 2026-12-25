@@ -67,7 +67,7 @@ func TestExternalMsgPumpConcurrent(t *testing.T) {
 	// Critical producers offered 1000 against a 64-deep queue mid-flood —
 	// drops are expected; what is NOT legal is dropping an accepted critical
 	// or letting the normal flood starve them all.
-	testutil.Eventually(t, 5*time.Second, 10*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 10*time.Millisecond, func() bool {
 		return atomic.LoadInt64(&deliveredCritical) == atomic.LoadInt64(&acceptedCritical)
 	}, "critical deliveries never converged: delivered=%d accepted=%d", atomic.LoadInt64(&deliveredCritical), atomic.LoadInt64(&acceptedCritical))
 	if atomic.LoadInt64(&acceptedCritical) == 0 {
@@ -76,7 +76,7 @@ func TestExternalMsgPumpConcurrent(t *testing.T) {
 
 	// With producers done the pump drains every accepted normal message —
 	// assert completeness, not a vestigial >=1 floor.
-	testutil.Eventually(t, 5*time.Second, 10*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 10*time.Millisecond, func() bool {
 		return atomic.LoadInt64(&deliveredNormal) == atomic.LoadInt64(&acceptedNormal)
 	}, "normal deliveries never converged: delivered=%d accepted=%d", atomic.LoadInt64(&deliveredNormal), atomic.LoadInt64(&acceptedNormal))
 }

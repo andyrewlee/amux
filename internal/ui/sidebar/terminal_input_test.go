@@ -12,6 +12,7 @@ import (
 	"github.com/andyrewlee/amux/internal/data"
 	"github.com/andyrewlee/amux/internal/messages"
 	appPty "github.com/andyrewlee/amux/internal/pty"
+	"github.com/andyrewlee/amux/internal/testutil"
 	"github.com/andyrewlee/amux/internal/vterm"
 )
 
@@ -52,7 +53,7 @@ func inputBoundModel(t *testing.T, send func(string) error) (*TerminalModel, *Te
 // awaitInputFailure waits for the writer's SidebarInputFailed report.
 func awaitInputFailure(t *testing.T, sink chan tea.Msg) SidebarInputFailed {
 	t.Helper()
-	deadline := time.After(5 * time.Second)
+	deadline := time.After(testutil.FinishTimeout)
 	for {
 		select {
 		case msg := <-sink:
@@ -68,7 +69,7 @@ func awaitInputFailure(t *testing.T, sink chan tea.Msg) SidebarInputFailed {
 // awaitWriterInstall waits until the lazy writer exists on the state.
 func awaitWriterInstall(t *testing.T, ts *TerminalState) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(testutil.FinishTimeout)
 	for time.Now().Before(deadline) {
 		ts.mu.Lock()
 		installed := ts.input.writer != nil
@@ -101,7 +102,7 @@ func TestSidebarInputUpdateDoesNotBlock(t *testing.T) {
 	}()
 	select {
 	case <-done:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("Update blocked inside a parked SendString — the input queue must admit without waiting on the PTY write")
 	}
 	close(release)
@@ -110,7 +111,7 @@ func TestSidebarInputUpdateDoesNotBlock(t *testing.T) {
 		if !strings.Contains(s, "payload") {
 			t.Fatalf("writer delivered %q, want the bracketed paste payload", s)
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("writer never delivered the admitted paste after the send unblocked")
 	}
 }
@@ -147,7 +148,7 @@ func TestSidebarInputQueueByteBound(t *testing.T) {
 		if !strings.Contains(toast.Message, "queue full") {
 			t.Fatalf("toast %q does not name the queue-full rejection", toast.Message)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("overflow paste produced no rejection signal")
 	}
 }
@@ -174,7 +175,7 @@ func TestSidebarInputFIFODelivery(t *testing.T) {
 	for range keys {
 		select {
 		case <-delivered:
-		case <-time.After(5 * time.Second):
+		case <-time.After(testutil.FinishTimeout):
 			t.Fatalf("writer delivered %d/%d inputs", len(got), len(keys))
 		}
 	}
@@ -296,7 +297,7 @@ func TestSidebarInputRequestCountBound(t *testing.T) {
 	m.Update(tea.PasteMsg{Content: "x"})
 	select {
 	case <-entered: // hold the first send so queued+in-flight reaches the bound
-	case <-time.After(5 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("first paste never reached send")
 	}
 	m.Update(tea.PasteMsg{Content: "x"})
@@ -315,7 +316,7 @@ func TestSidebarInputRequestCountBound(t *testing.T) {
 		if !strings.Contains(toast.Message, "queue full") {
 			t.Fatalf("toast %q does not name the queue-full rejection", toast.Message)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("overflow paste produced no rejection signal")
 	}
 }

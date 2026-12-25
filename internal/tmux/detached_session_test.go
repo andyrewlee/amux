@@ -20,7 +20,7 @@ func waitForSessionStatus(t *testing.T, sessionName string, opts Options, pred f
 		exists, alive bool
 		exitCode      int
 	}
-	got := testutil.PollUntil(10*time.Second, 25*time.Millisecond, func() (status, bool) {
+	got := testutil.PollUntil(testutil.FinishTimeout, 25*time.Millisecond, func() (status, bool) {
 		exists, alive, exitCode, err := RunSessionStatus(sessionName, opts)
 		s := status{exists: exists, alive: alive, exitCode: exitCode}
 		return s, err == nil && pred(exists, alive, exitCode)

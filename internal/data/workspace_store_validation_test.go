@@ -1,13 +1,12 @@
 package data
 
 import (
-	"os"
 	"path/filepath"
 	"testing"
-	"time"
 )
 
 func TestWorkspaceStore_SaveRejectsNilWorkspace(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 
@@ -17,6 +16,7 @@ func TestWorkspaceStore_SaveRejectsNilWorkspace(t *testing.T) {
 }
 
 func TestWorkspaceStore_SaveRejectsWorkspaceWithMissingIdentity(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 
@@ -29,6 +29,7 @@ func TestWorkspaceStore_SaveRejectsWorkspaceWithMissingIdentity(t *testing.T) {
 }
 
 func TestWorkspaceStore_LoadMetadataForRejectsNilWorkspace(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 
@@ -42,6 +43,7 @@ func TestWorkspaceStore_LoadMetadataForRejectsNilWorkspace(t *testing.T) {
 }
 
 func TestWorkspaceStore_LockFileIsOutsideWorkspaceDirectory(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := NewWorkspaceStore(root)
 	id := WorkspaceID("abc123")
@@ -55,88 +57,5 @@ func TestWorkspaceStore_LockFileIsOutsideWorkspaceDirectory(t *testing.T) {
 	}
 	if lockPath == legacyLockPath {
 		t.Fatalf("lock path should not be inside workspace directory: %s", lockPath)
-	}
-}
-
-func TestWorkspaceStore_LockWorkspaceIDsUsesDeterministicOrder(t *testing.T) {
-	root := t.TempDir()
-	store := NewWorkspaceStore(root)
-	lowID := WorkspaceID("a")
-	highID := WorkspaceID("b")
-
-	heldHigh, err := lockRegistryFile(store.workspaceLockPath(highID), false)
-	if err != nil {
-		t.Fatalf("lockRegistryFile(highID) error = %v", err)
-	}
-	defer func() {
-		unlockRegistryFile(heldHigh)
-	}()
-
-	done := make(chan error, 1)
-	go func() {
-		locks, lockErr := store.lockWorkspaceIDs(highID, lowID)
-		if lockErr != nil {
-			done <- lockErr
-			return
-		}
-		unlockRegistryFiles(locks)
-		done <- nil
-	}()
-
-	// Timing heuristic : give the high-priority
-	// lock goroutine a head start so the low-priority attempt queues behind
-	// it — flock acquisition order is not observable, so there is nothing to
-	// poll on.
-	time.Sleep(100 * time.Millisecond)
-
-	type lockResult struct {
-		file *os.File
-		err  error
-	}
-	lowAcquired := make(chan lockResult, 1)
-	go func() {
-		lowFile, lockErr := lockRegistryFile(store.workspaceLockPath(lowID), false)
-		if lockErr != nil {
-			lowAcquired <- lockResult{err: lockErr}
-			return
-		}
-		lowAcquired <- lockResult{file: lowFile}
-	}()
-
-	select {
-	case result := <-lowAcquired:
-		if result.err != nil {
-			t.Fatalf("lockRegistryFile(lowID) error = %v", result.err)
-		}
-		if result.file != nil {
-			unlockRegistryFile(result.file)
-		}
-		t.Fatalf("expected lowID lock to be held while waiting on highID")
-	case <-time.After(100 * time.Millisecond):
-		// Expected: lowID lock is already held by lockWorkspaceIDs.
-	}
-
-	unlockRegistryFile(heldHigh)
-	heldHigh = nil
-
-	select {
-	case lockErr := <-done:
-		if lockErr != nil {
-			t.Fatalf("lockWorkspaceIDs() error = %v", lockErr)
-		}
-	case <-time.After(2 * time.Second):
-		t.Fatalf("lockWorkspaceIDs() did not complete after releasing highID lock")
-	}
-
-	select {
-	case result := <-lowAcquired:
-		if result.err != nil {
-			t.Fatalf("lockRegistryFile(lowID) error = %v", result.err)
-		}
-		if result.file != nil {
-			unlockRegistryFile(result.file)
-		}
-	case <-time.After(2 * time.Second):
-		t.Fatalf("lockRegistryFile(lowID) did not complete after releasing ordered locks")
 	}
 }

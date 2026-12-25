@@ -29,7 +29,7 @@ func TestUncleanExitReattachesTmuxSessions(t *testing.T) {
 	defer killTmuxServer(t, server)
 
 	env := sessionEnv(binDir, server)
-	first, firstCleanup, err := StartPTYSession(PTYOptions{
+	first, firstCleanup, err := StartPTYSession(t, PTYOptions{
 		Home: home,
 		Env:  env,
 	})
@@ -64,7 +64,7 @@ func TestUncleanExitReattachesTmuxSessions(t *testing.T) {
 		t.Fatalf("agent sessions changed across kill: before=%v after=%v", sessionsBefore, sessionsAlive)
 	}
 
-	second, secondCleanup, err := StartPTYSession(PTYOptions{
+	second, secondCleanup, err := StartPTYSession(t, PTYOptions{
 		Home: home,
 		Env:  env,
 	})
@@ -109,7 +109,7 @@ func TestInterruptedDeleteTombstoneRecovery(t *testing.T) {
 	defer killTmuxServer(t, server)
 
 	env := sessionEnv(binDir, server)
-	session, cleanup, err := StartPTYSession(PTYOptions{
+	session, cleanup, err := StartPTYSession(t, PTYOptions{
 		Home: home,
 		Env:  env,
 	})
@@ -163,7 +163,7 @@ func TestInterruptedDeleteTombstoneRecovery(t *testing.T) {
 		t.Fatalf("seed delete tombstone: %v", err)
 	}
 
-	restart, restartCleanup, err := StartPTYSession(PTYOptions{
+	restart, restartCleanup, err := StartPTYSession(t, PTYOptions{
 		Home: home,
 		Env:  env,
 	})
@@ -175,7 +175,7 @@ func TestInterruptedDeleteTombstoneRecovery(t *testing.T) {
 	// The dashboard loads — the tombstoned row must never surface, and startup
 	// recovery must remove the metadata dir itself.
 	waitForUIContains(t, restart, filepath.Base(repo), workspaceAgentTimeout)
-	waitForUIConsistentlyAbsent(t, restart, "doomed", 2*time.Second, screenPollInterval)
+	waitForUIConsistentlyAbsent(t, restart, "doomed", testutil.FinishTimeout, screenPollInterval)
 	testutil.Eventually(t, workspaceAgentTimeout, screenPollInterval, func() bool {
 		_, statErr := os.Stat(wsMetaDir)
 		return os.IsNotExist(statErr)

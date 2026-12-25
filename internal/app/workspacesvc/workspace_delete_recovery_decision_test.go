@@ -7,12 +7,14 @@ import "testing"
 // decision-table sweep: destructive recovery requires a tombstone AND proven
 // absence, and every other combination fails safe.
 func TestDeleteRecoveryFormallyChecked(t *testing.T) {
+	t.Parallel()
 	if err := DeleteRecoveryCheck(); err != nil {
 		t.Fatalf("delete-recovery authorization failed verification: %v", err)
 	}
 }
 
 func TestDecideDeleteRecoveryFailsSafe(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		tombstone bool
 		dir       DirState

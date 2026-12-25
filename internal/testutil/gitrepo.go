@@ -56,10 +56,18 @@ func InitRepo(t gitTB) string {
 	return InitRepoWithBranch(t, "main")
 }
 
-// InitRepoWithBranch is InitRepo with a caller-chosen initial branch name.
+// InitRepoWithBranch is InitRepo with a caller-chosen initial branch name. Only
+// the first repository per branch and environment is built with git; the rest
+// are independent copies of it.
 func InitRepoWithBranch(t gitTB, branch string) string {
 	t.Helper()
 	root := t.TempDir()
+	repoTemplateFor(branch).materialize(t, root, func() { buildRepo(t, root, branch) })
+	return root
+}
+
+func buildRepo(t gitTB, root, branch string) {
+	t.Helper()
 	RunGit(t, root, "init", "-b", branch)
 	// Pin a repo-local identity so any commit in this repo succeeds — including
 	// production code paths under test (e.g. git.CommitAll) that shell out with a
@@ -73,5 +81,4 @@ func InitRepoWithBranch(t gitTB, branch string) string {
 	}
 	RunGit(t, root, "add", "README.md")
 	RunGit(t, root, "commit", "-m", "init")
-	return root
 }

@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andyrewlee/amux/internal/testutil"
 	"github.com/andyrewlee/amux/internal/ui/layout"
 )
 
@@ -83,7 +84,7 @@ func dragScrollSessionOnServer(t *testing.T, server, script, readyNeedle string,
 
 	t.Cleanup(func() { killTmuxServer(t, server) })
 
-	session, cleanup, err := StartPTYSession(PTYOptions{
+	session, cleanup, err := StartPTYSession(t, PTYOptions{
 		Home: home,
 		Env:  append(sessionEnv(binDir, server), env...),
 	})
@@ -182,7 +183,7 @@ sleep 1000
 	// requires ~27 lines of continued tick-driven scrolling. tmux 3.2a may
 	// capture a smaller replayable history window in CI, so reaching 10+ lines is
 	// enough to prove repeated edge-scroll ticks after the initial crossing.
-	waitForScrolledTo(t, session, "old-frame-30", 10, 6*time.Second)
+	waitForScrolledTo(t, session, "old-frame-30", 10, testutil.FinishTimeout)
 	_ = session.SendString(leftReleaseInput(screenX, 0))
 }
 
@@ -198,7 +199,7 @@ done
 	session, screenX, screenY, _ := dragScrollSession(t, "amux-e2e-dragstream", script, "stream-", nil)
 
 	dragAboveViewportAndHold(t, session, screenX, screenY)
-	waitForScrolledTo(t, session, "old-frame-30", 10, 6*time.Second)
+	waitForScrolledTo(t, session, "old-frame-30", 10, testutil.FinishTimeout)
 	_ = session.SendString(leftReleaseInput(screenX, 0))
 }
 
@@ -207,7 +208,7 @@ func TestDragSelectUpAutoScrollsWhileRepainting(t *testing.T) {
 	session, screenX, screenY, _ := dragScrollSession(t, "amux-e2e-dragrepaint", script, "spinner-", nil)
 
 	dragAboveViewportAndHold(t, session, screenX, screenY)
-	waitForScrolledTo(t, session, "old-frame-30", 10, 6*time.Second)
+	waitForScrolledTo(t, session, "old-frame-30", 10, testutil.FinishTimeout)
 	_ = session.SendString(leftReleaseInput(screenX, 0))
 }
 

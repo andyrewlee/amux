@@ -9,6 +9,8 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+
+	"github.com/andyrewlee/amux/internal/testutil"
 )
 
 // eventStep is one scripted Read result: the bytes and the error a single
@@ -189,19 +191,19 @@ func TestRunPTYReaderQueuedTailDeliveredBeforeStopped(t *testing.T) {
 
 	select {
 	case <-r.lastReadReached:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("reader never reached its terminal read")
 	}
 	close(release)
 
 	select {
 	case <-readerDone:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("RunPTYReader did not return after queue drain")
 	}
 	select {
 	case <-fwdDone:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("ForwardPTYMsgs did not return (msgCh not closed exactly once)")
 	}
 
@@ -267,19 +269,19 @@ func TestRunPTYReaderFlushTickUnderBackpressure(t *testing.T) {
 
 	select {
 	case <-r.lastReadReached:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("reader never reached its terminal read")
 	}
 	close(release)
 
 	select {
 	case <-readerDone:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("RunPTYReader did not return")
 	}
 	select {
 	case <-fwdDone:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("consumer did not finish")
 	}
 

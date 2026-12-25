@@ -86,7 +86,7 @@ func TestRunTabActor_SetsReadyWithoutEmittingLivenessMsgs(t *testing.T) {
 		done <- m.RunTabActor(ctx)
 	}()
 
-	testutil.Eventually(t, time.Second, 10*time.Millisecond, m.isTabActorReady, "expected actor startup to set readiness directly")
+	testutil.Eventually(t, testutil.FinishTimeout, 10*time.Millisecond, m.isTabActorReady, "expected actor startup to set readiness directly")
 
 	select {
 	case msg := <-sinkMsgs:
@@ -100,7 +100,7 @@ func TestRunTabActor_SetsReadyWithoutEmittingLivenessMsgs(t *testing.T) {
 		if err != nil {
 			t.Fatalf("RunTabActor() error = %v", err)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("timed out waiting for actor to stop")
 	}
 }
@@ -155,7 +155,7 @@ func TestRunTabActor_EmitsRedrawForActorHandledUIEvent(t *testing.T) {
 		done <- m.RunTabActor(ctx)
 	}()
 
-	testutil.Eventually(t, time.Second, 10*time.Millisecond, m.isTabActorReady, "expected actor startup to set readiness directly")
+	testutil.Eventually(t, testutil.FinishTimeout, 10*time.Millisecond, m.isTabActorReady, "expected actor startup to set readiness directly")
 
 	tab := &Tab{Terminal: vterm.New(80, 24)}
 	m.tabEvents <- tabEvent{kind: tabEventSelectionStart, tab: tab}
@@ -164,7 +164,7 @@ func TestRunTabActor_EmitsRedrawForActorHandledUIEvent(t *testing.T) {
 		if _, ok := msg.(tabActorRedraw); !ok {
 			t.Fatalf("expected redraw message, got %T", msg)
 		}
-	case <-time.After(100 * time.Millisecond):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("expected actor-handled UI event to emit redraw message")
 	}
 
@@ -180,7 +180,7 @@ func TestRunTabActor_EmitsRedrawForActorHandledUIEvent(t *testing.T) {
 		if err != nil {
 			t.Fatalf("RunTabActor() error = %v", err)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("timed out waiting for actor to stop")
 	}
 }
@@ -204,7 +204,7 @@ func TestRequestTabActorRedraw_CoalescesOutstandingSignals(t *testing.T) {
 		if _, ok := msg.(tabActorRedraw); !ok {
 			t.Fatalf("expected redraw message, got %T", msg)
 		}
-	case <-time.After(100 * time.Millisecond):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("expected coalesced redraw message")
 	}
 
@@ -222,7 +222,7 @@ func TestRequestTabActorRedraw_CoalescesOutstandingSignals(t *testing.T) {
 		if _, ok := msg.(tabActorRedraw); !ok {
 			t.Fatalf("expected redraw message after clear, got %T", msg)
 		}
-	case <-time.After(100 * time.Millisecond):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("expected redraw message after clearing pending flag")
 	}
 }
@@ -247,7 +247,7 @@ func TestRequestTabActorRedraw_MsgSinkFallbackDoesNotLatchPending(t *testing.T) 
 			if _, ok := msg.(tabActorRedraw); !ok {
 				t.Fatalf("expected redraw message, got %T", msg)
 			}
-		case <-time.After(100 * time.Millisecond):
+		case <-time.After(testutil.FinishTimeout):
 			t.Fatalf("expected redraw message %d from msgSink-only fallback", i+1)
 		}
 	}
@@ -280,7 +280,7 @@ func TestRequestTabActorRedraw_DropDoesNotLatchPending(t *testing.T) {
 		if _, ok := msg.(tabActorRedraw); !ok {
 			t.Fatalf("expected redraw message after retry, got %T", msg)
 		}
-	case <-time.After(100 * time.Millisecond):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("expected redraw retry after dropped enqueue")
 	}
 }
@@ -297,7 +297,7 @@ func TestRunTabActor_EventProcessingRefreshesHeartbeat(t *testing.T) {
 		done <- m.RunTabActor(ctx)
 	}()
 
-	testutil.Eventually(t, time.Second, 10*time.Millisecond, m.isTabActorReady, "expected actor startup to set readiness directly")
+	testutil.Eventually(t, testutil.FinishTimeout, 10*time.Millisecond, m.isTabActorReady, "expected actor startup to set readiness directly")
 
 	stale := time.Now().Add(-(tabActorStallTimeout + time.Second)).UnixNano()
 	atomic.StoreInt64(&m.tabActorHeartbeat, stale)
@@ -307,7 +307,7 @@ func TestRunTabActor_EventProcessingRefreshesHeartbeat(t *testing.T) {
 
 	m.tabEvents <- tabEvent{kind: tabEventSelectionClear, tab: &Tab{}}
 
-	testutil.Eventually(t, time.Second, 10*time.Millisecond, m.isTabActorReady, "expected processed event to refresh actor heartbeat")
+	testutil.Eventually(t, testutil.FinishTimeout, 10*time.Millisecond, m.isTabActorReady, "expected processed event to refresh actor heartbeat")
 
 	if got := atomic.LoadInt64(&m.tabActorHeartbeat); got <= stale {
 		t.Fatalf("expected processed event to advance heartbeat, got %d <= %d", got, stale)
@@ -319,7 +319,7 @@ func TestRunTabActor_EventProcessingRefreshesHeartbeat(t *testing.T) {
 		if err != nil {
 			t.Fatalf("RunTabActor() error = %v", err)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("timed out waiting for actor to stop")
 	}
 }

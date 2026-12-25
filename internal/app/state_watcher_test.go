@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/fsnotify/fsnotify"
+
+	"github.com/andyrewlee/amux/internal/testutil"
 )
 
 func TestStateWatcher_NotifiesOnWorkspaceMetadataWrite(t *testing.T) {
@@ -151,7 +153,7 @@ func TestStateWatcher_WatchMetadataDirDoesNotTrackAfterClose(t *testing.T) {
 
 	select {
 	case <-addStarted:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("timed out waiting for addWatch")
 	}
 
@@ -165,7 +167,7 @@ func TestStateWatcher_WatchMetadataDirDoesNotTrackAfterClose(t *testing.T) {
 		if err != nil {
 			t.Fatalf("watchMetadataDir: %v", err)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("timed out waiting for watchMetadataDir")
 	}
 
@@ -206,7 +208,7 @@ func TestStateWatcher_NotifiesOnRegistryWrite(t *testing.T) {
 	// Registration happens inside Run, so a write issued too early is
 	// silently missed — instead of sleeping a fixed window, rewrite until
 	// the watcher proves it observed one (writes are idempotent here).
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(testutil.FinishTimeout)
 	for time.Now().Before(deadline) {
 		if err := os.WriteFile(registryPath, []byte(`["new"]`), 0o644); err != nil {
 			t.Fatal(err)
@@ -355,7 +357,7 @@ func TestStateWatcher_RunEmitsStartupReconcile(t *testing.T) {
 		if reason != "workspaces" {
 			t.Fatalf("startup reconcile reason = %q, want %q", reason, "workspaces")
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("timed out waiting for startup reconcile")
 	}
 }

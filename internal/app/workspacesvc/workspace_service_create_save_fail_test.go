@@ -17,6 +17,7 @@ import (
 // for a workspace that no longer exists — and that the worktree and branch
 // created earlier are rolled back.
 func TestCreateWorkspace_SaveFailureRollsBackAndFails(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	workspacesRoot := filepath.Join(tmp, "managed-workspaces")
 	projectPath := filepath.Join(tmp, "repo")

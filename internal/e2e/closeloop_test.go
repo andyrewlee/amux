@@ -48,17 +48,17 @@ func writeFakeAgent(t *testing.T, home, name, logPath string) string {
 	return binDir
 }
 
-// writeFakeAgentBell is writeFakeAgent with FAKEAGENT_BELL=1 baked in — the
+// writeFakeAgentBell is writeFakeAgent with FAKEAGENT_BELL baked in — the
 // agent emits BEL after its ready banner, simulating an agent's escalation
 // signal (Claude Code rings BEL on notification events).
-func writeFakeAgentBell(t *testing.T, home, name, logPath string) string {
+func writeFakeAgentBell(t *testing.T, home, name, logPath, ringPath string) string {
 	t.Helper()
 	bin := buildFakeAgent(t)
 	binDir := filepath.Join(home, "bin")
 	if err := os.MkdirAll(binDir, 0o755); err != nil {
 		t.Fatalf("mkdir bin: %v", err)
 	}
-	launcher := fmt.Sprintf("#!/bin/sh\nFAKEAGENT_LOG=%q FAKEAGENT_BELL=1 exec %q \"$@\"\n", logPath, bin)
+	launcher := fmt.Sprintf("#!/bin/sh\nFAKEAGENT_LOG=%q FAKEAGENT_BELL=%q exec %q \"$@\"\n", logPath, ringPath, bin)
 	scriptPath := filepath.Join(binDir, name)
 	if err := os.WriteFile(scriptPath, []byte(launcher), 0o755); err != nil {
 		t.Fatalf("write fake agent launcher: %v", err)
@@ -87,7 +87,7 @@ func TestCloseLoopKeystrokeDeliveryToRawAgent(t *testing.T) {
 	server := fmt.Sprintf("amux-e2e-%d", time.Now().UnixNano())
 	defer killTmuxServer(t, server)
 
-	session, cleanup, err := StartPTYSession(PTYOptions{
+	session, cleanup, err := StartPTYSession(t, PTYOptions{
 		Home: home,
 		Env:  sessionEnv(binDir, server),
 	})

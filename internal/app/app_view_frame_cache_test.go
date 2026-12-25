@@ -8,6 +8,7 @@ import (
 
 	"github.com/andyrewlee/amux/internal/git"
 	"github.com/andyrewlee/amux/internal/messages"
+	"github.com/andyrewlee/amux/internal/testutil"
 	"github.com/andyrewlee/amux/internal/ui/center"
 	"github.com/andyrewlee/amux/internal/ui/diff"
 )
@@ -194,7 +195,7 @@ func TestFullFrameCache_KeyDriftCoalescesWithinRebuildWindow(t *testing.T) {
 		if _, ok := msg.(frameCoalesceKick); !ok {
 			t.Fatalf("expected frameCoalesceKick, got %T", msg)
 		}
-	case <-time.After(3 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("coalesced serve did not schedule the rebuild kick")
 	}
 

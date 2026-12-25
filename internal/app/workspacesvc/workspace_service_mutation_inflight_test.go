@@ -10,6 +10,7 @@ import (
 // service constructed without it — as the rescan tests do — treats every
 // workspace as not in flight) and consults the wired function when present.
 func TestWorkspaceServiceIsMutationInFlight(t *testing.T) {
+	t.Parallel()
 	var nilService *Service
 	if nilService.isMutationInFlight(&data.Workspace{Root: "/r/ws"}) {
 		t.Fatal("nil service should report not in flight")
@@ -38,6 +39,7 @@ func TestWorkspaceServiceIsMutationInFlight(t *testing.T) {
 }
 
 func TestWorkspaceServiceRunUnlessMutationInFlight(t *testing.T) {
+	t.Parallel()
 	unwired := &Service{}
 	ran := false
 	if !unwired.runUnlessMutationInFlight(&data.Workspace{Root: "/r/ws"}, func() { ran = true }) {

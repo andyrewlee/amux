@@ -144,6 +144,7 @@ func assertSnapshotFixtureRows(t *testing.T, projects []data.Project) {
 }
 
 func TestLoadProjectsShelfRowsReuseMetadataSnapshot(t *testing.T) {
+	t.Parallel()
 	repoA := testutil.InitRepo(t)
 	repoB := testutil.InitRepo(t)
 	managed := t.TempDir()
@@ -165,6 +166,7 @@ func TestLoadProjectsShelfRowsReuseMetadataSnapshot(t *testing.T) {
 }
 
 func TestLoadProjectsShelfRowsFallbackWithoutSnapshotStore(t *testing.T) {
+	t.Parallel()
 	repoA := testutil.InitRepo(t)
 	repoB := testutil.InitRepo(t)
 	managed := t.TempDir()
@@ -187,6 +189,7 @@ func TestLoadProjectsShelfRowsFallbackWithoutSnapshotStore(t *testing.T) {
 }
 
 func TestLoadProjectsShelfRowsFallbackOnSnapshotError(t *testing.T) {
+	t.Parallel()
 	repoA := testutil.InitRepo(t)
 	repoB := testutil.InitRepo(t)
 	managed := t.TempDir()
@@ -213,6 +216,7 @@ func TestLoadProjectsShelfRowsFallbackOnSnapshotError(t *testing.T) {
 }
 
 func TestLoadProjectsShelfRowsNilStore(t *testing.T) {
+	t.Parallel()
 	repoA := testutil.InitRepo(t)
 	managed := t.TempDir()
 	reg := &testutil.FakeProjectRegistry{

@@ -29,6 +29,7 @@ func seedEnvWorkspace(t *testing.T, env map[string]string) (*WorkspaceStore, Wor
 // SetEnv updates the stored Env map and a fresh Load reflects it, mirroring
 // TestRenameWorkspaceLabelDesign_StoreIntegration's shape for the Name field.
 func TestWorkspaceStoreSetEnv_PersistsAndReloads(t *testing.T) {
+	t.Parallel()
 	store, id := seedEnvWorkspace(t, map[string]string{"OLD": "value"})
 
 	newEnv := map[string]string{"API_KEY": "secret", "NODE_ENV": "production"}
@@ -59,6 +60,7 @@ func TestWorkspaceStoreSetEnv_PersistsAndReloads(t *testing.T) {
 // custom var (removing the last pair via the dialog persists as an empty
 // map, not a no-op).
 func TestWorkspaceStoreSetEnv_EmptyMapClearsEnv(t *testing.T) {
+	t.Parallel()
 	store, id := seedEnvWorkspace(t, map[string]string{"FOO": "bar"})
 
 	if err := store.SetEnv(id, map[string]string{}); err != nil {
@@ -78,6 +80,7 @@ func TestWorkspaceStoreSetEnv_EmptyMapClearsEnv(t *testing.T) {
 // TestRenameWorkspace_NoOpSameName: writing back an identical map is a
 // harmless no-op.
 func TestWorkspaceStoreSetEnv_NoOpSameMapDoesNotError(t *testing.T) {
+	t.Parallel()
 	store, id := seedEnvWorkspace(t, map[string]string{"FOO": "bar"})
 
 	if err := store.SetEnv(id, map[string]string{"FOO": "bar"}); err != nil {
@@ -97,6 +100,7 @@ func TestWorkspaceStoreSetEnv_NoOpSameMapDoesNotError(t *testing.T) {
 // load error Rename would for a workspace ID with no metadata on disk, rather
 // than silently creating a new record.
 func TestWorkspaceStoreSetEnv_UnknownIDErrors(t *testing.T) {
+	t.Parallel()
 	store := NewWorkspaceStore(t.TempDir())
 	if err := store.SetEnv(WorkspaceID("does-not-exist"), map[string]string{"A": "1"}); err == nil {
 		t.Fatal("expected an error for an unknown workspace ID")

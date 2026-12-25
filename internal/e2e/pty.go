@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -53,9 +54,22 @@ var (
 	buildPath  string
 	buildErr   error
 	buildRaced bool
+
+	raceDirSeq atomic.Int64 // numbers each session's race report directory
 )
 
-func StartPTYSession(opts PTYOptions) (*PTYSession, func(), error) {
+// sessionTB is the subset of *testing.T session cleanup reports through. An
+// interface keeps "testing" out of this non-test file.
+type sessionTB interface {
+	Helper()
+	Errorf(format string, args ...any)
+}
+
+// StartPTYSession launches the real amux binary on a PTY. The returned cleanup
+// kills it and fails t unless its exit is confirmed: a caller's t.TempDir is
+// removed right after, and an amux still writing there turns a passing test
+// into a "directory not empty" failure that blames the wrong thing.
+func StartPTYSession(t sessionTB, opts PTYOptions) (*PTYSession, func(), error) {
 	if opts.Width <= 0 {
 		opts.Width = 120
 	}
@@ -100,11 +114,15 @@ func StartPTYSession(opts PTYOptions) (*PTYSession, func(), error) {
 	// creack/pty sets Setsid=true; Setpgid here can cause EPERM on start (macOS/BSD).
 	cmd.SysProcAttr = &syscall.SysProcAttr{}
 	env := childEnv(os.Environ(), home, opts.Env)
+	var raceDir string
 	if buildRaced {
-		// halt_on_error turns a detected race into a child exit — the PTY
-		// session dies and the test fails — while the report goes to the
-		// child's stderr (the PTY) where the test's output dump shows it.
-		env = append(env, "GORACE=halt_on_error=1")
+		// halt_on_error turns a detected race into a child exit. The report
+		// goes to a file because it is longer than the screen it would
+		// otherwise scroll off; cleanup fails the test with it. Not in home: the
+		// race runtime creates missing parents of log_path at startup, so an
+		// amux helper that starts late would recreate a home being removed.
+		raceDir = filepath.Join(filepath.Dir(bin), fmt.Sprintf("races-%d", raceDirSeq.Add(1)))
+		env = append(env, "GORACE=halt_on_error=1 log_path="+filepath.Join(raceDir, "report"))
 	}
 	cmd.Env = env
 
@@ -134,23 +152,59 @@ func StartPTYSession(opts PTYOptions) (*PTYSession, func(), error) {
 	go session.waitLoop()
 
 	cleanup := func() {
+		t.Helper()
+		defer cleanupBin()
 		_ = ptmx.Close()
-		proc := cmd.Process
-		if proc != nil {
-			leaderPID := proc.Pid
-			_ = process.KillProcessGroup(leaderPID, process.KillOptions{GracePeriod: 50 * time.Millisecond})
+		killErr := process.KillProcessGroup(cmd.Process.Pid, process.KillOptions{GracePeriod: 50 * time.Millisecond})
+		if !confirmExit(t, session.procDone, killErr, exitConfirmTimeout) {
+			// The process may still be writing to its home; leave it in place.
+			return
 		}
-		select {
-		case <-session.procDone:
-		case <-time.After(250 * time.Millisecond):
+		if raceDir != "" {
+			reportRaces(t, raceDir)
 		}
 		if ownHome {
 			_ = os.RemoveAll(home)
 		}
-		cleanupBin()
 	}
 
 	return session, cleanup, nil
+}
+
+// reportRaces fails t with every race report amux left in dir. Without it a
+// race shows up as whatever the test was waiting for never happening, or not at
+// all when it comes after the last assertion.
+func reportRaces(t sessionTB, dir string) {
+	t.Helper()
+	reports, _ := filepath.Glob(filepath.Join(dir, "report.*"))
+	for _, path := range reports {
+		report, err := os.ReadFile(path)
+		if err != nil {
+			t.Errorf("read race report: %v", err)
+			continue
+		}
+		t.Errorf("amux stopped on a data race:\n%s", report)
+	}
+}
+
+// confirmExit waits for the killed process to be reaped and reports whether it
+// was, failing t on a kill error or on expiry.
+func confirmExit(t sessionTB, procDone <-chan struct{}, killErr error, timeout time.Duration) bool {
+	t.Helper()
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+	select {
+	case <-procDone:
+	case <-timer.C:
+		t.Errorf("amux still running %s after it was killed (kill error: %v)", timeout, killErr)
+		return false
+	}
+	// macOS answers EPERM for a group holding only zombies, which is what an
+	// app that quit on its own looks like until it is reaped.
+	if killErr != nil && !errors.Is(killErr, syscall.EPERM) {
+		t.Errorf("kill amux process group: %v", killErr)
+	}
+	return true
 }
 
 func (s *PTYSession) readLoop() {

@@ -42,12 +42,12 @@ func TestSidebarWriteActorOrdersChunks(t *testing.T) {
 	for i := 0; i < n; i++ {
 		select {
 		case <-results:
-		case <-time.After(3 * time.Second):
+		case <-time.After(testutil.FinishTimeout):
 			t.Fatalf("timed out waiting for write result %d", i)
 		}
 	}
 	var screen string
-	testutil.Eventually(t, 2*time.Second, 10*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 10*time.Millisecond, func() bool {
 		ts.mu.Lock()
 		screen = ts.VTerm.Render()
 		ts.mu.Unlock()
@@ -94,7 +94,7 @@ func TestSidebarWriteActorStopsOnDetach(t *testing.T) {
 	// the tab no longer points at it.
 	select {
 	case <-retired.done:
-	case <-time.After(3 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("detach did not join the retired writer")
 	}
 	ts.mu.Lock()
@@ -121,15 +121,14 @@ func TestSidebarWriteActorStopsOnDetach(t *testing.T) {
 	// (stamped with the old epoch) — skip stale results until the fresh
 	// stream's own completion arrives.
 	sawFresh := false
-	for deadline := time.Now().Add(3 * time.Second); !sawFresh && time.Now().Before(deadline); {
+	deadline := time.After(testutil.FinishTimeout)
+	for !sawFresh {
 		select {
 		case res := <-results:
 			sawFresh = res.epoch == fresh.epoch
-		case <-time.After(3 * time.Second):
+		case <-deadline:
+			t.Fatal("timed out waiting for the fresh stream's completion")
 		}
-	}
-	if !sawFresh {
-		t.Fatal("timed out waiting for the fresh stream's completion")
 	}
 	ts.mu.Lock()
 	ts.stopSidebarWriterLocked()

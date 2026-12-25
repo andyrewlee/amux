@@ -40,7 +40,7 @@ func TestShelveRestorePurgeLifecycle(t *testing.T) {
 	defer killTmuxServer(t, server)
 
 	env := sessionEnv(binDir, server)
-	session, cleanup, err := StartPTYSession(PTYOptions{
+	session, cleanup, err := StartPTYSession(t, PTYOptions{
 		Home: home,
 		Env:  env,
 	})

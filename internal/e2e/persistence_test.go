@@ -26,7 +26,7 @@ func TestTmuxPersistenceKeepsSessions(t *testing.T) {
 	defer killTmuxServer(t, server)
 
 	env := sessionEnv(binDir, server)
-	session, cleanup, err := StartPTYSession(PTYOptions{
+	session, cleanup, err := StartPTYSession(t, PTYOptions{
 		Home: home,
 		Env:  env,
 	})
@@ -50,7 +50,7 @@ func TestTmuxPersistenceKeepsSessions(t *testing.T) {
 
 	waitForSessionTypes(t, opts, map[string]bool{"agent": true, "terminal": true}, persistenceTimeout)
 
-	restart, restartCleanup, err := StartPTYSession(PTYOptions{
+	restart, restartCleanup, err := StartPTYSession(t, PTYOptions{
 		Home: home,
 		Env:  env,
 	})

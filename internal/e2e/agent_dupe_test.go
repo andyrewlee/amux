@@ -24,7 +24,7 @@ func TestWorkspaceCreateAgentsHaveDistinctSessions(t *testing.T) {
 
 	env := sessionEnv(binDir, server)
 	env = append(env, "AMUX_TMUX_SYNC_INTERVAL=1s")
-	session, cleanup, err := StartPTYSession(PTYOptions{
+	session, cleanup, err := StartPTYSession(t, PTYOptions{
 		Home: home,
 		Env:  env,
 	})
@@ -32,6 +32,11 @@ func TestWorkspaceCreateAgentsHaveDistinctSessions(t *testing.T) {
 		t.Fatalf("start session: %v", err)
 	}
 	defer cleanup()
+	defer func() {
+		if t.Failed() {
+			t.Logf("screen:\n%s\n\nlog:\n%s", session.ScreenASCII(), readLogTail(t, home))
+		}
+	}()
 
 	waitForUIContains(t, session, filepath.Base(repo), workspaceAgentTimeout)
 

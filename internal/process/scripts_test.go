@@ -185,7 +185,7 @@ func TestScriptRunnerRunScriptConfigAndWorkspaceScripts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RunScript() error = %v", err)
 	}
-	if err := waitForFile(filepath.Join(wsRoot, "run.txt"), 2*time.Second); err != nil {
+	if err := waitForFile(filepath.Join(wsRoot, "run.txt"), testutil.FinishTimeout); err != nil {
 		t.Fatalf("expected run.txt to be created: %v", err)
 	}
 
@@ -198,7 +198,7 @@ func TestScriptRunnerRunScriptConfigAndWorkspaceScripts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RunScript() workspace scripts error = %v", err)
 	}
-	if err := waitForFile(filepath.Join(wsRoot, "run-workspace.txt"), 2*time.Second); err != nil {
+	if err := waitForFile(filepath.Join(wsRoot, "run-workspace.txt"), testutil.FinishTimeout); err != nil {
 		t.Fatalf("expected run-workspace.txt to be created: %v", err)
 	}
 }
@@ -222,10 +222,11 @@ func TestScriptRunnerStop(t *testing.T) {
 	wsRoot := t.TempDir()
 
 	writeWorkspaceConfig(t, repo, `{
-  "run": "sleep 5"
+  "run": "sleep 300"
 }`)
 
 	runner := NewScriptRunner(6200, 10)
+	t.Cleanup(runner.StopAll)
 	trustRepo(t, runner, repo)
 	wt := &data.Workspace{Repo: repo, Root: wsRoot}
 
@@ -241,7 +242,7 @@ func TestScriptRunnerStop(t *testing.T) {
 		t.Fatalf("Stop() error = %v", err)
 	}
 
-	testutil.Eventually(t, 2*time.Second, 20*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 20*time.Millisecond, func() bool {
 		return !runner.IsRunning(wt)
 	}, "script did not stop in time")
 }
@@ -280,9 +281,10 @@ func TestScriptRunnerUsesNormalizedWorkspaceKey(t *testing.T) {
 	repo := t.TempDir()
 	wsRoot := t.TempDir()
 
-	writeWorkspaceConfig(t, repo, `{"run": "sleep 5"}`)
+	writeWorkspaceConfig(t, repo, `{"run": "sleep 300"}`)
 
 	runner := NewScriptRunner(6200, 10)
+	t.Cleanup(runner.StopAll)
 	trustRepo(t, runner, repo)
 	ws1 := &data.Workspace{Repo: repo, Root: wsRoot}
 
@@ -305,9 +307,10 @@ func TestScriptRunnerRunScriptNonconcurrentStopFailure(t *testing.T) {
 	repo := t.TempDir()
 	wsRoot := t.TempDir()
 
-	writeWorkspaceConfig(t, repo, `{"run": "sleep 5"}`)
+	writeWorkspaceConfig(t, repo, `{"run": "sleep 300"}`)
 
 	runner := NewScriptRunner(6200, 10)
+	t.Cleanup(runner.StopAll)
 	trustRepo(t, runner, repo)
 	ws := &data.Workspace{Repo: repo, Root: wsRoot, ScriptMode: "nonconcurrent"}
 
@@ -341,9 +344,10 @@ func TestScriptRunnerRunScriptNonconcurrentIgnoresBenignStopRace(t *testing.T) {
 	repo := t.TempDir()
 	wsRoot := t.TempDir()
 
-	writeWorkspaceConfig(t, repo, `{"run": "sleep 5"}`)
+	writeWorkspaceConfig(t, repo, `{"run": "sleep 300"}`)
 
 	runner := NewScriptRunner(6200, 10)
+	t.Cleanup(runner.StopAll)
 	trustRepo(t, runner, repo)
 	ws := &data.Workspace{Repo: repo, Root: wsRoot, ScriptMode: "nonconcurrent"}
 
@@ -401,7 +405,7 @@ func TestScriptRunnerStop_TimeoutDoesNotBlockAfterForceKill(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Stop() error = %v", err)
 		}
-	case <-time.After(500 * time.Millisecond):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("Stop() blocked after force-kill timeout")
 	}
 
@@ -424,7 +428,7 @@ func waitForFile(path string, timeout time.Duration) error {
 // a read can see "".
 func waitForContent(t *testing.T, path string) string {
 	t.Helper()
-	got := testutil.PollUntil(5*time.Second, 20*time.Millisecond, func() (string, bool) {
+	got := testutil.PollUntil(testutil.FinishTimeout, 20*time.Millisecond, func() (string, bool) {
 		raw, err := os.ReadFile(path)
 		return string(raw), err == nil && len(raw) > 0
 	})
@@ -438,7 +442,7 @@ func waitForContent(t *testing.T, path string) string {
 // workspace — RunScript returns before the goroutine registers.
 func waitForScriptRunning(t *testing.T, runner *ScriptRunner, ws *data.Workspace) {
 	t.Helper()
-	testutil.Eventually(t, 5*time.Second, 10*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 10*time.Millisecond, func() bool {
 		return runner.IsRunning(ws)
 	}, "script for %s never tracked as running", ws.Name)
 }

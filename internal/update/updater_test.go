@@ -6,6 +6,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -153,20 +155,29 @@ func TestGetPlatformAssetName(t *testing.T) {
 }
 
 func TestFindPlatformAsset(t *testing.T) {
-	release := &Release{
-		TagName: "v1.0.0",
-		Assets: []Asset{
-			{Name: "amux_1.0.0_darwin_amd64.tar.gz", BrowserDownloadURL: "https://example.com/darwin_amd64.tar.gz"},
-			{Name: "amux_1.0.0_darwin_arm64.tar.gz", BrowserDownloadURL: "https://example.com/darwin_arm64.tar.gz"},
-			{Name: "amux_1.0.0_linux_amd64.tar.gz", BrowserDownloadURL: "https://example.com/linux_amd64.tar.gz"},
-			{Name: "checksums.txt", BrowserDownloadURL: "https://example.com/checksums.txt"},
-		},
+	want := "amux_1.0.0_" + runtime.GOOS + "_" + runtime.GOARCH + ".tar.gz"
+	decoys := []Asset{
+		{Name: "amux_1.0.0_plan9_mips.tar.gz", BrowserDownloadURL: "https://example.com/plan9_mips.tar.gz"},
+		{Name: "amux_1.0.0_" + runtime.GOOS + "_mips.tar.gz", BrowserDownloadURL: "https://example.com/other_arch.tar.gz"},
+		{Name: "amux_0.9.0_" + runtime.GOOS + "_" + runtime.GOARCH + ".tar.gz", BrowserDownloadURL: "https://example.com/other_version.tar.gz"},
+		{Name: want + ".minisig", BrowserDownloadURL: "https://example.com/signature"},
+		{Name: "checksums.txt", BrowserDownloadURL: "https://example.com/checksums.txt"},
+	}
+	platform := Asset{Name: want, BrowserDownloadURL: "https://example.com/this_platform.tar.gz"}
+
+	release := &Release{TagName: "v1.0.0", Assets: append(slices.Clone(decoys), platform)}
+	got := FindPlatformAsset(release)
+	if got == nil {
+		t.Fatalf("FindPlatformAsset() = nil, want %q", want)
+	}
+	if *got != platform {
+		t.Fatalf("FindPlatformAsset() = %#v, want %#v", *got, platform)
 	}
 
-	asset := FindPlatformAsset(release)
-	// We can't know which platform this runs on, but it should find something or nil
-	// At minimum, verify it doesn't panic
-	_ = asset
+	release.Assets = decoys
+	if got := FindPlatformAsset(release); got != nil {
+		t.Fatalf("FindPlatformAsset() = %#v with no asset for this platform, want nil", got)
+	}
 }
 
 func TestFindPlatformAssetNilRelease(t *testing.T) {

@@ -7,6 +7,7 @@ import (
 )
 
 func TestRegistry_LoadSave(t *testing.T) {
+	t.Parallel()
 	// Create temp directory
 	tmpDir := t.TempDir()
 	registryPath := filepath.Join(tmpDir, "projects.json")
@@ -42,6 +43,7 @@ func TestRegistry_LoadSave(t *testing.T) {
 }
 
 func TestRegistryCreatesPrivateState(t *testing.T) {
+	t.Parallel()
 	tmpDir := t.TempDir()
 	stateDir := filepath.Join(tmpDir, "state")
 	registryPath := filepath.Join(stateDir, "projects.json")
@@ -68,6 +70,7 @@ func TestRegistryCreatesPrivateState(t *testing.T) {
 }
 
 func TestRegistry_AddProject(t *testing.T) {
+	t.Parallel()
 	tmpDir := t.TempDir()
 	registryPath := filepath.Join(tmpDir, "projects.json")
 
@@ -95,6 +98,7 @@ func TestRegistry_AddProject(t *testing.T) {
 }
 
 func TestRegistry_RemoveProject(t *testing.T) {
+	t.Parallel()
 	tmpDir := t.TempDir()
 	registryPath := filepath.Join(tmpDir, "projects.json")
 
@@ -117,6 +121,7 @@ func TestRegistry_RemoveProject(t *testing.T) {
 }
 
 func TestRegistry_SaveNormalizesAndDedupesPaths(t *testing.T) {
+	t.Parallel()
 	tmpDir := t.TempDir()
 	registryPath := filepath.Join(tmpDir, "projects.json")
 	repoReal := filepath.Join(tmpDir, "repo")
@@ -142,6 +147,7 @@ func TestRegistry_SaveNormalizesAndDedupesPaths(t *testing.T) {
 }
 
 func TestRegistry_AddProjectUsesCanonicalIdentity(t *testing.T) {
+	t.Parallel()
 	tmpDir := t.TempDir()
 	registryPath := filepath.Join(tmpDir, "projects.json")
 	repoReal := filepath.Join(tmpDir, "repo")
@@ -167,6 +173,7 @@ func TestRegistry_AddProjectUsesCanonicalIdentity(t *testing.T) {
 }
 
 func TestRegistry_RemoveProjectUsesCanonicalIdentity(t *testing.T) {
+	t.Parallel()
 	tmpDir := t.TempDir()
 	registryPath := filepath.Join(tmpDir, "projects.json")
 	repoReal := filepath.Join(tmpDir, "repo")
@@ -192,6 +199,7 @@ func TestRegistry_RemoveProjectUsesCanonicalIdentity(t *testing.T) {
 }
 
 func TestRegistry_AddProjectRejectsEmptyPath(t *testing.T) {
+	t.Parallel()
 	tmpDir := t.TempDir()
 	registryPath := filepath.Join(tmpDir, "projects.json")
 	r := NewRegistry(registryPath)
@@ -202,6 +210,7 @@ func TestRegistry_AddProjectRejectsEmptyPath(t *testing.T) {
 }
 
 func TestRegistry_RemoveProjectRejectsEmptyPath(t *testing.T) {
+	t.Parallel()
 	tmpDir := t.TempDir()
 	registryPath := filepath.Join(tmpDir, "projects.json")
 	r := NewRegistry(registryPath)
@@ -223,6 +232,7 @@ func TestRegistry_RemoveProjectRejectsEmptyPath(t *testing.T) {
 }
 
 func TestRegistry_LoadFallsBackToBackupWhenPrimaryCorruptWithoutMutatingPrimary(t *testing.T) {
+	t.Parallel()
 	tmpDir := t.TempDir()
 	registryPath := filepath.Join(tmpDir, "projects.json")
 	backupPath := registryPath + ".bak"
@@ -255,6 +265,7 @@ func TestRegistry_LoadFallsBackToBackupWhenPrimaryCorruptWithoutMutatingPrimary(
 }
 
 func TestRegistry_AddProjectDuplicateRepairsPrimaryFromBackup(t *testing.T) {
+	t.Parallel()
 	tmpDir := t.TempDir()
 	registryPath := filepath.Join(tmpDir, "projects.json")
 	backupPath := registryPath + ".bak"
@@ -290,6 +301,7 @@ func TestRegistry_AddProjectDuplicateRepairsPrimaryFromBackup(t *testing.T) {
 }
 
 func TestRegistry_RemoveProjectNoopRepairsPrimaryFromBackup(t *testing.T) {
+	t.Parallel()
 	tmpDir := t.TempDir()
 	registryPath := filepath.Join(tmpDir, "projects.json")
 	backupPath := registryPath + ".bak"

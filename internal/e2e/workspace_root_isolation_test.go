@@ -25,7 +25,7 @@ func startIsolatedFixture(t *testing.T, home, root string, extraEnv []string) (e
 	t.Cleanup(func() { killTmuxServer(t, server) })
 
 	env := append(sessionEnv(binDir, server), extraEnv...)
-	session, cleanup, err := StartPTYSession(PTYOptions{Home: home, Env: env})
+	session, cleanup, err := StartPTYSession(t, PTYOptions{Home: home, Env: env})
 	if err != nil {
 		t.Fatalf("start session: %v", err)
 	}

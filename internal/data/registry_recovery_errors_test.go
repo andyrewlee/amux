@@ -8,6 +8,7 @@ import (
 )
 
 func TestRegistry_LoadCorruptPrimaryIncludesBackupReadError(t *testing.T) {
+	t.Parallel()
 	tmpDir := t.TempDir()
 	registryPath := filepath.Join(tmpDir, "projects.json")
 	if err := os.WriteFile(registryPath, []byte("{broken"), 0o644); err != nil {
@@ -29,6 +30,7 @@ func TestRegistry_LoadCorruptPrimaryIncludesBackupReadError(t *testing.T) {
 }
 
 func TestRegistry_LoadCorruptPrimaryIncludesBackupParseError(t *testing.T) {
+	t.Parallel()
 	tmpDir := t.TempDir()
 	registryPath := filepath.Join(tmpDir, "projects.json")
 	backupPath := registryPath + ".bak"

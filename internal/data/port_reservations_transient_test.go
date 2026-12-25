@@ -9,6 +9,7 @@ import (
 )
 
 func TestTransientReservationKey_Scopes(t *testing.T) {
+	t.Parallel()
 	k1 := TransientReservationKey(111, "/repo/ws")
 	k2 := TransientReservationKey(222, "/repo/ws")
 	k3 := TransientReservationKey(111, "/repo/other")
@@ -32,6 +33,7 @@ func TestTransientReservationKey_Scopes(t *testing.T) {
 }
 
 func TestTransientReservationKey_NormalizesRoot(t *testing.T) {
+	t.Parallel()
 	// Symlink-equivalent spellings of one workspace must mint one key —
 	// the same workspace degrading in two instances shares its hold.
 	dir := t.TempDir()
@@ -47,6 +49,7 @@ func TestTransientReservationKey_NormalizesRoot(t *testing.T) {
 }
 
 func TestTransientOwnerPID_RoundTrip(t *testing.T) {
+	t.Parallel()
 	key := TransientReservationKey(4242, "/root")
 	pid, ok := transientOwnerPID(key)
 	if !ok || pid != 4242 {
@@ -136,6 +139,7 @@ func TestReserve_IdempotentReplaySkipsSweepSideEffects(t *testing.T) {
 }
 
 func TestTransientOwnerAlive_RealPIDs(t *testing.T) {
+	t.Parallel()
 	// The current process is alive; an implausibly large PID cannot exist
 	// on any supported platform.
 	if !transientOwnerAlive(os.Getpid()) {
@@ -147,6 +151,7 @@ func TestTransientOwnerAlive_RealPIDs(t *testing.T) {
 }
 
 func TestIsTransientReservationID(t *testing.T) {
+	t.Parallel()
 	if !IsTransientReservationID(TransientReservationKey(1, "/r")) {
 		t.Fatal("transient key not recognized")
 	}
@@ -161,12 +166,14 @@ func TestIsTransientReservationID(t *testing.T) {
 // exhaustive model checking: the sweep releases only a dead owner's hold, a
 // durable mint never disturbs a hold, and explicit release removes anything.
 func TestTransientHoldMachineFormallyChecked(t *testing.T) {
+	t.Parallel()
 	if err := TransientHoldCheck(); err != nil {
 		t.Fatalf("transient hold machine failed model checking: %v", err)
 	}
 }
 
 func TestClassifyTransientHold(t *testing.T) {
+	t.Parallel()
 	always := func(int) bool { return true }
 	never := func(int) bool { return false }
 	cases := []struct {
@@ -193,6 +200,7 @@ func TestClassifyTransientHold(t *testing.T) {
 // on the sweep event — the exact delete condition
 // sweepDeadTransientReservationsLocked uses.
 func TestTransientSweepDecisionTableSweep(t *testing.T) {
+	t.Parallel()
 	for _, from := range []transientHoldState{holdDurable, holdOwnerLive, holdOwnerDead, holdMalformed} {
 		next, _ := transientHoldMachine.Next(from, evtTransientSweep)
 		if (next == holdReleased) != (from == holdOwnerDead) {

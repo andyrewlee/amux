@@ -12,6 +12,7 @@ import (
 // (stand-ins for two app processes) through simultaneous reserves and
 // verifies the committed intervals are pairwise non-overlapping.
 func TestPortReservations_ConcurrentIndependentStores(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	a := newPortStore(t, home)
 	b := newPortStore(t, home)
@@ -76,6 +77,7 @@ func TestPortReservations_ConcurrentIndependentStores(t *testing.T) {
 // that finds no registry — and never saw one this process — applies the
 // injected first-adoption guard, and its refusal leaves no file behind.
 func TestPortReservations_MissingRegistryFirstAdoptionRunsGuard(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	s := newPortStore(t, home)
 	guardErr := errors.New("legacy sessions still live")
@@ -95,6 +97,7 @@ func TestPortReservations_MissingRegistryFirstAdoptionRunsGuard(t *testing.T) {
 // recreated empty — the first-adoption guard must NOT re-run, because this
 // instance's own surviving sessions make it refuse forever.
 func TestPortReservations_MidRunDeletionRecreatesWithoutGuard(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	s := newPortStore(t, home)
 	if err := s.Initialize(nil); err != nil {
@@ -131,6 +134,7 @@ func TestPortReservations_MidRunDeletionRecreatesWithoutGuard(t *testing.T) {
 // registry reads empty without initializing a file, and every reserved ID
 // round-trips with its interval.
 func TestPortReservations_SnapshotIsReadOnlyCopy(t *testing.T) {
+	t.Parallel()
 	s := newPortStore(t, t.TempDir())
 	if err := s.Initialize(nil); err != nil {
 		t.Fatalf("Initialize: %v", err)
@@ -159,6 +163,7 @@ func TestPortReservations_SnapshotIsReadOnlyCopy(t *testing.T) {
 }
 
 func TestPortReservations_SnapshotMissingRegistryReadsEmpty(t *testing.T) {
+	t.Parallel()
 	s := newPortStore(t, t.TempDir())
 	snap, err := s.Snapshot()
 	if err != nil {

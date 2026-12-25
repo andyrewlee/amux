@@ -275,7 +275,7 @@ func TestPaneLaunchDiscardRules(t *testing.T) {
 	stubTempRoot(t, t.TempDir())
 
 	t.Run("removes owned attempt", func(t *testing.T) {
-		p, err := Prepare("/tmp", "echo hi", nil)
+		p, err := Prepare(t.TempDir(), "echo hi", nil)
 		if err != nil {
 			t.Fatalf("Prepare: %v", err)
 		}
@@ -399,7 +399,7 @@ func TestPaneLaunchSubprocessStderrSanitized(t *testing.T) {
 // TestPaneLaunchSubprocessDiscard runs the discard op in a target child.
 func TestPaneLaunchSubprocessDiscard(t *testing.T) {
 	stubTempRoot(t, t.TempDir())
-	p, err := Prepare("/tmp", "echo hi", nil)
+	p, err := Prepare(t.TempDir(), "echo hi", nil)
 	if err != nil {
 		t.Fatalf("Prepare: %v", err)
 	}
@@ -415,7 +415,7 @@ func TestPaneLaunchSubprocessDiscard(t *testing.T) {
 // payload, then proves the consumer refuses it — no target five-minute wait.
 func TestPaneLaunchSubprocessExpiry(t *testing.T) {
 	stubTempRoot(t, t.TempDir())
-	p, err := Prepare("/tmp", "echo hi", nil)
+	p, err := Prepare(t.TempDir(), "echo hi", nil)
 	if err != nil {
 		t.Fatalf("Prepare: %v", err)
 	}
