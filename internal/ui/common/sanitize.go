@@ -46,6 +46,39 @@ func SanitizeDisplayText(s string, maxRunes int) string {
 	return b.String()
 }
 
+// displayTabStop is the terminal's default tab interval.
+const displayTabStop = 8
+
+// SanitizeExpandTabs is SanitizeDisplayText for text whose indentation carries
+// meaning (diff content, command output): each tab becomes spaces up to the
+// next 8-column stop, counted from the start of s in display cells. Labels use
+// SanitizeDisplayText, where a tab is only noise.
+func SanitizeExpandTabs(s string, maxRunes int) string {
+	if !strings.Contains(s, "\t") {
+		return SanitizeDisplayText(s, maxRunes)
+	}
+	// Strip escapes before splitting: a tab inside an OSC payload belongs to
+	// the sequence, and splitting there would leak the payload as text.
+	var b strings.Builder
+	column, written := 0, 0
+	for i, piece := range strings.Split(ansi.Strip(s), "\t") {
+		if i > 0 {
+			pad := max(0, min(displayTabStop-column%displayTabStop, maxRunes-written))
+			b.WriteString(strings.Repeat(" ", pad))
+			column += pad
+			written += pad
+		}
+		if written >= maxRunes {
+			break
+		}
+		piece = SanitizeDisplayText(piece, maxRunes-written)
+		b.WriteString(piece)
+		column += ansi.StringWidth(piece)
+		written += utf8.RuneCountInString(piece)
+	}
+	return b.String()
+}
+
 // sanitizeDisplayLines is the multi-line sibling of SanitizeDisplayText: it
 // splits on '\n', sanitizes each line, and rejoins — the line structure the
 // caller intends is preserved, but no line can carry escapes, control bytes,
