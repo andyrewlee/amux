@@ -210,9 +210,9 @@ func (a *App) mergeWorkspaceAsync(ws *data.Workspace, base string) tea.Cmd {
 	}
 }
 
-// handleWorkspaceMerged reports the outcome. A conflict is routed to its own
-// modal — it is a state the user has to act on, with an explicit Abort escape
-// hatch — while every other failure is a plain error report.
+// handleWorkspaceMerged reports the outcome. A conflict, or a merge that was
+// already in progress, is routed to its own modal — it is a state the user has
+// to act on, with an explicit Abort escape hatch — while every other failure is a plain error report.
 func (a *App) handleWorkspaceMerged(msg messages.WorkspaceMerged) tea.Cmd {
 	if msg.Workspace == nil {
 		return nil
@@ -222,6 +222,11 @@ func (a *App) handleWorkspaceMerged(msg messages.WorkspaceMerged) tea.Cmd {
 		var conflict *git.MergeConflictError
 		if errors.As(msg.Err, &conflict) {
 			a.showMergeConflictDialog(msg.Workspace, conflict)
+			return nil
+		}
+		var inProgress *git.MergeInProgressError
+		if errors.As(msg.Err, &inProgress) {
+			a.showMergeInProgressDialog(msg.Workspace, inProgress)
 			return nil
 		}
 		return common.ReportError(
@@ -323,6 +328,25 @@ func (a *App) showMergeConflictDialog(ws *data.Workspace, conflict *git.MergeCon
 		// Default to "No" — leaving the merge in progress is the recoverable choice,
 		// and the user may well want to resolve the conflicts in the terminal.
 		a.dialog.SetWarning("Choosing No leaves the merge in progress to resolve in the terminal.")
+		a.presentDialog(a.dialog)
+	})
+}
+
+// showMergeInProgressDialog reports that the requested merge did not start
+// because the repository is already mid-merge. It is not the conflict dialog:
+// the merge waiting there is some earlier one, possibly resolved and only
+// awaiting its commit, so the message says what an abort would destroy rather
+// than presenting it as a way out of the merge just asked for.
+func (a *App) showMergeInProgressDialog(ws *data.Workspace, inProgress *git.MergeInProgressError) {
+	a.presentWorkspaceDialog(ws, func(ws *data.Workspace, _ *data.Project) {
+		a.dlg.workspace = ws
+		a.dialog = common.NewConfirmDialog(
+			DialogMergeInProgress,
+			"Merge Already in Progress",
+			fmt.Sprintf("A merge is already in progress in %s.\nThe merge of '%s' was not started.\n\nAbort the merge in progress?",
+				common.SanitizeDisplayText(ws.Repo, 256), common.SanitizeDisplayText(inProgress.Branch, 128)),
+		)
+		a.dialog.SetWarning("Aborting discards any conflict resolution already done. Choosing No leaves that merge as it is.")
 		a.presentDialog(a.dialog)
 	})
 }

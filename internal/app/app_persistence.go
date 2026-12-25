@@ -35,9 +35,19 @@ type tabPersistSnapshot struct {
 	fallback  *data.Workspace
 }
 
+// hasTabStateToPersist reports whether the center pane manages wsID's tabs, an
+// empty set included: closing the last tab is state worth saving. For a
+// workspace whose tabs were never loaded it reads as empty too, and saving that
+// would erase the tab list on record. Both save paths must check this before
+// captureTabSnapshot, which overwrites the workspace's in-memory tabs.
+func (a *App) hasTabStateToPersist(wsID string) bool {
+	return a.center.HasWorkspaceState(wsID)
+}
+
 // captureTabSnapshot mints the next persist sequence and snapshots the
 // workspace's tab state. Must run on the Update goroutine — the sequence is
-// only meaningful if it is assigned in Update order.
+// only meaningful if it is assigned in Update order. Callers check
+// hasTabStateToPersist first.
 func (a *App) captureTabSnapshot(ws *data.Workspace, wsID string) tabPersistSnapshot {
 	tabs, activeIdx := a.center.GetTabsInfoForWorkspace(wsID)
 	ws.OpenTabs = tabs
@@ -89,10 +99,10 @@ func (a *App) persistAllWorkspacesNow() {
 			if a.isWorkspaceMutationInFlight(wsID) {
 				continue
 			}
-			snap := a.captureTabSnapshot(ws, wsID)
-			if len(snap.tabs) == 0 && !a.center.HasWorkspaceState(wsID) {
+			if !a.hasTabStateToPersist(wsID) {
 				continue
 			}
+			snap := a.captureTabSnapshot(ws, wsID)
 			// Shutdown waits behind any in-flight narrow write for this
 			// workspace — the service's per-ID lock provides that ordering —
 			// but never blocks on an unrelated workspace's write.
@@ -180,13 +190,12 @@ func (a *App) handlePersistDebounce(msg persistDebounceMsg) tea.Cmd {
 			// marker must remain so pending workspace state can still be saved.
 			continue
 		}
+		processed[wsID] = true
 		ws := a.findWorkspaceByID(wsID)
-		if ws == nil {
-			processed[wsID] = true
+		if ws == nil || !a.hasTabStateToPersist(wsID) {
 			continue
 		}
 		snapshots = append(snapshots, a.captureTabSnapshot(ws, wsID))
-		processed[wsID] = true
 	}
 	// Clear only workspaces processed above; keep in-flight delete markers dirty.
 	for wsID := range processed {

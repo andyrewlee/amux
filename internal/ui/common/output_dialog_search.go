@@ -2,6 +2,7 @@ package common
 
 import (
 	"strings"
+	"unicode/utf8"
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
@@ -20,9 +21,9 @@ type outputDialogMatch struct {
 	startRune, endRune int
 }
 
-// outputDialogMaxLineRunes bounds a single content line — generous; the
-// dialog's ~90-column width clips visually anyway.
-const outputDialogMaxLineRunes = 512
+// outputDialogMaxLineRunes bounds a single content line. Lines wrap, so this is
+// how much of a runaway line stays readable (and copyable) before the ellipsis.
+const outputDialogMaxLineRunes = 4096
 
 // updateQueryEdit is the query-field input loop: every key edits the query
 // (recomputing matches live — the selection never jumps until accept), and
@@ -134,7 +135,8 @@ func (d *OutputDialog) centerOnMatch() {
 	if d.matchIdx < 0 || d.matchIdx >= len(d.matches) {
 		return
 	}
-	d.offset = d.matches[d.matchIdx].line - d.viewCap/2
+	m := d.matches[d.matchIdx]
+	d.offset = d.rowAt(m.line, m.startRune) - d.viewCap/2
 	d.clampOffset()
 }
 
@@ -144,9 +146,9 @@ func (d *OutputDialog) centerOnMatch() {
 // sides; NewLiteralSearch maps folded match offsets back to rune spans on
 // the original line so the highlight slices render runes directly.
 func (d *OutputDialog) recomputeMatches() {
-	prevLine := -1
+	prev := outputDialogMatch{line: -1}
 	if d.matchIdx >= 0 && d.matchIdx < len(d.matches) {
-		prevLine = d.matches[d.matchIdx].line
+		prev = d.matches[d.matchIdx]
 	}
 	d.matches = d.matches[:0]
 	if d.query == "" {
@@ -159,35 +161,55 @@ func (d *OutputDialog) recomputeMatches() {
 			d.matches = append(d.matches, outputDialogMatch{line: li, startRune: span.Start, endRune: span.End})
 		}
 	}
-	d.repairMatchSelection(prevLine)
+	d.repairMatchSelection(prev)
 	d.search.Apply(d.search.RefreshEvent(len(d.matches), d.matchIdx >= 0))
 }
 
-// repairMatchSelection keeps the selection pointing at the same line after
-// a recompute when possible, else the first match at-or-after it (nearest
-// surviving match), else -1.
-func (d *OutputDialog) repairMatchSelection(prevLine int) {
+// repairMatchSelection keeps the selection on the same occurrence after a
+// recompute when possible, else on the same line, else the first match
+// at-or-after it (nearest surviving match), else -1. The occurrence matters on
+// wrapped lines: falling back to the line's first hit on every live refresh
+// would undo each n press.
+func (d *OutputDialog) repairMatchSelection(prev outputDialogMatch) {
 	if len(d.matches) == 0 {
 		d.matchIdx = -1
 		return
 	}
-	if prevLine < 0 {
+	if prev.line < 0 {
 		d.matchIdx = 0
 		return
 	}
 	for i, m := range d.matches {
-		if m.line == prevLine {
+		if m.line == prev.line && m.startRune == prev.startRune {
 			d.matchIdx = i
 			return
 		}
 	}
 	for i, m := range d.matches {
-		if m.line > prevLine {
+		if m.line == prev.line {
+			d.matchIdx = i
+			return
+		}
+	}
+	for i, m := range d.matches {
+		if m.line > prev.line {
 			d.matchIdx = i
 			return
 		}
 	}
 	d.matchIdx = -1
+}
+
+// highlightedRow renders the part of the selected match that falls on row — a
+// match can straddle a wrap point, so each row inverts only its own share.
+func highlightedRow(row outputRow, m outputDialogMatch) string {
+	if row.line != m.line {
+		return row.text
+	}
+	return highlightedLine(row.text, outputDialogMatch{
+		startRune: max(0, m.startRune-row.startRune),
+		endRune:   min(utf8.RuneCountInString(row.text), m.endRune-row.startRune),
+	})
 }
 
 // highlightedLine renders line with the selected match's rune span in

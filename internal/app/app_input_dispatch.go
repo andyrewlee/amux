@@ -127,6 +127,8 @@ func (a *App) updateTmuxMsg(msg tea.Msg, cmds *[]tea.Cmd) bool {
 		*cmds = append(*cmds, a.handlePTYWatchdogTick()...)
 	case tmuxActivityTick:
 		*cmds = append(*cmds, a.handleTmuxActivityTick(msg)...)
+	case tmuxActivityScanRequest:
+		appendCmd(cmds, a.handleTmuxActivityScanRequest(msg))
 	case tmuxActivityResult:
 		*cmds = append(*cmds, a.handleTmuxActivityResult(msg)...)
 	case tmuxAvailableResult:
@@ -163,8 +165,6 @@ func (a *App) updateWorkspaceLifecycleMsg(msg tea.Msg, cmds *[]tea.Cmd) bool {
 		*cmds = append(*cmds, a.loadProjects())
 	case messages.RescanWorkspaces:
 		*cmds = append(*cmds, a.rescanWorkspaces())
-	case messages.WorkspaceCreatedWithWarning:
-		*cmds = append(*cmds, a.handleWorkspaceCreatedWithWarning(msg)...)
 	case messages.WorkspaceCreated:
 		*cmds = append(*cmds, a.handleWorkspaceCreated(msg)...)
 	case messages.WorkspaceSetupComplete:
@@ -198,6 +198,8 @@ func (a *App) updateWorkspaceLifecycleMsg(msg tea.Msg, cmds *[]tea.Cmd) bool {
 		*cmds = append(*cmds, a.handleProjectRemoved(msg)...)
 	case messages.ProjectRenamed:
 		*cmds = append(*cmds, a.handleProjectRenamed(msg)...)
+	case projectRenameFailedMsg:
+		appendCmd(cmds, a.handleProjectRenameFailed(msg))
 	case messages.WorkspaceDeleteFailed:
 		appendCmd(cmds, a.handleWorkspaceDeleteFailed(msg))
 	case messages.ShelveWorkspace:
@@ -249,8 +251,6 @@ func (a *App) updateDialogShowMsg(msg tea.Msg, cmds *[]tea.Cmd) bool {
 		a.goHome()
 	case messages.ShowCommandsPalette:
 		appendCmd(cmds, a.openCommandsPalette())
-	case messages.ShowQuitDialog:
-		a.showQuitDialog()
 	case messages.ShowAddProjectDialog:
 		appendCmd(cmds, a.handleShowAddProjectDialog())
 	case messages.ShowCreateWorkspaceDialog:

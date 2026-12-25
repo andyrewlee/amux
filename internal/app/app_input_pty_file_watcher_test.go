@@ -1,6 +1,7 @@
 package app
 
 import (
+	"sync"
 	"testing"
 
 	"github.com/andyrewlee/amux/internal/data"
@@ -10,6 +11,7 @@ import (
 )
 
 type fileWatcherGitStatusStub struct {
+	mu               sync.Mutex // batches refresh several roots at once
 	invalidateRoots  []string
 	refreshRoots     []string
 	refreshFastRoots []string
@@ -17,6 +19,8 @@ type fileWatcherGitStatusStub struct {
 }
 
 func (s *fileWatcherGitStatusStub) GetCached(root string) *git.StatusResult {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if s.cacheByRoot == nil {
 		return nil
 	}
@@ -24,6 +28,8 @@ func (s *fileWatcherGitStatusStub) GetCached(root string) *git.StatusResult {
 }
 
 func (s *fileWatcherGitStatusStub) UpdateCache(root string, status *git.StatusResult) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if s.cacheByRoot == nil {
 		s.cacheByRoot = make(map[string]*git.StatusResult)
 	}
@@ -31,15 +37,21 @@ func (s *fileWatcherGitStatusStub) UpdateCache(root string, status *git.StatusRe
 }
 
 func (s *fileWatcherGitStatusStub) Invalidate(root string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.invalidateRoots = append(s.invalidateRoots, root)
 }
 
 func (s *fileWatcherGitStatusStub) Refresh(root string) (*git.StatusResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.refreshRoots = append(s.refreshRoots, root)
 	return &git.StatusResult{HasLineStats: true}, nil
 }
 
 func (s *fileWatcherGitStatusStub) RefreshFast(root string) (*git.StatusResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.refreshFastRoots = append(s.refreshFastRoots, root)
 	return &git.StatusResult{HasLineStats: false}, nil
 }

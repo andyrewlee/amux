@@ -206,8 +206,8 @@ func TestSidebarPaneState_SnapToLiveRequestsRedraw(t *testing.T) {
 	if !ts.VTerm.IsScrolled() {
 		t.Fatal("fixture: the wheel did not scroll")
 	}
-	if msg := mustRun(t, cmd); msg == nil {
-		t.Fatal("the view snapped to live without a message to redraw it")
+	if msg, ok := mustRun(t, cmd).(SidebarTabWritten); !ok || !msg.RequestsRedraw() {
+		t.Fatalf("the view snapped to live without a message to redraw it, got %+v", msg)
 	}
 	if ts.VTerm.IsScrolled() {
 		t.Fatal("a full-screen app must not keep a scrolled local view")

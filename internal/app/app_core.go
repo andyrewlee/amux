@@ -39,6 +39,9 @@ const (
 	DialogCommitWorkspace = "commit_workspace"
 	DialogMergeWorkspace  = "merge_workspace"
 	DialogMergeConflict   = "merge_conflict"
+	// DialogMergeInProgress reports that the requested merge never started
+	// because the repository was already mid-merge.
+	DialogMergeInProgress = "merge_in_progress"
 	DialogTrustScripts    = "trust_scripts"
 	DialogShelveWorkspace = "shelve_workspace"
 	// DialogBulkShelveWorkspace confirms shelving the dashboard's marked
@@ -114,6 +117,9 @@ type App struct {
 	// follow-up (the formally verified internal/coalesce machine). Touched
 	// only on the Update goroutine — the worker Cmds never read it.
 	gitStatusCoalesce map[string]*coalesce.Entry[gitStatusWant]
+	// sidebarGitStatusRoot is the workspace root the sidebar's current git
+	// status was recorded for; see applySidebarGitStatus.
+	sidebarGitStatusRoot string
 
 	// Limits
 	maxAttachedAgentTabs    int
@@ -221,6 +227,9 @@ type App struct {
 	// driver lives in internal/app/bulkops; its seams are wired in
 	// initBulkDriver.
 	bulk bulkops.Driver
+	// bulkTargets is the set the current batch was started with, meaningful only
+	// while bulk.Active(); see startBulk.
+	bulkTargets []bulkops.Target
 
 	// Git write-back seams. All nil in production (each falls back to the real
 	// git.* function); tests install fakes to assert the dialog→git wiring

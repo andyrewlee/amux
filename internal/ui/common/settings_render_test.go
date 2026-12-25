@@ -3,6 +3,8 @@ package common
 import (
 	"strings"
 	"testing"
+
+	"github.com/charmbracelet/x/ansi"
 )
 
 func TestSettingsRenderUpdateAvailable(t *testing.T) {
@@ -33,7 +35,9 @@ func TestSettingsRenderHomebrewHint(t *testing.T) {
 	dialog.SetUpdateHint("Installed via Homebrew - update with brew upgrade amux")
 
 	lines := dialog.renderLines()
-	joined := strings.Join(lines, "\n")
+	// The hint is wider than the dialog, so it spans rows; every word must
+	// still be there, in order.
+	joined := strings.Join(strings.Fields(ansi.Strip(strings.Join(lines, "\n"))), " ")
 	if !strings.Contains(joined, "Installed via Homebrew - update with brew upgrade amux") {
 		t.Fatalf("expected Homebrew hint to be rendered, got:\n%s", joined)
 	}
@@ -87,10 +91,9 @@ func TestSettingsDialogFrame(t *testing.T) {
 
 func TestSettingsDialogBounds(t *testing.T) {
 	// Pin the frame size so the expected geometry below stays self-checking.
-	const (
-		frameX = 6
-		frameY = 4
-	)
+	// Only the height gains a frame: Lip Gloss v2 counts border and padding
+	// inside the style's Width.
+	const frameY = 4
 
 	tests := []struct {
 		name          string
@@ -115,8 +118,8 @@ func TestSettingsDialogBounds(t *testing.T) {
 			width: 120, height: 40, contentHeight: 10,
 			// contentWidth = min(50, max(35, 100)) = 50
 			wantContentWidth: 50,
-			// w = 50+6 = 56, x = (120-56)/2 = 32
-			wantX: 32,
+			// w = 50, x = (120-50)/2 = 35
+			wantX: 35,
 			// h = 10+4 = 14, y = (40-14)/2 = 13
 			wantY: 13,
 		},
@@ -125,7 +128,7 @@ func TestSettingsDialogBounds(t *testing.T) {
 			width: 10, height: 4, contentHeight: 100,
 			// contentWidth = min(50, max(35, -10)) = 35
 			wantContentWidth: 35,
-			// w = 35+6 = 41 > 10 -> x would be negative, clamped to 0
+			// w = 35 > 10 -> x would be negative, clamped to 0
 			wantX: 0,
 			// h = 100+4 = 104 > 4 -> y would be negative, clamped to 0
 			wantY: 0,
@@ -135,8 +138,8 @@ func TestSettingsDialogBounds(t *testing.T) {
 			width: 80, height: 24, contentHeight: 0,
 			// contentWidth = min(50, max(35, 60)) = 50
 			wantContentWidth: 50,
-			// w = 56, x = (80-56)/2 = 12
-			wantX: 12,
+			// w = 50, x = (80-50)/2 = 15
+			wantX: 15,
 			// h = 0+4 = 4, y = (24-4)/2 = 10
 			wantY: 10,
 		},
@@ -144,7 +147,7 @@ func TestSettingsDialogBounds(t *testing.T) {
 			name:  "negative content height shrinks height below frame",
 			width: 80, height: 24, contentHeight: -2,
 			wantContentWidth: 50,
-			wantX:            12,
+			wantX:            15,
 			// h = -2+4 = 2, y = (24-2)/2 = 11
 			wantY: 11,
 		},
@@ -157,11 +160,11 @@ func TestSettingsDialogBounds(t *testing.T) {
 
 			x, y, w, h := dialog.dialogBounds(tt.contentHeight)
 
-			wantW := tt.wantContentWidth + frameX
+			wantW := tt.wantContentWidth
 			wantH := tt.contentHeight + frameY
 
 			if w != wantW {
-				t.Errorf("w = %d, want contentWidth+frameX = %d", w, wantW)
+				t.Errorf("w = %d, want the styled width %d", w, wantW)
 			}
 			if h != wantH {
 				t.Errorf("h = %d, want contentHeight+frameY = %d", h, wantH)
@@ -181,19 +184,19 @@ func TestSettingsDialogBounds(t *testing.T) {
 }
 
 // TestSettingsDialogBoundsConsistentWithFrame asserts the dialogBounds
-// width/height always equal the content size plus the dialogFrame size,
-// tying the two functions together as a regression guard.
+// width equals the styled width (which already includes the frame) and the
+// height equals the content rows plus the dialogFrame size.
 func TestSettingsDialogBoundsConsistentWithFrame(t *testing.T) {
 	dialog := NewSettingsDialog(ThemeAyuDark, "", "", "")
 	dialog.SetSize(100, 50)
 
-	frameX, frameY, _, _ := dialog.dialogFrame()
+	_, frameY, _, _ := dialog.dialogFrame()
 	contentWidth := dialog.dialogContentWidth()
 
 	for _, contentHeight := range []int{0, 1, 5, 25, 200} {
 		_, _, w, h := dialog.dialogBounds(contentHeight)
-		if w != contentWidth+frameX {
-			t.Errorf("contentHeight=%d: w=%d, want %d", contentHeight, w, contentWidth+frameX)
+		if w != contentWidth {
+			t.Errorf("contentHeight=%d: w=%d, want %d", contentHeight, w, contentWidth)
 		}
 		if h != contentHeight+frameY {
 			t.Errorf("contentHeight=%d: h=%d, want %d", contentHeight, h, contentHeight+frameY)

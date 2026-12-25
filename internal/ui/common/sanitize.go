@@ -1,7 +1,9 @@
 package common
 
 import (
+	"fmt"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/charmbracelet/x/ansi"
@@ -42,6 +44,65 @@ func SanitizeDisplayText(s string, maxRunes int) string {
 		}
 		b.WriteRune(r)
 		written++
+	}
+	return b.String()
+}
+
+// RevealInvisible returns s safe to render with nothing removed: a newline shows
+// as "⏎", a tab as a space, and every other rune that does not print as its code
+// point. It is for text the user is asked to approve, where SanitizeDisplayText
+// would hide what runs. A shell ends a command at a newline, and reads a
+// terminal escape sequence as ordinary characters, separators included.
+func RevealInvisible(s string) string {
+	var b strings.Builder
+	for len(s) > 0 {
+		r, size := utf8.DecodeRuneInString(s)
+		switch {
+		case r == utf8.RuneError && size == 1:
+			fmt.Fprintf(&b, "<0x%02X>", s[0])
+		case r == '\n':
+			b.WriteString("⏎")
+		case r == '\t':
+			b.WriteByte(' ')
+		case !unicode.IsPrint(r):
+			fmt.Fprintf(&b, "<%U>", r)
+		default:
+			b.WriteRune(r)
+		}
+		s = s[size:]
+	}
+	return b.String()
+}
+
+// displayTabStop is the terminal's default tab interval.
+const displayTabStop = 8
+
+// SanitizeExpandTabs is SanitizeDisplayText for text whose indentation carries
+// meaning (diff content, command output): each tab becomes spaces up to the
+// next 8-column stop, counted from the start of s in display cells. Labels use
+// SanitizeDisplayText, where a tab is only noise.
+func SanitizeExpandTabs(s string, maxRunes int) string {
+	if !strings.Contains(s, "\t") {
+		return SanitizeDisplayText(s, maxRunes)
+	}
+	// Strip escapes before splitting: a tab inside an OSC payload belongs to
+	// the sequence, and splitting there would leak the payload as text.
+	var b strings.Builder
+	column, written := 0, 0
+	for i, piece := range strings.Split(ansi.Strip(s), "\t") {
+		if i > 0 {
+			pad := max(0, min(displayTabStop-column%displayTabStop, maxRunes-written))
+			b.WriteString(strings.Repeat(" ", pad))
+			column += pad
+			written += pad
+		}
+		if written >= maxRunes {
+			break
+		}
+		piece = SanitizeDisplayText(piece, maxRunes-written)
+		b.WriteString(piece)
+		column += ansi.StringWidth(piece)
+		written += utf8.RuneCountInString(piece)
 	}
 	return b.String()
 }

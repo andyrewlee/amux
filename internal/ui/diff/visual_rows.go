@@ -157,22 +157,21 @@ func (m *Model) buildVisualRows() visualRows {
 	blankGutter := strings.Repeat(" ", numWidth)
 
 	out := visualRows{firstRow: make([]int, len(lines))}
+	contents := m.strippedContent()
 	for i, line := range lines {
 		out.firstRow[i] = len(out.rows)
 
-		// Diff content is repo-controlled bytes: strip terminal escapes
-		// (OSC8 hyperlinks, OSC52 clipboard writes, CSI) and unsafe display
-		// runes — bidi embed/override and isolates (Trojan-Source class,
-		// where a crafted line renders reordered/concealed text) — before
-		// styling. Uncapped: the hardwrap/truncate below bounds display.
-		content := common.SanitizeDisplayText(line.Content, 1<<30)
+		// The same text search indexes, so match spans land on these runes.
+		content := contents[i]
 		style := lineContentStyle(line.Kind)
 
 		var segments []string
 		var truncTail string
 		switch {
 		case m.wrap:
-			segments = strings.Split(ansi.Hardwrap(content, contentWidth, false), "\n")
+			// Keep spaces at a wrap point: dropping them would shift every
+			// later rune out from under its search span.
+			segments = strings.Split(ansi.Hardwrap(content, contentWidth, true), "\n")
 		case ansi.StringWidth(content) > contentWidth:
 			tail := "…"
 			if contentWidth > 3 {
@@ -218,6 +217,22 @@ func (m *Model) buildVisualRows() visualRows {
 		}
 	}
 	return out
+}
+
+// displayContent returns a source line as the viewer shows it. Diff content is
+// repo-controlled bytes: terminal escapes (OSC8 hyperlinks, OSC52 clipboard
+// writes, CSI) and unsafe display runes — bidi embed/override and isolates
+// (Trojan-Source class, where a crafted line renders reordered/concealed
+// text) — are stripped before styling. Tab stops count from the column after
+// the +/-/space marker, so code lines up as it does in the file. Uncapped:
+// the caller's hardwrap/truncate bounds display.
+func displayContent(line git.DiffLine) string {
+	const uncapped = 1 << 30
+	content := line.Content
+	if line.Kind != git.DiffLineHeader && content != "" && strings.ContainsRune("+- ", rune(content[0])) {
+		return content[:1] + common.SanitizeExpandTabs(content[1:], uncapped)
+	}
+	return common.SanitizeExpandTabs(content, uncapped)
 }
 
 // lineContentStyle picks the foreground for a diff line kind — the same

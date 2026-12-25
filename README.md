@@ -65,7 +65,7 @@ Each workspace tracks a repo checkout and its metadata. For local workflows, wor
 Both write actions are available from the UI, each behind an explicit confirmation:
 
 - **Commit** — press `c` in the Changes sidebar to stage everything in the workspace and commit it with a message you type. The commit lands on the workspace's own branch; amux never pushes.
-- **Merge** — press `M` on a workspace row in the dashboard to merge its branch into its base with `git merge --no-ff`. The merge happens in the project's primary checkout, so amux checks that the base branch is checked out there before asking, then re-verifies it at the moment you confirm — if the checkout moved (or detached) while the dialog was open, the merge refuses rather than landing on the new HEAD or moving it for you. On a conflict it lists the conflicted files and offers to abort; resolving them is yours to do in the terminal.
+- **Merge** — press `M` on a workspace row in the dashboard to merge its branch into its base with `git merge --no-ff`. The merge happens in the project's primary checkout, so amux checks that the base branch is checked out there before asking, then re-verifies it at the moment you confirm — if the checkout moved (or detached) while the dialog was open, the merge refuses rather than landing on the new HEAD or moving it for you. On a conflict it lists the conflicted files and offers to abort; resolving them is yours to do in the terminal. If the checkout is already mid-merge, the new merge is not started and the existing one is left as it is; amux says so and offers to abort that earlier merge, which discards any resolution already done.
 
 Note that amux runs git with repository hooks disabled (see `AMUX_ALLOW_GIT_HOOKS` below), so your own `pre-commit` or `pre-merge` hooks will not fire on these actions.
 
@@ -194,7 +194,9 @@ Dashboard rows (workspace/project/shelved list):
   `~/.amux/workspaces/<new-name>/` with `git worktree move`, and workspace
   records rebind in place (session names, tags, and port reservations keep
   their IDs). Worktrees with amux-hosted scripts running are skipped and
-  reported; re-run the rename after closing them to move the rest.
+  reported; re-run the rename after closing them to move the rest. A
+  rename is refused while a workspace of that project is being created,
+  restored, shelved, or deleted, and those are refused while it runs.
   `M` merges a workspace's branch into the base (see
   [How it works](#how-it-works)) — single-row by design since a merge can
   stop on conflicts; on success a follow-up offers to shelve or delete the
