@@ -31,8 +31,8 @@ func TestAddDetachedTab_SetsLastFocusedFromCreatedAt(t *testing.T) {
 	if tabs[0].Terminal == nil {
 		t.Fatal("expected detached tab terminal")
 	}
-	if !tabs[0].Terminal.TreatLFAsCRLF {
-		t.Fatal("expected chat detached tab to normalize LF as CRLF")
+	if tabs[0].Terminal.TreatLFAsCRLF {
+		t.Fatal("expected chat detached tab to preserve native LF behavior")
 	}
 }
 
@@ -58,8 +58,8 @@ func TestAddPlaceholderTab_SetsLastFocusedFromCreatedAt(t *testing.T) {
 	if tabs[0].Terminal == nil {
 		t.Fatal("expected placeholder tab terminal")
 	}
-	if !tabs[0].Terminal.TreatLFAsCRLF {
-		t.Fatal("expected chat placeholder tab to normalize LF as CRLF")
+	if tabs[0].Terminal.TreatLFAsCRLF {
+		t.Fatal("expected chat placeholder tab to preserve native LF behavior")
 	}
 }
 

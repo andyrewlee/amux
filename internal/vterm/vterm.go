@@ -148,7 +148,9 @@ type VTerm struct {
 	// Used by chat-style tabs that render a steady cursor independent of app output.
 	IgnoreCursorVisibilityControls bool
 	// TreatLFAsCRLF makes bare LF advance to the next line and return to column 0.
-	// This is useful for some chat agents that emit LF-only streams.
+	// Only text whose rows are separated by a bare LF needs it, which means
+	// capture-pane output. A live terminal parses tmux client bytes, where a bare
+	// LF is a cursor move that keeps the column, so live tabs leave it off.
 	TreatLFAsCRLF bool
 	// CaptureNormalScreenOnClear preserves chat-style full-screen redraw frames
 	// that use normal-screen CSI 2J/3J instead of the alternate screen.

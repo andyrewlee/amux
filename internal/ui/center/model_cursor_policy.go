@@ -12,6 +12,8 @@ func (m *Model) applyTerminalCursorPolicyLocked(tab *Tab) {
 	// Non-chat tabs should also honor the terminal app's cursor visibility
 	// directly, so this stays false for every tab.
 	tab.Terminal.IgnoreCursorVisibilityControls = false
-	tab.Terminal.TreatLFAsCRLF = isChat
+	// TreatLFAsCRLF stays off for every live tab, chat included: the bytes come
+	// from the tmux client, which writes a bare LF to move down one row while
+	// keeping the column. Only capture parsing needs LF to return to column 0.
 	tab.Terminal.CaptureNormalScreenOnClear = isChat
 }

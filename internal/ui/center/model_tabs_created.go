@@ -212,7 +212,6 @@ func (m *Model) addCreatedTab(wsID string, msg ptyTabCreateResult, size createdT
 	tab.tabInput.gen = 1
 	isChat := m.isChatTab(tab)
 	term.IgnoreCursorVisibilityControls = false
-	term.TreatLFAsCRLF = isChat
 	term.CaptureNormalScreenOnClear = isChat
 	if msg.CaptureFullPane {
 		ptyio.RestorePaneCapture(term, msg.SessionRestoreCapture, size.cols, size.rows)

@@ -49,7 +49,6 @@ func (m *Model) addDetachedTab(ws *data.Workspace, info data.TabInfo) {
 	}
 	isChat := m.isChatTab(tab)
 	term.IgnoreCursorVisibilityControls = false
-	term.TreatLFAsCRLF = isChat
 	term.CaptureNormalScreenOnClear = isChat
 	wsID := string(ws.ID())
 	m.tabs.ByWorkspace[wsID] = append(m.tabs.ByWorkspace[wsID], tab)
@@ -112,7 +111,6 @@ func (m *Model) addPlaceholderTab(ws *data.Workspace, info data.TabInfo) (TabID,
 	_ = tab.beginReattachLocked()
 	isChat := m.isChatTab(tab)
 	term.IgnoreCursorVisibilityControls = false
-	term.TreatLFAsCRLF = isChat
 	term.CaptureNormalScreenOnClear = isChat
 	wsID := string(ws.ID())
 	m.tabs.ByWorkspace[wsID] = append(m.tabs.ByWorkspace[wsID], tab)

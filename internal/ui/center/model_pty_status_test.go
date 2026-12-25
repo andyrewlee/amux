@@ -36,8 +36,8 @@ func TestTerminalLayerForcesVisibleCursorForChatTabs(t *testing.T) {
 	if term.IgnoreCursorVisibilityControls {
 		t.Fatal("expected chat tabs to observe terminal cursor visibility controls")
 	}
-	if !term.TreatLFAsCRLF {
-		t.Fatal("expected chat tabs to normalize LF as CRLF")
+	if term.TreatLFAsCRLF {
+		t.Fatal("expected chat tabs to preserve native LF behavior")
 	}
 }
 
