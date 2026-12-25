@@ -207,13 +207,18 @@ func (m *TerminalModel) handleReattachResult(msg SidebarTerminalReattachResult) 
 	if ptyRows, ptyCols, ok := pty.WinsizeFromInts(termHeight, termWidth); ok {
 		_ = setTerminalSizeFn(msg.Terminal, ptyRows, ptyCols)
 	}
-	return m.startPTYReader(wsID, tab.ID)
+	// A history-only restore carries no screen state, and a reused VTerm still
+	// holds the previous attachment's — read the real one.
+	return common.SafeBatch(
+		m.startPTYReader(wsID, tab.ID),
+		m.refreshPaneState(ts, wsID, tab.ID),
+	)
 }
 
 // restoreSidebarVTermLocked prepares the attach destination's VTerm: creates
-// it when missing, enables alt-screen scrollback, then replays the captured
-// pane or scrollback (resizing only when no capture applies). Caller holds
-// ts.mu.
+// it when missing, then replays the captured pane or scrollback (resizing only
+// when no capture applies). Only a full-pane capture carries the pane's screen
+// state; handleReattachResult probes for it afterwards. Caller holds ts.mu.
 func restoreSidebarVTermLocked(ts *TerminalState, msg SidebarTerminalReattachResult, termWidth, termHeight int) {
 	if ts.VTerm == nil {
 		ts.VTerm = vterm.New(termWidth, termHeight)
