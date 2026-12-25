@@ -104,3 +104,35 @@ func TestSettingsScriptKeepsTrailingSemicolons(t *testing.T) {
 		}
 	}
 }
+
+// TestDetachedSessionsStartInDirectoryEndingInSemicolon covers the two run
+// script creators, which build their own new-session command.
+func TestDetachedSessionsStartInDirectoryEndingInSemicolon(t *testing.T) {
+	opts := realTmuxServerWithKeepalive(t)
+	workDir := filepath.Join(t.TempDir(), "repo;")
+	if err := os.Mkdir(workDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	workDir, err := filepath.EvalSymlinks(workDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, create := range map[string]func(string, string, string, []string, Options, SessionTags) error{
+		"create-detached": CreateDetachedSession,
+		"ensure-detached": EnsureDetachedSession,
+	} {
+		cwdFile := filepath.Join(t.TempDir(), "cwd")
+		command := "pwd -P > " + shellutil.ShellQuote(cwdFile) + "; exec sleep 300"
+		if err := create(name, workDir, command, nil, opts, SessionTags{WorkspaceID: "ws", Type: "run"}); err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		readCwd := func() string {
+			data, _ := os.ReadFile(cwdFile)
+			return strings.TrimSuffix(string(data), "\n")
+		}
+		if !eventually(5*time.Second, func() bool { return readCwd() == workDir }) {
+			t.Errorf("%s: pane cwd = %q, want %q", name, readCwd(), workDir)
+		}
+	}
+}
