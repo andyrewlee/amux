@@ -14,7 +14,7 @@ func TestPaneLaunchPrepareFileOwnership(t *testing.T) {
 		t.Skip("pane launch is unix-only")
 	}
 	stubTempRoot(t, t.TempDir())
-	p, err := Prepare("/tmp", "echo hi", []string{"K=V"})
+	p, err := Prepare(t.TempDir(), "echo hi", []string{"K=V"})
 	if err != nil {
 		t.Fatalf("Prepare: %v", err)
 	}
@@ -45,7 +45,7 @@ func TestPaneLaunchPrepareKeepsValuesOutOfFileText(t *testing.T) {
 	}
 	stubTempRoot(t, t.TempDir())
 	marker := "amux-pl-prepare-marker-7f3a"
-	p, err := Prepare("/tmp", "echo public", []string{"AMUX_PL=" + marker})
+	p, err := Prepare(t.TempDir(), "echo public", []string{"AMUX_PL=" + marker})
 	if err != nil {
 		t.Fatalf("Prepare: %v", err)
 	}
@@ -78,17 +78,18 @@ func TestPaneLaunchPrepareRejections(t *testing.T) {
 		t.Skip("pane launch is unix-only")
 	}
 	stubTempRoot(t, t.TempDir())
+	workDir := t.TempDir()
 	for _, tc := range []struct {
 		name             string
 		workDir, command string
 		env              []string
 	}{
 		{"empty workdir", "", "echo hi", nil},
-		{"NUL workdir", "/tmp/\x00", "echo hi", nil},
-		{"NUL command", "/tmp", "echo \x00", nil},
-		{"env without equals", "/tmp", "echo hi", []string{"NOEQUALS"}},
-		{"env empty name", "/tmp", "echo hi", []string{"=v"}},
-		{"env NUL", "/tmp", "echo hi", []string{"K=\x00"}},
+		{"NUL workdir", workDir + "/\x00", "echo hi", nil},
+		{"NUL command", workDir, "echo \x00", nil},
+		{"env without equals", workDir, "echo hi", []string{"NOEQUALS"}},
+		{"env empty name", workDir, "echo hi", []string{"=v"}},
+		{"env NUL", workDir, "echo hi", []string{"K=\x00"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if _, err := Prepare(tc.workDir, tc.command, tc.env); err == nil {
@@ -130,7 +131,7 @@ func TestPaneLaunchPrepareDiscardLifecycle(t *testing.T) {
 		t.Skip("pane launch is unix-only")
 	}
 	stubTempRoot(t, t.TempDir())
-	p, err := Prepare("/tmp", "echo hi", []string{"K=V", "K2=V2"})
+	p, err := Prepare(t.TempDir(), "echo hi", []string{"K=V", "K2=V2"})
 	if err != nil {
 		t.Fatalf("Prepare: %v", err)
 	}
@@ -153,7 +154,7 @@ func TestPaneLaunchPrepareEmptyEntriesDropped(t *testing.T) {
 		t.Skip("pane launch is unix-only")
 	}
 	stubTempRoot(t, t.TempDir())
-	p, err := Prepare("/tmp", "echo hi", []string{"", "K=V"})
+	p, err := Prepare(t.TempDir(), "echo hi", []string{"", "K=V"})
 	if err != nil {
 		t.Fatalf("Prepare: %v", err)
 	}

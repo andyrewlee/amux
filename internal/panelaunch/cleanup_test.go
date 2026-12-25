@@ -167,7 +167,7 @@ func TestPaneLaunchCleanupPrepared(t *testing.T) {
 	stubTempRoot(t, t.TempDir())
 	root := tempRootFn()
 
-	fresh, err := Prepare("/tmp", "echo hi", nil)
+	fresh, err := Prepare(t.TempDir(), "echo hi", nil)
 	if err != nil {
 		t.Fatalf("Prepare: %v", err)
 	}
@@ -178,7 +178,7 @@ func TestPaneLaunchCleanupPrepared(t *testing.T) {
 	_ = fresh.Discard()
 
 	// Expire an attempt by back-dating both mtimes.
-	stale, err := Prepare("/tmp", "echo hi", nil)
+	stale, err := Prepare(t.TempDir(), "echo hi", nil)
 	if err != nil {
 		t.Fatalf("Prepare: %v", err)
 	}
