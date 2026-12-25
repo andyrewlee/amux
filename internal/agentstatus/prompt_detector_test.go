@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -12,10 +13,11 @@ import (
 
 // TestPromptMachineFormallyChecked verifies the detector table's structural
 // properties: every state reachable, emission only on the two completing
-// edges (BEL after A, ST after A's ESC look-ahead), and — the property that
-// keeps junk prefixes like "]3133;A" from false-positive — every declared
-// edge out of a non-ground state either advances the match or drops to
-// ground.
+// edges (BEL after A or its parameters, ST after the ESC look-ahead), and — the
+// property that keeps junk prefixes like "]3133;A" from false-positive — every
+// declared edge out of a non-ground state either advances the match or drops to
+// ground. pmParams is the one state that stays, and it leaves only on its
+// terminators.
 func TestPromptMachineFormallyChecked(t *testing.T) {
 	alphabet := []promptEvent{
 		pmEscByte, pmRBracket, pmOne, pmThree, pmSemicolon,
@@ -29,11 +31,26 @@ func TestPromptMachineFormallyChecked(t *testing.T) {
 				return fmt.Errorf("an emission edge must land in ground (got %v --%v--> %v)", from, ev, to)
 			}
 			if from != pmGround && to == from &&
-				!(from == pmEsc && ev == pmEscByte) {
+				from != pmParams && !(from == pmEsc && ev == pmEscByte) {
 				return fmt.Errorf("non-ground state %v must advance or drop, not stay", from)
 			}
-			if from == pmLetter && ev == pmTerminator && !promptEmitting(from, ev) {
-				return errors.New("BEL after A must be an emission edge")
+			if (from == pmLetter || from == pmParams) && ev == pmTerminator && !promptEmitting(from, ev) {
+				return errors.New("BEL after A or its parameters must be an emission edge")
+			}
+			if to == pmParams && from != pmParams && !(from == pmLetter && ev == pmSemicolon) {
+				return errors.New("parameters may only follow a matched section A")
+			}
+			if from == pmParams {
+				want := pmParams
+				switch ev {
+				case pmTerminator:
+					want = pmGround
+				case pmEscByte:
+					want = pmLetterEsc
+				}
+				if to != want {
+					return fmt.Errorf("parameters --%v--> %v, want %v", ev, to, want)
+				}
 			}
 			return nil
 		},
@@ -47,7 +64,7 @@ func TestPromptMachineFormallyChecked(t *testing.T) {
 	// in a matching state lets junk like "\x1b]133;;A BEL" false-positive.
 	// (The scanner's model test has the same class of Next assertions; this
 	// mirrors them for the prompt machine. pmEsc keeps its ESC self-loop.)
-	for _, s := range []promptState{pmEsc, pmOsc, pm1, pm3a, pm3b, pmSemi, pmLetter, pmLetterEsc} {
+	for _, s := range []promptState{pmEsc, pmOsc, pm1, pm3a, pm3b, pmSemi, pmLetter, pmParams, pmLetterEsc} {
 		for _, ev := range alphabet {
 			_, ok := promptMachine.Next(s, ev)
 			if !ok && !(s == pmEsc && ev == pmEscByte) {
@@ -67,6 +84,14 @@ func TestPromptDetectorRecognizesPromptMarks(t *testing.T) {
 	}{
 		{"BEL terminated", "\x1b]133;A\x07", true},
 		{"ST terminated", "\x1b]133;A\x1b\\", true},
+		{"fish parameters, ST", "\x1b]133;A;click_events=1\x1b\\", true},
+		{"parameters, BEL", "\x1b]133;A;k=s;aid=1\x07", true},
+		{"empty parameters", "\x1b]133;A;\x07", true},
+		{"unterminated parameters", "\x1b]133;A;click_events=1", false},
+		{"ESC inside parameters abandons the mark", "\x1b]133;A;x\x1b[0m\x07", false},
+		{"mark after abandoned parameters", "\x1b]133;A;x\x1b]133;A\x07", true},
+		{"section C parameters are not a prompt", "\x1b]133;C;A\x07", false},
+		{"letter after A is not a separator", "\x1b]133;Ax;\x07", false},
 		{"section C is not a prompt", "\x1b]133;C\x07", false},
 		{"OSC 0 title", "\x1b]0;prompt\x07", false},
 		{"OSC 7 cwd", "\x1b]7;file://x\x07", false},
@@ -90,16 +115,21 @@ func TestPromptDetectorRecognizesPromptMarks(t *testing.T) {
 // TestPromptDetectorSurvivesChunkSplits feeds one prompt mark split at every
 // boundary — pane output arrives in arbitrary slices.
 func TestPromptDetectorSurvivesChunkSplits(t *testing.T) {
-	const input = "\x1b]133;A\x07"
-	for i := 1; i < len(input)-1; i++ {
-		d := &PromptDetector{}
-		got := d.Feed([]byte(input[:i]))
-		got = d.Feed([]byte(input[i:])) || got
-		if !got {
-			t.Fatalf("split at %d lost the prompt mark", i)
+	for _, input := range []string{"\x1b]133;A\x07", "\x1b]133;A;click_events=1\x1b\\"} {
+		for i := 1; i < len(input); i++ {
+			d := &PromptDetector{}
+			got := d.Feed([]byte(input[:i]))
+			got = d.Feed([]byte(input[i:])) || got
+			if !got {
+				t.Fatalf("%q split at %d lost the prompt mark", input, i)
+			}
 		}
 	}
 }
+
+// promptMarkModel is the naive oracle both differentials compare against: the
+// input contains a complete prompt mark, with or without parameters.
+var promptMarkModel = regexp.MustCompile(`\x1b\]133;A(;[^\x07\x1b]*)?(\x07|\x1b\\)`)
 
 // TestPromptDetectorMatchesModel is the differential harness: every byte
 // string over a small alphabet must agree with the naive model ("the input
@@ -118,9 +148,8 @@ func TestPromptDetectorMatchesModel(t *testing.T) {
 			build(n-1, prefix+a, visit)
 		}
 	}
-	const maxLen = 4 // 10^4 strings: full coverage of every 4-byte shape
-	build(maxLen, "", func(s string) {
-		want := strings.Contains(s, "\x1b]133;A\x07") || strings.Contains(s, "\x1b]133;A\x1b\\")
+	check := func(s string) {
+		want := promptMarkModel.MatchString(s)
 		d := &PromptDetector{}
 		// Feed byte-at-a-time: the harshest chunking.
 		var got bool
@@ -132,7 +161,12 @@ func TestPromptDetectorMatchesModel(t *testing.T) {
 		if got != want {
 			t.Fatalf("input %q: detector=%v model=%v", s, got, want)
 		}
-	})
+	}
+	const maxLen = 4 // 10^4 strings: full coverage of every 4-byte shape
+	build(maxLen, "", check)
+	// A whole mark is longer than that, so the same enumeration also runs
+	// behind a matched section A, where the terminator and parameter edges are.
+	build(maxLen, "\x1b]133;A", check)
 }
 
 // TestPromptDetectorRandomStreamsDifferential takes the differential past the
@@ -142,8 +176,11 @@ func TestPromptDetectorMatchesModel(t *testing.T) {
 func TestPromptDetectorRandomStreamsDifferential(t *testing.T) {
 	const noiseAlphabet = "\x1b]13;AC\x07\\abc$ "
 	rng := rand.New(rand.NewSource(7501))
-	marks := []string{"\x1b]133;A\x07", "\x1b]133;A\x1b\\"}
-	nearMisses := []string{"\x1b]133;C\x07", "\x1b]1333;A\x07", "\x1b]1133;A\x07", "]133;A\x07", "\x1b]133;A", "\x1b]133;;A\x07"}
+	marks := []string{
+		"\x1b]133;A\x07", "\x1b]133;A\x1b\\",
+		"\x1b]133;A;click_events=1\x07", "\x1b]133;A;click_events=1\x1b\\",
+	}
+	nearMisses := []string{"\x1b]133;C\x07", "\x1b]1333;A\x07", "\x1b]1133;A\x07", "]133;A\x07", "\x1b]133;A", "\x1b]133;;A\x07", "\x1b]133;A;x", "\x1b]133;C;A\x07"}
 	for i := 0; i < 2000; i++ {
 		var b strings.Builder
 		pieces := rng.Intn(12)
@@ -161,7 +198,7 @@ func TestPromptDetectorRandomStreamsDifferential(t *testing.T) {
 			}
 		}
 		stream := b.String()
-		want := strings.Contains(stream, marks[0]) || strings.Contains(stream, marks[1])
+		want := promptMarkModel.MatchString(stream)
 		d := &PromptDetector{}
 		var got bool
 		for off := 0; off < len(stream); {

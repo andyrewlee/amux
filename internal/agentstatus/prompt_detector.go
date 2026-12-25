@@ -10,9 +10,10 @@ import "github.com/andyrewlee/amux/internal/fsm"
 // the 7501 scanner: different sequence, different emission semantics, and
 // the 7501 table stays the single source of truth for payloads.
 //
-// The sequence is ESC ] 1 3 3 ; A followed by BEL or ST (ESC \). Only
-// section A drops records; sections C (command start) and D (command end)
-// do not, so a stray letter is a stay-and-drop rejection.
+// The sequence is ESC ] 1 3 3 ; A, optionally followed by ; and parameters
+// (fish sends "A;click_events=1"), then BEL or ST (ESC \). Only section A
+// drops records; sections C (command start) and D (command end) do not, so a
+// stray letter is a stay-and-drop rejection.
 
 type promptState int
 
@@ -25,6 +26,7 @@ const (
 	pm3b
 	pmSemi
 	pmLetter
+	pmParams
 	pmLetterEsc
 )
 
@@ -44,6 +46,8 @@ func (s promptState) String() string {
 		return "semi"
 	case pmLetter:
 		return "letter"
+	case pmParams:
+		return "params"
 	case pmLetterEsc:
 		return "letter-esc"
 	default:
@@ -70,7 +74,9 @@ const (
 // (where undeclared pairs stay and accumulate payload), every non-ground
 // state here must DROP to ground on any byte that is not its continuation:
 // staying anchored would let junk prefixes like "]3133;A" or "]1133;A"
-// false-positive as prompt marks. Only pmGround stays on non-ESC bytes.
+// false-positive as prompt marks. Two states stay: pmGround on non-ESC bytes,
+// and pmParams, where the mark is already matched and only its terminator is
+// outstanding.
 var promptMachine = fsm.MustCompile(fsm.Machine[promptState, promptEvent]{
 	Name:    "agentstatus-prompt-detector",
 	Initial: pmGround,
@@ -154,10 +160,26 @@ var promptMachine = fsm.MustCompile(fsm.Machine[promptState, promptEvent]{
 		{From: pmLetter, Event: pmRBracket, To: pmGround},
 		{From: pmLetter, Event: pmOne, To: pmGround},
 		{From: pmLetter, Event: pmThree, To: pmGround},
-		{From: pmLetter, Event: pmSemicolon, To: pmGround},
+		{From: pmLetter, Event: pmSemicolon, To: pmParams},
 		{From: pmLetter, Event: pmLetterA, To: pmGround},
 		{From: pmLetter, Event: pmLetterOther, To: pmGround},
 		{From: pmLetter, Event: pmBackslash, To: pmGround},
+
+		// Parameter bytes are consumed unread until BEL or ST. The stays are
+		// declared rather than left implicit so the checker's sweep for
+		// undeclared pairs keeps covering this state too. ESC shares
+		// pmLetterEsc: the look-ahead means the same thing with or without
+		// parameters.
+		{From: pmParams, Event: pmTerminator, To: pmGround},
+		{From: pmParams, Event: pmEscByte, To: pmLetterEsc},
+		{From: pmParams, Event: pmOther, To: pmParams},
+		{From: pmParams, Event: pmRBracket, To: pmParams},
+		{From: pmParams, Event: pmOne, To: pmParams},
+		{From: pmParams, Event: pmThree, To: pmParams},
+		{From: pmParams, Event: pmSemicolon, To: pmParams},
+		{From: pmParams, Event: pmLetterA, To: pmParams},
+		{From: pmParams, Event: pmLetterOther, To: pmParams},
+		{From: pmParams, Event: pmBackslash, To: pmParams},
 
 		{From: pmLetterEsc, Event: pmBackslash, To: pmGround},
 		{From: pmLetterEsc, Event: pmEscByte, To: pmEsc},
@@ -172,10 +194,10 @@ var promptMachine = fsm.MustCompile(fsm.Machine[promptState, promptEvent]{
 	},
 })
 
-// promptEmitting reports the two edges that complete a prompt mark: BEL
-// after the A, or ST (ESC backslash) from the one-byte look-ahead.
+// promptEmitting reports the edges that complete a prompt mark: BEL after the
+// A or its parameters, or ST (ESC backslash) from the one-byte look-ahead.
 func promptEmitting(from promptState, ev promptEvent) bool {
-	return (from == pmLetter && ev == pmTerminator) ||
+	return ((from == pmLetter || from == pmParams) && ev == pmTerminator) ||
 		(from == pmLetterEsc && ev == pmBackslash)
 }
 
