@@ -29,7 +29,7 @@ func TestWorkspaceFirstActivation_DoesNotFlashTabActive(t *testing.T) {
 	defer killTmuxServer(t, server)
 
 	env := sessionEnv(binDir, server)
-	first, firstCleanup, err := StartPTYSession(PTYOptions{
+	first, firstCleanup, err := StartPTYSession(t, PTYOptions{
 		Home: home,
 		Env:  env,
 	})
@@ -54,7 +54,7 @@ func TestWorkspaceFirstActivation_DoesNotFlashTabActive(t *testing.T) {
 	}
 	firstCleanup()
 
-	second, secondCleanup, err := StartPTYSession(PTYOptions{
+	second, secondCleanup, err := StartPTYSession(t, PTYOptions{
 		Home: home,
 		Env:  env,
 	})

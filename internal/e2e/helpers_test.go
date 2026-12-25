@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/andyrewlee/amux/internal/data"
+	"github.com/andyrewlee/amux/internal/testutil"
 	"github.com/andyrewlee/amux/internal/tmux"
 )
 
@@ -52,7 +53,7 @@ func createWorkspaceWithAgent(t *testing.T, session *PTYSession, name string, op
 func createSidebarTerminalTab(t *testing.T, session *PTYSession) {
 	t.Helper()
 	sendPrefixSequence(t, session, "t", "t")
-	waitForUIContains(t, session, "Terminal 2", 10*time.Second)
+	waitForUIContains(t, session, "Terminal 2", testutil.FinishTimeout)
 }
 
 func workspaceIDForRepo(repo string) string {
@@ -103,7 +104,7 @@ func selectWorkspaceRow(t *testing.T, session *PTYSession, workspaceName string,
 		if err := session.SendString("\x1b"); err != nil {
 			t.Fatalf("cancel accidental create dialog: %v", err)
 		}
-		waitForUIConsistentlyAbsent(t, session, "Create Workspace", 2*time.Second, screenPollInterval)
+		waitForUIConsistentlyAbsent(t, session, "Create Workspace", testutil.FinishTimeout, screenPollInterval)
 	}
 	t.Fatalf("selecting workspace row %q opened create dialog\n\nScreen:\n%s", workspaceName, session.ScreenASCII())
 }

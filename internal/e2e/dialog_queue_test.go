@@ -4,7 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
+
+	"github.com/andyrewlee/amux/internal/testutil"
 )
 
 // requestOverlayOpen defers an open while any modal overlay is visible and
@@ -41,7 +42,7 @@ func TestOverlayQueueDefersAsyncOpenUntilFirstResolves(t *testing.T) {
 
 	// While Settings holds the slot, the trust prompt's title stays absent over
 	// a window comfortably longer than the skipped-setup completion takes.
-	waitForUIConsistentlyAbsent(t, session, "Trust Project Scripts", 2*time.Second, screenPollInterval)
+	waitForUIConsistentlyAbsent(t, session, "Trust Project Scripts", testutil.FinishTimeout, screenPollInterval)
 
 	// Closing Settings drains the queue: the deferred trust prompt renders,
 	// carrying the new config's marker in its manifest as proof it is the same

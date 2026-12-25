@@ -20,7 +20,7 @@ func TestMouseWheelScrollsNormalScreenChatRedrawHistory(t *testing.T) {
 	server := fmt.Sprintf("amux-e2e-scroll-%d", time.Now().UnixNano())
 	defer killTmuxServer(t, server)
 
-	session, cleanup, err := StartPTYSession(PTYOptions{
+	session, cleanup, err := StartPTYSession(t, PTYOptions{
 		Home: home,
 		Env:  sessionEnv(binDir, server),
 	})

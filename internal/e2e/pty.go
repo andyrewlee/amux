@@ -55,7 +55,18 @@ var (
 	buildRaced bool
 )
 
-func StartPTYSession(opts PTYOptions) (*PTYSession, func(), error) {
+// sessionTB is the subset of *testing.T session cleanup reports through. An
+// interface keeps "testing" out of this non-test file.
+type sessionTB interface {
+	Helper()
+	Errorf(format string, args ...any)
+}
+
+// StartPTYSession launches the real amux binary on a PTY. The returned cleanup
+// kills it and fails t unless its exit is confirmed: a caller's t.TempDir is
+// removed right after, and an amux still writing there turns a passing test
+// into a "directory not empty" failure that blames the wrong thing.
+func StartPTYSession(t sessionTB, opts PTYOptions) (*PTYSession, func(), error) {
 	if opts.Width <= 0 {
 		opts.Width = 120
 	}
@@ -134,23 +145,40 @@ func StartPTYSession(opts PTYOptions) (*PTYSession, func(), error) {
 	go session.waitLoop()
 
 	cleanup := func() {
+		t.Helper()
+		defer cleanupBin()
 		_ = ptmx.Close()
-		proc := cmd.Process
-		if proc != nil {
-			leaderPID := proc.Pid
-			_ = process.KillProcessGroup(leaderPID, process.KillOptions{GracePeriod: 50 * time.Millisecond})
-		}
-		select {
-		case <-session.procDone:
-		case <-time.After(250 * time.Millisecond):
+		killErr := process.KillProcessGroup(cmd.Process.Pid, process.KillOptions{GracePeriod: 50 * time.Millisecond})
+		if !confirmExit(t, session.procDone, killErr, exitConfirmTimeout) {
+			// The process may still be writing to its home; leave it in place.
+			return
 		}
 		if ownHome {
 			_ = os.RemoveAll(home)
 		}
-		cleanupBin()
 	}
 
 	return session, cleanup, nil
+}
+
+// confirmExit waits for the killed process to be reaped and reports whether it
+// was, failing t on a kill error or on expiry.
+func confirmExit(t sessionTB, procDone <-chan struct{}, killErr error, timeout time.Duration) bool {
+	t.Helper()
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+	select {
+	case <-procDone:
+	case <-timer.C:
+		t.Errorf("amux still running %s after it was killed (kill error: %v)", timeout, killErr)
+		return false
+	}
+	// macOS answers EPERM for a group holding only zombies, which is what an
+	// app that quit on its own looks like until it is reaped.
+	if killErr != nil && !errors.Is(killErr, syscall.EPERM) {
+		t.Errorf("kill amux process group: %v", killErr)
+	}
+	return true
 }
 
 func (s *PTYSession) readLoop() {

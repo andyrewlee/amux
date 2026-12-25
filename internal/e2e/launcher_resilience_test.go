@@ -63,7 +63,7 @@ func TestAgentTabSurvivesRunningBinaryDeletion(t *testing.T) {
 
 	env := sessionEnv(binDir, server)
 	env = append(env, "AMUX_TMUX_SYNC_INTERVAL=1s")
-	session, cleanup, err := StartPTYSession(PTYOptions{
+	session, cleanup, err := StartPTYSession(t, PTYOptions{
 		Home: home,
 		Env:  env,
 	})

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andyrewlee/amux/internal/testutil"
 	"github.com/andyrewlee/amux/internal/tmux"
 )
 
@@ -30,7 +31,7 @@ func TestMultiInstanceOrphanGCDoesNotKillNewWorkspace(t *testing.T) {
 	envA := append(sessionEnv(binDirA, server), "AMUX_TMUX_SYNC_INTERVAL=1s")
 	envB := append(sessionEnv(binDirB, server), "AMUX_TMUX_SYNC_INTERVAL=1s")
 
-	sessionB, cleanupB, err := StartPTYSession(PTYOptions{
+	sessionB, cleanupB, err := StartPTYSession(t, PTYOptions{
 		Home: homeB,
 		Env:  envB,
 	})
@@ -39,9 +40,9 @@ func TestMultiInstanceOrphanGCDoesNotKillNewWorkspace(t *testing.T) {
 	}
 	defer cleanupB()
 
-	waitForUIContains(t, sessionB, filepath.Base(repo), 10*time.Second)
+	waitForUIContains(t, sessionB, filepath.Base(repo), testutil.FinishTimeout)
 
-	sessionA, cleanupA, err := StartPTYSession(PTYOptions{
+	sessionA, cleanupA, err := StartPTYSession(t, PTYOptions{
 		Home: homeA,
 		Env:  envA,
 	})
@@ -50,10 +51,10 @@ func TestMultiInstanceOrphanGCDoesNotKillNewWorkspace(t *testing.T) {
 	}
 	defer cleanupA()
 
-	waitForUIContains(t, sessionA, filepath.Base(repo), 10*time.Second)
+	waitForUIContains(t, sessionA, filepath.Base(repo), testutil.FinishTimeout)
 
 	opts := tmux.Options{ServerName: server, ConfigPath: "/dev/null"}
-	createWorkspaceWithAgent(t, sessionA, "feature-gc", opts, 15*time.Second)
-	waitForUIContains(t, sessionA, "claude", 15*time.Second)
+	createWorkspaceWithAgent(t, sessionA, "feature-gc", opts, testutil.FinishTimeout)
+	waitForUIContains(t, sessionA, "claude", testutil.FinishTimeout)
 	assertAgentSessionsStayLive(t, opts, 8*time.Second)
 }

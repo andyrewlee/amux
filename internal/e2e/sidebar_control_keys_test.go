@@ -40,7 +40,7 @@ func TestCloseLoopSidebarControlKeysReachRawProcess(t *testing.T) {
 	server := fmt.Sprintf("amux-e2e-%d", time.Now().UnixNano())
 	defer killTmuxServer(t, server)
 
-	session, cleanup, err := StartPTYSession(PTYOptions{
+	session, cleanup, err := StartPTYSession(t, PTYOptions{
 		Home:   home,
 		Env:    append(sessionEnv(home, server), "SHELL="+launcher),
 		Width:  180,

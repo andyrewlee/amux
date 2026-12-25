@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andyrewlee/amux/internal/testutil"
 	"github.com/andyrewlee/amux/internal/tmux"
 )
 
@@ -30,7 +31,7 @@ func TestSidebarTerminalDiscoveryAvoidsExtraSession(t *testing.T) {
 	envA := sessionEnv(binDirA, server)
 	envB := sessionEnv(binDirB, server)
 
-	sessionA, cleanupA, err := StartPTYSession(PTYOptions{
+	sessionA, cleanupA, err := StartPTYSession(t, PTYOptions{
 		Home:   homeA,
 		Env:    envA,
 		Width:  180,
@@ -41,19 +42,19 @@ func TestSidebarTerminalDiscoveryAvoidsExtraSession(t *testing.T) {
 	}
 	defer cleanupA()
 
-	waitForUIContains(t, sessionA, filepath.Base(repo), 10*time.Second)
+	waitForUIContains(t, sessionA, filepath.Base(repo), testutil.FinishTimeout)
 	activatePrimaryWorkspace(t, sessionA)
-	waitForUIContains(t, sessionA, "[New agent]", 15*time.Second)
-	waitForUIContains(t, sessionA, "Terminal 1", 15*time.Second)
+	waitForUIContains(t, sessionA, "[New agent]", testutil.FinishTimeout)
+	waitForUIContains(t, sessionA, "Terminal 1", testutil.FinishTimeout)
 
 	opts := tmux.Options{ServerName: server, ConfigPath: "/dev/null"}
 	wsID := workspaceIDForRepo(repo)
 
-	waitForTerminalSessionCount(t, opts, wsID, 1, 15*time.Second)
+	waitForTerminalSessionCount(t, opts, wsID, 1, testutil.FinishTimeout)
 	createSidebarTerminalTab(t, sessionA)
-	waitForTerminalSessionCount(t, opts, wsID, 2, 15*time.Second)
+	waitForTerminalSessionCount(t, opts, wsID, 2, testutil.FinishTimeout)
 
-	sessionB, cleanupB, err := StartPTYSession(PTYOptions{
+	sessionB, cleanupB, err := StartPTYSession(t, PTYOptions{
 		Home:   homeB,
 		Env:    envB,
 		Width:  180,
@@ -64,10 +65,10 @@ func TestSidebarTerminalDiscoveryAvoidsExtraSession(t *testing.T) {
 	}
 	defer cleanupB()
 
-	waitForUIContains(t, sessionB, filepath.Base(repo), 10*time.Second)
+	waitForUIContains(t, sessionB, filepath.Base(repo), testutil.FinishTimeout)
 	activatePrimaryWorkspace(t, sessionB)
-	waitForUIContains(t, sessionB, "Terminal 1", 15*time.Second)
-	waitForUIContains(t, sessionB, "Terminal 2", 15*time.Second)
+	waitForUIContains(t, sessionB, "Terminal 1", testutil.FinishTimeout)
+	waitForUIContains(t, sessionB, "Terminal 2", testutil.FinishTimeout)
 
-	waitForTerminalSessionCount(t, opts, wsID, 2, 15*time.Second)
+	waitForTerminalSessionCount(t, opts, wsID, 2, testutil.FinishTimeout)
 }
