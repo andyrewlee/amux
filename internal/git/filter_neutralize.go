@@ -28,8 +28,14 @@ import (
 // GIT_CONFIG_COUNT environment, not as `-c`: git splits a `-c` argument at
 // its first '=', so for a driver named "a=b" it would set some other key
 // and leave the driver live. The key of an environment pair is never split.
-// Globally configured drivers (a real `git lfs install`) are untouched —
-// only repo-local, included, and worktree-scope config is enumerated.
+//
+// Git 2.54 also runs hooks that config declares (hook.<name>.event plus
+// hook.<name>.command), and core.hooksPath does not reach those. They are
+// disabled by name the same way; older gits ignore the key.
+//
+// Globally configured drivers (a real `git lfs install`) and hooks are
+// untouched — only repo-local, included, and worktree-scope config is
+// enumerated.
 
 // fileStamp identifies one config input by mtime+size so the cache
 // invalidates when any contributing file is rewritten.
@@ -114,8 +120,8 @@ func gitVerb(args []string) string {
 }
 
 // repoConfigOverrides enumerates dir's configured local/worktree filter
-// driver names (with mtime-keyed caching) and returns the overrides that
-// disable each one. The enumeration runs on its own bounded context —
+// driver and hook names (with mtime-keyed caching) and returns the overrides
+// that disable each one. The enumeration runs on its own bounded context —
 // a caller ctx about to expire must not mislabel the real command's error
 // (and a 5s local config read can't hold a canceled caller hostage).
 func repoConfigOverrides(dir string) ([]configOverride, error) {
@@ -148,6 +154,9 @@ func repoConfigOverrides(dir string) ([]configOverride, error) {
 			configOverride{"filter." + n + ".command", ""},
 			configOverride{"filter." + n + ".required", "false"},
 		)
+	}
+	for _, n := range sortedKeys(rc.hooks) {
+		overrides = append(overrides, configOverride{"hook." + n + ".enabled", "false"})
 	}
 
 	filterNeutralCache.mu.Lock()

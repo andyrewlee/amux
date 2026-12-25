@@ -14,6 +14,7 @@ import (
 // cannot disagree about which drivers exist.
 type repoConfig struct {
 	filters map[string]struct{} // <name> of every filter.<name>.<driver key>
+	hooks   map[string]struct{} // <name> of every hook.<name>.*
 	files   []string            // repo-scoped files that set anything at all
 }
 
@@ -50,7 +51,7 @@ func readRepoConfig(ctx context.Context, dir string) (repoConfig, error) {
 		return repoConfig{}, err
 	}
 
-	rc := repoConfig{filters: make(map[string]struct{})}
+	rc := repoConfig{filters: make(map[string]struct{}), hooks: make(map[string]struct{})}
 	for _, e := range entries {
 		if e.scope != "local" && e.scope != "worktree" {
 			continue
@@ -62,8 +63,13 @@ func readRepoConfig(ctx context.Context, dir string) (repoConfig, error) {
 		if !ok {
 			continue
 		}
-		if section == "filter" && isFilterDriverKey(variable) {
+		switch {
+		case section == "filter" && isFilterDriverKey(variable):
 			rc.filters[name] = struct{}{}
+		case section == "hook":
+			// Any key counts: the repo may supply only the command or only the
+			// event of a hook whose other half is in the user's config.
+			rc.hooks[name] = struct{}{}
 		}
 	}
 	return rc, nil

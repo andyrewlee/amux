@@ -60,6 +60,9 @@ const noHooksPath = "/dev/null"
 // enumeration+refusal treatment at every mutation-capable call site —
 // worktree add, add -A, merge (see filter_drivers.go); only repo-LOCAL
 // config is enumerated, so the user's own global lfs install is unaffected.
+// Hooks declared in config (hook.<name>.command) are likewise named by the
+// repo, and core.hooksPath does not cover them, so newNeutralizedGitCmd
+// disables each repo-configured one by name.
 // NOT neutralized: diff textconv/external-diff drivers named in-tree —
 // diff/browse read paths pass --no-ext-diff/--no-textconv per call site
 // instead (see diff.go). core.worktree is pinned separately by newGitCmd
