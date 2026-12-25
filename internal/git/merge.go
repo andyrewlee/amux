@@ -242,28 +242,21 @@ type mergeDriverAttribution struct {
 // merge.<name>.driver) that at least one tracked path — in the current
 // index or in any of refs' trees — attributes via `merge=<name>` — the
 // pairs a merge could actually execute.
-// Two enumerations bound the answer exactly: `git config --includes
-// --get-regexp` reads the merged config view across all scopes (including
-// include.path/includeIf chains) — wider than the filter gate's local-only
-// scope on purpose: a repo's .gitattributes can name a globally configured
-// driver, and a false refusal only costs a manual merge — and
-// `git check-attr` applies the real attribute
-// stack (.gitattributes at every tree level plus info/attributes), so
-// unattributed driver names and unconfigured merge= values are correctly
-// ignored.
+// Two enumerations bound the answer exactly: listConfig reads the merged config
+// view across all scopes, wider than the filter gate's repo-only scope on
+// purpose (a repo's .gitattributes can name a globally configured driver, and a
+// false refusal only costs a manual merge), and `git check-attr` applies the
+// real attribute stack (.gitattributes at every tree level plus
+// info/attributes), so unattributed driver names and unconfigured merge= values
+// are correctly ignored.
 func liveMergeDrivers(ctx context.Context, repoPath string, refs ...string) ([]mergeDriverAttribution, error) {
-	out, err := RunGitAllowFailureCtx(ctx, repoPath, "config", "--includes", "--get-regexp", `^merge\..*\.driver$`)
+	entries, err := listConfig(ctx, repoPath)
 	if err != nil {
 		return nil, err
 	}
 	configured := make(map[string]struct{})
-	for _, line := range strings.Split(out, "\n") {
-		key, _, _ := strings.Cut(line, " ")
-		name, ok := strings.CutPrefix(key, "merge.")
-		if !ok {
-			continue
-		}
-		if name, ok = strings.CutSuffix(name, ".driver"); ok && name != "" {
+	for _, e := range entries {
+		if section, name, variable, named := splitConfigKey(e.key); named && section == "merge" && variable == "driver" {
 			configured[name] = struct{}{}
 		}
 	}

@@ -83,9 +83,12 @@ var filterNeutralCache = struct {
 // newNeutralizedGitCmd is newGitCmd plus the overrides that disable whatever
 // commands dir's own config defines. Every runner builds its command here. It
 // fails closed: an enumeration error is returned rather than silently
-// running the operation unprotected. `config` subcommands are never
-// neutralized — config reads execute no filters, and the enumeration below
-// goes through the same runners (the skip is the recursion guard).
+// running the operation unprotected. `config` and `rev-parse` are never
+// neutralized, because neither runs a filter or a hook. For `config` the skip is
+// also the recursion guard: the enumeration below goes through the same runners.
+// For `rev-parse` it keeps git's own answer to "is this a repository", which
+// ProbeRepository classifies; the enumeration fails with one message for a
+// hollow repo and for one owned by someone else.
 func newNeutralizedGitCmd(dir string, args []string) (*exec.Cmd, error) {
 	if ops.allowRepoGitHooks {
 		return newGitCmd(dir, args...), nil
@@ -94,7 +97,8 @@ func newNeutralizedGitCmd(dir string, args []string) (*exec.Cmd, error) {
 		return nil, err
 	}
 	cmd := newGitCmd(dir, args...)
-	if verb := gitVerb(args); verb == "" || verb == "config" {
+	switch gitVerb(args) {
+	case "", "config", "rev-parse":
 		return cmd, nil
 	}
 	overrides, err := repoConfigOverrides(dir)

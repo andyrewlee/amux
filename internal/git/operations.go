@@ -212,18 +212,12 @@ func ProbeRepository(path string) (bool, error) {
 }
 
 // isNotRepositoryError reports whether git ran and said the directory is not a
-// repository. The second phrasing comes from the filter-driver enumeration
-// (`git config --local`), which runs ahead of the real command and is what
-// fails first on a hollow .git directory. Matching is restricted to stderr so
-// a path in argv cannot false-match.
+// repository. Matching is restricted to stderr so a path in argv cannot
+// false-match.
 func isNotRepositoryError(err error) bool {
 	var gitErr *Error
-	if !errors.As(err, &gitErr) || gitErr.ExitCode != 128 {
-		return false
-	}
-	msg := strings.ToLower(gitErr.Stderr)
-	return strings.Contains(msg, "not a git repository") ||
-		strings.Contains(msg, "can only be used inside a git repository")
+	return errors.As(err, &gitErr) && gitErr.ExitCode == 128 &&
+		strings.Contains(strings.ToLower(gitErr.Stderr), "not a git repository")
 }
 
 // GetCurrentBranch returns the current branch name

@@ -16,8 +16,7 @@ func TestProbeRepository(t *testing.T) {
 	t.Parallel()
 	skipIfNoGit(t)
 
-	// A .git directory with nothing in it passes amux's cheap path validation
-	// and fails in the filter-driver enumeration, with different wording.
+	// A .git directory with nothing in it passes amux's cheap path validation.
 	hollow := t.TempDir()
 	if err := os.Mkdir(filepath.Join(hollow, ".git"), 0o755); err != nil {
 		t.Fatal(err)
@@ -79,5 +78,18 @@ func TestProbeRepository_TimeoutOnMissingPath(t *testing.T) {
 	_, err := ProbeRepository(filepath.Join(t.TempDir(), "missing"))
 	if err == nil || !strings.Contains(err.Error(), "deadline") {
 		t.Fatalf("ProbeRepository() error = %v, want the timeout", err)
+	}
+}
+
+// TestProbeRepository_OtherOwnerIsAnError runs real git against a repository it
+// refuses because another user owns it. That is a repository amux cannot read,
+// not a missing one, so the project must not be dropped over it.
+func TestProbeRepository_OtherOwnerIsAnError(t *testing.T) {
+	skipIfNoGit(t)
+	repo := initRepo(t)
+	t.Setenv("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1")
+	isRepo, err := ProbeRepository(repo)
+	if isRepo || err == nil || !strings.Contains(err.Error(), "dubious ownership") {
+		t.Fatalf("ProbeRepository() = %v, %v; want git's ownership error", isRepo, err)
 	}
 }

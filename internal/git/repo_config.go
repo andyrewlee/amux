@@ -47,14 +47,7 @@ type configEntry struct {
 // that are not valid text in the current locale, and git runs those drivers
 // like any other.
 func readRepoConfig(ctx context.Context, dir string) (repoConfig, error) {
-	if err := checkRepoConfigReadable(ctx, dir); err != nil {
-		return repoConfig{}, err
-	}
-	raw, err := RunGitRawCtx(ctx, dir, "config", "--includes", "--list", "-z", "--show-scope", "--show-origin")
-	if err != nil {
-		return repoConfig{}, err
-	}
-	entries, err := parseConfigList(dir, raw)
+	entries, err := listConfig(ctx, dir)
 	if err != nil {
 		return repoConfig{}, err
 	}
@@ -91,6 +84,19 @@ func readRepoConfig(ctx context.Context, dir string) (repoConfig, error) {
 		}
 	}
 	return rc, nil
+}
+
+// listConfig returns every config entry in effect for dir, from all scopes and
+// with includes resolved.
+func listConfig(ctx context.Context, dir string) ([]configEntry, error) {
+	if err := checkRepoConfigReadable(ctx, dir); err != nil {
+		return nil, err
+	}
+	raw, err := RunGitRawCtx(ctx, dir, "config", "--includes", "--list", "-z", "--show-scope", "--show-origin")
+	if err != nil {
+		return nil, err
+	}
+	return parseConfigList(dir, raw)
 }
 
 // checkRepoConfigReadable fails unless git accepts dir as a repository. The
