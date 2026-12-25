@@ -1,6 +1,11 @@
 package common
 
-import tea "charm.land/bubbletea/v2"
+import (
+	"unicode"
+	"unicode/utf8"
+
+	tea "charm.land/bubbletea/v2"
+)
 
 // xtermModParam returns the xterm CSI modifier parameter (1 + shift(1) +
 // alt(2) + ctrl(4)) for the encodable modifier bits, or 0 when no encodable
@@ -78,69 +83,67 @@ func fKeyBytes(code rune, mod tea.KeyMod) ([]byte, bool) {
 	return nil, false
 }
 
+// noLegacyMods are the modifiers no legacy byte form can carry. A character
+// key held with one is a different key from the bare character, so it is
+// dropped rather than sent without the modifier.
+const noLegacyMods = tea.ModSuper | tea.ModHyper | tea.ModMeta
+
+// shiftedCode returns the character a key produces with its Shift state
+// applied. Terminals report the shifted character only sometimes, so a letter
+// without one falls back to its uppercase form, as the decoder itself does for
+// shifted text.
+func shiftedCode(key tea.Key) rune {
+	if key.Mod&tea.ModShift == 0 {
+		return key.Code
+	}
+	if key.ShiftedCode != 0 {
+		return key.ShiftedCode
+	}
+	return unicode.ToUpper(key.Code)
+}
+
+// ctrlByte returns the C0 control a Ctrl chord sends: the character's low five
+// bits, over the @A-Z[\]^_ block and its lowercase letters. Terminals speaking
+// the kitty protocol report ctrl+i, ctrl+m and ctrl+[ as those characters
+// instead of Tab, Enter and Escape; the same rule gives their legacy bytes.
+func ctrlByte(key tea.Key) (byte, bool) {
+	if key.Mod&tea.ModCtrl == 0 || key.Mod&noLegacyMods != 0 {
+		return 0, false
+	}
+	// The unshifted key is tried second: shift moves the @, ^ and _ keys into
+	// the block on common layouts, but moves [ \ ] out of it.
+	for _, r := range [...]rune{shiftedCode(key), key.Code} {
+		if (r >= '@' && r <= '_') || (r >= 'a' && r <= 'z') {
+			return byte(r) & 0x1f, true
+		}
+	}
+	return 0, false
+}
+
+// altRuneBytes encodes an Alt chord whose event carries no text, which is how
+// the input decoder reports every Alt+character key: ESC, then the character.
+func altRuneBytes(key tea.Key) []byte {
+	r := shiftedCode(key)
+	if key.Mod&(noLegacyMods|tea.ModCtrl) != 0 || !unicode.IsPrint(r) {
+		return nil
+	}
+	return utf8.AppendRune([]byte{0x1b}, r)
+}
+
 // KeyToBytes converts a key press message to bytes for the terminal. It is
 // total over the legacy xterm key space — every key and modifier combination
 // a terminal can distinguish becomes exactly the bytes that terminal would
 // send — so an embedded agent TUI observes the same keyboard the user has.
-// F13+ (ambiguous legacy finals) and super/hyper/meta have no legacy
-// encoding and return nil.
+// F13+ (ambiguous legacy finals) and characters held with super/hyper/meta
+// have no legacy encoding and return nil.
 func KeyToBytes(msg tea.KeyPressMsg) []byte {
 	key := msg.Key()
 
-	if key.Mod&tea.ModCtrl != 0 {
-		switch key.Code {
-		case 'a':
-			return []byte{0x01}
-		case 'b':
-			return []byte{0x02}
-		case 'c':
-			return []byte{0x03}
-		case 'd':
-			return []byte{0x04}
-		case 'e':
-			return []byte{0x05}
-		case 'f':
-			return []byte{0x06}
-		case 'g':
-			return []byte{0x07}
-		case 'h':
-			return []byte{0x08}
-		// ctrl+i is tab, ctrl+m is enter; handled below
-		case 'j':
-			return []byte{0x0a}
-		case 'k':
-			return []byte{0x0b}
-		case 'l':
-			return []byte{0x0c}
-		case 'n':
-			return []byte{0x0e}
-		case 'o':
-			return []byte{0x0f}
-		case 'p':
-			return []byte{0x10}
-		case 'q':
-			return []byte{0x11}
-		case 'r':
-			return []byte{0x12}
-		case 's':
-			return []byte{0x13}
-		case 't':
-			return []byte{0x14}
-		case 'u':
-			return []byte{0x15}
-		case 'v':
-			return []byte{0x16}
-		case 'w':
-			return []byte{0x17}
-		case 'x':
-			return []byte{0x18}
-		case 'y':
-			return []byte{0x19}
-		case 'z':
-			return []byte{0x1a}
-		case ']':
-			return []byte{0x1d}
+	if c0, ok := ctrlByte(key); ok {
+		if key.Mod&tea.ModAlt != 0 {
+			return []byte{0x1b, c0}
 		}
+		return []byte{c0}
 	}
 
 	switch key.Code {
@@ -215,8 +218,11 @@ func KeyToBytes(msg tea.KeyPressMsg) []byte {
 		return seq
 	}
 
-	if key.Mod&tea.ModAlt != 0 && key.Text != "" {
-		return append([]byte{0x1b}, []byte(key.Text)...)
+	if key.Mod&tea.ModAlt != 0 {
+		if key.Text != "" {
+			return append([]byte{0x1b}, []byte(key.Text)...)
+		}
+		return altRuneBytes(key)
 	}
 
 	if key.Text != "" {

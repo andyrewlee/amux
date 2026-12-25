@@ -107,8 +107,9 @@ func TestKeyToBytes(t *testing.T) {
 		{"pgup", tea.KeyPressMsg{Code: tea.KeyPgUp}, []byte{0x1b, '[', '5', '~'}},
 		{"pgdown", tea.KeyPressMsg{Code: tea.KeyPgDown}, []byte{0x1b, '[', '6', '~'}},
 
-		// Alt+text is ESC-prefixed.
-		{"alt+x", tea.KeyPressMsg{Code: 'x', Mod: tea.ModAlt, Text: "x"}, []byte{0x1b, 'x'}},
+		// Alt+character is ESC-prefixed. The real decoder reports these without
+		// Text; keys_roundtrip_test.go covers them from raw bytes.
+		{"alt+x", tea.KeyPressMsg{Code: 'x', Mod: tea.ModAlt}, []byte{0x1b, 'x'}},
 
 		// Plain text passes through as its UTF-8 bytes.
 		{"plain letter", tea.KeyPressMsg{Code: 'a', Text: "a"}, []byte("a")},
