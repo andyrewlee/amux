@@ -30,6 +30,7 @@ var appDialogHandlers = map[string]dialogResultHandler{
 	DialogCommitWorkspace:      dialogResultCommitWorkspace,
 	DialogMergeWorkspace:       dialogResultMergeWorkspace,
 	DialogMergeConflict:        dialogResultMergeConflict,
+	DialogMergeInProgress:      dialogResultMergeConflict, // same Yes: abort the merge in this repo
 	DialogTrustScripts:         dialogResultTrustScripts,
 	DialogShelveWorkspace:      dialogResultShelveWorkspace,
 	DialogBulkShelveWorkspace:  dialogResultBulkShelveWorkspace,

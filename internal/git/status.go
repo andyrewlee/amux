@@ -245,9 +245,12 @@ func parseStatusPorcelain(output []byte) *StatusResult {
 		// Third byte should be space
 		path := string(entry[3:])
 
-		// Handle renames and copies which have two paths
+		// Handle renames and copies which have two paths. Either column can
+		// carry the code: the work tree one does when the new path was only
+		// `git add -N`ed. An entry has a single old path in both cases, and
+		// leaving it unread would turn it into an entry of its own.
 		var oldPath string
-		if indexStatus == 'R' || indexStatus == 'C' {
+		if hasOldPath(indexStatus) || hasOldPath(workTreeStatus) {
 			// In porcelain -z, the entry path is the new name,
 			// and the next NUL-delimited token is the old name.
 			i++
@@ -259,10 +262,12 @@ func parseStatusPorcelain(output []byte) *StatusResult {
 		// Process staged changes (index status)
 		if indexStatus != ' ' && indexStatus != '?' {
 			change := Change{
-				Path:    path,
-				OldPath: oldPath,
-				Kind:    statusCodeToKind(indexStatus),
-				Staged:  true,
+				Path:   path,
+				Kind:   statusCodeToKind(indexStatus),
+				Staged: true,
+			}
+			if hasOldPath(indexStatus) {
+				change.OldPath = oldPath
 			}
 			result.Staged = append(result.Staged, change)
 		}
@@ -270,10 +275,12 @@ func parseStatusPorcelain(output []byte) *StatusResult {
 		// Process unstaged changes (work tree status)
 		if workTreeStatus != ' ' && workTreeStatus != '?' {
 			change := Change{
-				Path:    path,
-				OldPath: "", // Unstaged changes don't have renames
-				Kind:    statusCodeToKind(workTreeStatus),
-				Staged:  false,
+				Path:   path,
+				Kind:   statusCodeToKind(workTreeStatus),
+				Staged: false,
+			}
+			if hasOldPath(workTreeStatus) {
+				change.OldPath = oldPath
 			}
 			result.Unstaged = append(result.Unstaged, change)
 		}
@@ -298,6 +305,10 @@ func parseStatusPorcelain(output []byte) *StatusResult {
 
 	return result
 }
+
+// hasOldPath reports whether a porcelain status code is one that comes with the
+// path the file was renamed or copied from.
+func hasOldPath(code byte) bool { return code == 'R' || code == 'C' }
 
 // statusCodeToKind converts a git status code to ChangeKind
 func statusCodeToKind(code byte) ChangeKind {
