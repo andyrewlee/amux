@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -9,9 +10,10 @@ import (
 
 // TestAgentBellSurfacesAttentionBadge is the end-to-end check for the
 // agent-bell → attention-surface channel: the fake agent emits BEL after its
-// ready banner, and the workspace's sidebar row must render the "attention"
-// badge (the same latch `n` jumps to) — the workspace stays a running agent,
-// so this also pins attention outranking the working marker.
+// ready banner, when the test tells it to, and the workspace's sidebar row must
+// render the "attention" badge (the same latch `n` jumps to) — the workspace
+// stays a running agent, so this also pins attention outranking the working
+// marker.
 func TestAgentBellSurfacesAttentionBadge(t *testing.T) {
 	skipIfNoGit(t)
 	requireRealTmux(t)
@@ -21,7 +23,8 @@ func TestAgentBellSurfacesAttentionBadge(t *testing.T) {
 	writeRegistry(t, home, repo)
 
 	logPath := filepath.Join(t.TempDir(), "agent_input.log")
-	binDir := writeFakeAgentBell(t, home, "claude", logPath)
+	ringPath := filepath.Join(t.TempDir(), "ring")
+	binDir := writeFakeAgentBell(t, home, "claude", logPath, ringPath)
 
 	server := fmt.Sprintf("amux-e2e-%d", time.Now().UnixNano())
 	defer killTmuxServer(t, server)
@@ -41,7 +44,10 @@ func TestAgentBellSurfacesAttentionBadge(t *testing.T) {
 	createAgentTab(t, session)
 	waitForUIContains(t, session, "FAKEAGENT READY", closeLoopTimeout)
 
-	// The agent's BEL lands ~150ms after the banner as its own PTY chunk; the
-	// sidebar row for the workspace must show the attention badge.
+	// The banner on screen proves amux's tmux client is attached. A bell rung
+	// before that is dropped by tmux and never reaches amux.
+	if err := os.WriteFile(ringPath, nil, 0o600); err != nil {
+		t.Fatalf("tell agent to ring: %v", err)
+	}
 	waitForUIContains(t, session, "attention", closeLoopTimeout)
 }
