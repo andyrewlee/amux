@@ -103,18 +103,9 @@ type SidebarTabWritten struct {
 	epoch       uint64
 }
 
-// enqueueSidebarWrite hands a flush chunk to the tab's writer goroutine,
-// starting it lazily. Returns false when the queue is full — callers then
-// drain-apply synchronously. Caller does NOT hold ts.mu (this method manages
-// it).
-func (m *TerminalModel) enqueueSidebarWrite(ts *TerminalState, req sidebarWriteReq) bool {
-	ts.mu.Lock()
-	defer ts.mu.Unlock()
-	return m.enqueueSidebarWriteLocked(ts, req)
-}
-
-// enqueueSidebarWriteLocked is enqueueSidebarWrite for callers already inside
-// the tab's critical section (the flush handler's single hold). Lazily
+// enqueueSidebarWriteLocked hands a flush chunk to the tab's writer goroutine.
+// Returns false when the queue is full — callers then drain-apply
+// synchronously. Caller holds ts.mu (the flush handler's single hold). Lazily
 // installs the stream: the install bumps ts.writeEpoch so completions from
 // any previous stream can never alias the new one.
 func (m *TerminalModel) enqueueSidebarWriteLocked(ts *TerminalState, req sidebarWriteReq) bool {

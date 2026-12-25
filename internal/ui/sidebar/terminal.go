@@ -54,7 +54,10 @@ type TerminalState struct {
 	// rejected instead of overwriting the newer terminal. Guarded by mu.
 	reattachEpoch uint64
 	SessionName   string
-	mu            sync.Mutex
+	// paneProbe rate-limits the tmux probes that keep VTerm's
+	// PaneAlternateScreen current. Guarded by mu.
+	paneProbe paneStateProbe
+	mu        sync.Mutex
 
 	// ptyio.State holds the shared PTY buffering/reader/restart/snapshot
 	// bookkeeping (locking owned by mu, as documented on the type).

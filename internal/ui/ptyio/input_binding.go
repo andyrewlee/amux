@@ -80,9 +80,13 @@ type InputWriter struct {
 	Stop        chan struct{} // closed once by RetireInputWriter
 	done        chan struct{} // closed when Run returns
 	Stale       atomic.Bool   // set by RetireInputWriter: discard queued + in-flight bookkeeping
-	Inflight    atomic.Bool   // marks a send in progress — bounds/tests read it
 	QueuedBytes int
 	Gen         uint64
+
+	// pending counts requests from enqueue until their send returns (or they
+	// are skipped). len(Reqs) cannot serve as the bound: a request the worker
+	// has taken off the channel but not yet handed to send is in neither place.
+	pending atomic.Int64
 
 	send     func(string) error
 	decide   func(req InputRequest) bool
@@ -142,9 +146,11 @@ func (w *InputWriter) Run() {
 		case req := <-w.Reqs:
 			if w.decide != nil {
 				if !w.decide(req) {
+					w.pending.Add(-1)
 					continue
 				}
 			} else if w.Stale.Load() || (req.Gen != 0 && req.Gen != w.Gen) {
+				w.pending.Add(-1)
 				continue
 			}
 			if !w.DeliverOne(req) {
@@ -156,7 +162,7 @@ func (w *InputWriter) Run() {
 	}
 }
 
-// DeliverOne performs a single request's send plus its completion
+// DeliverOne performs a single enqueued request's send plus its completion
 // bookkeeping — separated from Run so pane tests can drive delivery
 // deterministically. False means a send error ended the writer (the pane's
 // Fail hook already ran).
@@ -164,9 +170,8 @@ func (w *InputWriter) DeliverOne(req InputRequest) bool {
 	if w.before != nil {
 		w.before(req)
 	}
-	w.Inflight.Store(true)
 	err := w.send(req.Data)
-	w.Inflight.Store(false)
+	w.pending.Add(-1)
 	if err != nil {
 		w.fail(req, err)
 		return false
@@ -202,23 +207,22 @@ func JoinInputWriter(w *InputWriter) {
 }
 
 // AdmissionFits reports whether dataLen bytes fit the writer's bounds:
-// per-request oversize, pending count (queued + in-flight), and the byte
-// budget. Caller holds the pane lock that guards QueuedBytes.
+// per-request oversize, pending count (queued, dequeued, and in-flight), and
+// the byte budget. Caller holds the pane lock that guards QueuedBytes.
 func AdmissionFits(w *InputWriter, dataLen, maxRequests, maxBytes int) bool {
 	if dataLen > maxBytes {
 		return false
 	}
-	pending := len(w.Reqs)
-	if w.Inflight.Load() {
-		pending++
-	}
-	return pending < maxRequests && w.QueuedBytes+dataLen <= maxBytes
+	return w.pending.Load() < int64(maxRequests) && w.QueuedBytes+dataLen <= maxBytes
 }
 
 // EnqueueInput pushes req non-blocking onto the writer's queue, charging
 // counted requests to the byte budget. False on a full channel — the
 // pane's visible-reject policy owns what happens next.
 func EnqueueInput(w *InputWriter, req InputRequest) bool {
+	// Counted before the push: the worker may finish the request before this
+	// function returns.
+	w.pending.Add(1)
 	select {
 	case w.Reqs <- req:
 		if req.Counted {
@@ -226,6 +230,7 @@ func EnqueueInput(w *InputWriter, req InputRequest) bool {
 		}
 		return true
 	default:
+		w.pending.Add(-1)
 		return false
 	}
 }

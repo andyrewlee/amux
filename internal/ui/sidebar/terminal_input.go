@@ -18,11 +18,14 @@ package sidebar
 //     center pane bumps at attach instead) — a request queued for a dead
 //     terminal is discarded and a late failure cannot detach the
 //     replacement.
-//  4. A failed send latches ts.input.failed on the Update goroutine's next
-//     look AND posts one SidebarInputFailed. A late failure stamped under
-//     a retired gen is dropped rather than detaching the replacement.
-//  5. A full queue or a latched failure rejects the new request with a
-//     visible toast — never silent direct write, never a detach.
+//  4. A failed send latches ts.input.failed AND posts one
+//     SidebarInputFailed, whose handler detaches the tab and shows one
+//     toast. A late failure stamped under a retired gen is dropped rather
+//     than detaching the replacement.
+//  5. A full queue rejects the new request with a visible toast — never a
+//     silent direct write, never a detach. A latched failure also rejects,
+//     but only to the log: the failure's own toast (4) is already on its
+//     way, and one per keystroke typed before it lands would bury it.
 //  6. Retired writers are joined only after leaving ts.mu — joining under
 //     it would deadlock against a blocked send that needs the terminal
 //     close to return.
@@ -37,6 +40,8 @@ package sidebar
 
 import (
 	"fmt"
+
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/andyrewlee/amux/internal/logging"
 	"github.com/andyrewlee/amux/internal/messages"
@@ -103,6 +108,20 @@ type SidebarInputFailed struct {
 // MarkCriticalExternalMsg marks SidebarInputFailed as critical: dropping it
 // would skip the detach cleanup the failure path performs.
 func (SidebarInputFailed) MarkCriticalExternalMsg() {}
+
+// sendSidebarInput admits one user input and handles a refusal as contract
+// point 5 describes, reporting whether it was admitted. Every user-input path
+// goes through it so none can drop input without a trace.
+func (m *TerminalModel) sendSidebarInput(ts *TerminalState, tabID TerminalTabID, data, label string) bool {
+	res := m.admitSidebarInput(ts, tabID, data, label)
+	switch res {
+	case sidebarInputRejectedFull:
+		m.surfaceSidebarInputRejection("input queue full")
+	case sidebarInputRejectedFailed:
+		logging.Debug("Sidebar terminal %s input dropped: the input binding already failed", label)
+	}
+	return res == sidebarInputAdmitted
+}
 
 // admitSidebarInput enqueues one input write. Runs on the Update goroutine
 // and never blocks: every branch returns promptly, and the channel push is
@@ -254,21 +273,28 @@ func (m *TerminalModel) surfaceSidebarInputRejection(reason string) {
 // handleSidebarInputFailed is the Update-goroutine endpoint for a writer's
 // failure report: detach the terminal only if the failure's gen still
 // matches the live binding — a stale failure must not detach the
-// replacement terminal.
-func (m *TerminalModel) handleSidebarInputFailed(msg SidebarInputFailed) {
+// replacement terminal, nor claim that it did. The detach retires the
+// binding's gen, so one failure can only ever produce one toast.
+func (m *TerminalModel) handleSidebarInputFailed(msg SidebarInputFailed) tea.Cmd {
 	tab, _ := m.resolveTabForResult(msg.WorkspaceID, TerminalTabID(msg.TabID), "sidebar input failure")
 	if tab == nil || tab.State == nil {
-		return
+		return nil
 	}
-	m.detachStateForInputGen(tab.State, msg.Gen)
+	if !m.detachStateForInputGen(tab.State, msg.Gen) {
+		return nil
+	}
+	return func() tea.Msg {
+		return messages.Toast{Level: messages.ToastWarning, Message: "Session disconnected - scroll history preserved"}
+	}
 }
 
 // detachStateForInputGen performs the same retire-and-detach as
 // detachState, but only while ts.input.gen still equals gen — fencing the
-// async failure report to the binding that produced it.
-func (m *TerminalModel) detachStateForInputGen(ts *TerminalState, gen uint64) {
+// async failure report to the binding that produced it. It reports whether
+// the detach happened.
+func (m *TerminalModel) detachStateForInputGen(ts *TerminalState, gen uint64) bool {
 	if ts == nil {
-		return
+		return false
 	}
 	// The gen check and the detach commit must be one ts.mu hold: a stale
 	// failure touches nothing, and once the check passes the detachment is
@@ -302,7 +328,7 @@ func (m *TerminalModel) detachStateForInputGen(ts *TerminalState, gen uint64) {
 		ts.NoiseTrailing = nil
 	})
 	if !matched {
-		return
+		return false
 	}
 	// The reader belongs to the dead binding — stopping it after the commit
 	// can only quiesce the terminal that is already detached.
@@ -317,4 +343,5 @@ func (m *TerminalModel) detachStateForInputGen(ts *TerminalState, gen uint64) {
 	if len(clip) > 0 {
 		m.drainSidebarClipboard(clip)
 	}
+	return true
 }

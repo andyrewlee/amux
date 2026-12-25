@@ -189,6 +189,9 @@ func TestRestartActiveTab_LogsKillFailure(t *testing.T) {
 		return errors.New("tmux server gone")
 	}
 	t.Cleanup(func() { ptyio.KillSessionFn = oldKill })
+	// Stop the attach that follows the kill before it reaches a real tmux.
+	restoreAttachSeams(t)
+	ensureTmuxAvailableFn = func() error { return errors.New("attach reached") }
 
 	m := NewTerminalModel()
 	ws := data.NewWorkspace("ws", "main", "main", "/repo/ws", "/repo/ws")
@@ -197,10 +200,13 @@ func TestRestartActiveTab_LogsKillFailure(t *testing.T) {
 		State: &TerminalState{SessionName: "amux-restart-victim"},
 	})
 
-	// The kill runs inline; the returned cmd is the attach attempt, which the
-	// attach-path tests cover — here only the failure reporting matters.
-	if cmd := m.RestartActiveTab(); cmd == nil {
-		t.Fatal("expected the attach cmd even after a kill failure")
+	cmd := m.RestartActiveTab()
+	if cmd == nil {
+		t.Fatal("expected a restart cmd")
+	}
+	failed, ok := cmd().(SidebarTerminalReattachFailed)
+	if !ok || failed.Err == nil || failed.Err.Error() != "attach reached" {
+		t.Fatalf("expected the attach to proceed after a kill failure, got %#v", failed)
 	}
 
 	logging.Close()

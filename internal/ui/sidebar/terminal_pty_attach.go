@@ -182,12 +182,6 @@ func (m *TerminalModel) RestartActiveTab() tea.Cmd {
 	// detachState invalidates any in-flight attach before the new attempt
 	// begins, so its late result cannot overwrite the restarted terminal.
 	m.detachState(ts, false)
-	if err := ptyio.KillSessionFn(sessionName, m.tmuxOpts); err != nil {
-		// The attach path below is has-session||new-session, so a surviving
-		// session is silently reattached — a "restart" that wasn't must be
-		// diagnosable.
-		logging.Error("Failed to kill tmux session %s during sidebar terminal restart: %v", sessionName, err)
-	}
 	var began bool
 	var epoch uint64
 	withMu(&ts.mu, func() {
@@ -197,7 +191,26 @@ func (m *TerminalModel) RestartActiveTab() tea.Cmd {
 	if !began {
 		return nil
 	}
-	return m.attachToSession(ws, tab.ID, sessionName, "restart", epoch)
+	opts := m.tmuxOpts
+	attach := m.attachToSession(ws, tab.ID, sessionName, "restart", epoch)
+	return func() tea.Msg {
+		// The kill is a tmux round-trip, so it runs here rather than on the
+		// Update goroutine. Being deferred, it must first check that this
+		// restart still owns the tab: after a detach the session may already
+		// belong to a newer attach, and killing it would end live work.
+		if !withMuVal(&ts.mu, func() bool { return ts.reattachAttemptCurrentLocked(epoch) }) {
+			return nil
+		}
+		// KillSession returns once tmux has processed the kill, so the attach
+		// below cannot find the old session unless the kill failed.
+		if err := ptyio.KillSessionFn(sessionName, opts); err != nil {
+			// The attach is has-session||new-session, so a surviving session
+			// is silently reattached — a "restart" that wasn't must be
+			// diagnosable.
+			logging.Error("Failed to kill tmux session %s during sidebar terminal restart: %v", sessionName, err)
+		}
+		return attach()
+	}
 }
 
 // attachFailure builds the epoch-stamped failure result for an attach

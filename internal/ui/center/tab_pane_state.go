@@ -8,11 +8,8 @@ import (
 )
 
 // paneStateProbeFreshness is how long a probed pane screen state stays
-// authoritative for input routing. A pane's screen changes rarely (agents
-// enter the alternate screen at startup and stay there), so probing on every
-// wheel event would be waste; the cache only needs to be fresh enough that a
-// pane which did switch screens is re-read on the next interaction.
-const paneStateProbeFreshness = 2 * time.Second
+// authoritative for input routing (shared with the sidebar terminal).
+const paneStateProbeFreshness = ptyio.PaneStateProbeFreshness
 
 // probePaneAlternateScreen reads the pane's authoritative screen state from
 // tmux (`alternate_on`) and records it on the terminal. It must run on the
@@ -27,17 +24,13 @@ func (m *Model) probePaneAlternateScreen(tab *Tab) {
 	if sessionName == "" {
 		return
 	}
-	probe, err := ptyio.ProbeSessionFn(sessionName, tmux.DefaultOptions())
-	if err != nil || !probe.Exists {
-		return
-	}
-	mode := probe.PaneMeta.ModeState
-	if !mode.HasState {
+	alt, ok := ptyio.ProbePaneAlternateScreen(sessionName, tmux.DefaultOptions())
+	if !ok {
 		return
 	}
 	withMu(&tab.mu, func() {
 		if tab.Terminal != nil {
-			tab.Terminal.SetPaneAlternateScreen(mode.AltScreen)
+			tab.Terminal.SetPaneAlternateScreen(alt)
 			tab.paneStateProbedAt = time.Now()
 		}
 	})

@@ -257,8 +257,7 @@ func TestSidebarReattachGeneration_DuplicateManualReattachToasts(t *testing.T) {
 func TestSidebarReattachGeneration_RestartInvalidatesPending(t *testing.T) {
 	m, ws, tabID, state, epoch1 := attachAttemptFixture(t)
 
-	// RestartActiveTab kills the named tmux session (harmless failure for a
-	// nonexistent one) and returns the attach cmd, which is not run here.
+	// The returned cmd kills the session and attaches; it is not run here.
 	cmd := m.RestartActiveTab()
 	if cmd == nil {
 		t.Fatal("expected restart to dispatch a fresh attach")

@@ -279,7 +279,5 @@ func (m *TerminalModel) SendToTerminal(s string) {
 	if tab != nil {
 		tabID = tab.ID
 	}
-	if res := m.admitSidebarInput(ts, tabID, s, "direct send"); res == sidebarInputRejectedFull {
-		m.surfaceSidebarInputRejection("input queue full")
-	}
+	m.sendSidebarInput(ts, tabID, s, "direct send")
 }

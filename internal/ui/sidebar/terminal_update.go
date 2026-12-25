@@ -122,7 +122,9 @@ func (m *TerminalModel) Update(msg tea.Msg) (*TerminalModel, tea.Cmd) {
 		m.drainSidebarClipboard(msg.clip)
 
 	case SidebarInputFailed:
-		m.handleSidebarInputFailed(msg)
+		if cmd := m.handleSidebarInputFailed(msg); cmd != nil {
+			cmds = append(cmds, cmd)
+		}
 
 	case SidebarTerminalCreated:
 		if cmd := m.handleTerminalCreated(msg); cmd != nil {
@@ -175,7 +177,17 @@ func (m *TerminalModel) handleMouseWheel(msg tea.MouseWheelMsg) (*TerminalModel,
 			ts.VTerm.ScrollViewAndNote(-delta)
 		}
 	})
-	return m, nil
+	return m, m.refreshActivePaneState()
+}
+
+// refreshActivePaneState re-reads the active tab's screen state when a scroll
+// gesture finds it stale; see refreshPaneState.
+func (m *TerminalModel) refreshActivePaneState() tea.Cmd {
+	tab := m.getActiveTab()
+	if tab == nil {
+		return nil
+	}
+	return m.refreshPaneState(tab.State, m.workspaceID(), tab.ID)
 }
 
 // handlePaste forwards a bracketed paste to the sidebar terminal.
@@ -198,17 +210,14 @@ func (m *TerminalModel) handlePaste(msg tea.PasteMsg) (*TerminalModel, tea.Cmd) 
 	if tab != nil {
 		tabID = tab.ID
 	}
-	if res := m.admitSidebarInput(ts, tabID, bracketedText, "paste"); res == sidebarInputRejectedFull {
-		m.surfaceSidebarInputRejection("input queue full")
-	} else if res == sidebarInputAdmitted {
+	if m.sendSidebarInput(ts, tabID, bracketedText, "paste") {
 		logging.Debug("Sidebar terminal pasted %d bytes via bracketed paste", len(text))
 	}
 	return m, nil
 }
 
 // handleKeyPress handles Cmd+C copy, PgUp/PgDown scrollback, and forwards all
-// other keys to the terminal. It always returns (m, nil) — the original case had
-// no trailing return and fell through to an empty batch.
+// other keys to the terminal.
 func (m *TerminalModel) handleKeyPress(msg tea.KeyPressMsg) (*TerminalModel, tea.Cmd) {
 	if !m.focused {
 		return m, nil
@@ -243,7 +252,7 @@ func (m *TerminalModel) handleKeyPress(msg tea.KeyPressMsg) (*TerminalModel, tea
 				ts.VTerm.ScrollViewAndNote(common.ScrollDeltaForHeight(ts.VTerm.Height, 2))
 			}
 		})
-		return m, nil
+		return m, m.refreshActivePaneState()
 
 	case tea.KeyPgDown:
 		withMu(&ts.mu, func() {
@@ -251,7 +260,7 @@ func (m *TerminalModel) handleKeyPress(msg tea.KeyPressMsg) (*TerminalModel, tea
 				ts.VTerm.ScrollViewAndNote(-common.ScrollDeltaForHeight(ts.VTerm.Height, 2))
 			}
 		})
-		return m, nil
+		return m, m.refreshActivePaneState()
 	}
 
 	// If scrolled, any typing goes back to live and sends key
@@ -271,9 +280,7 @@ func (m *TerminalModel) handleKeyPress(msg tea.KeyPressMsg) (*TerminalModel, tea
 		if tab != nil {
 			tabID = tab.ID
 		}
-		if res := m.admitSidebarInput(ts, tabID, string(input), "key"); res == sidebarInputRejectedFull {
-			m.surfaceSidebarInputRejection("input queue full")
-		}
+		m.sendSidebarInput(ts, tabID, string(input), "key")
 	}
 	return m, nil
 }

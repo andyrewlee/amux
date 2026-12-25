@@ -136,3 +136,11 @@ func TestSidebarWriteActorStopsOnDetach(t *testing.T) {
 	ts.mu.Unlock()
 	joinSidebarWriter(fresh)
 }
+
+// enqueueSidebarWrite is enqueueSidebarWriteLocked for tests, which queue
+// writes from outside the tab's critical section.
+func (m *TerminalModel) enqueueSidebarWrite(ts *TerminalState, req sidebarWriteReq) bool {
+	ts.mu.Lock()
+	defer ts.mu.Unlock()
+	return m.enqueueSidebarWriteLocked(ts, req)
+}
