@@ -17,10 +17,16 @@ type WorkspaceRecordSet struct {
 }
 
 type workspaceRecordEntry struct {
-	ws       *Workspace
-	err      error
-	repoHint string
-	hasHint  bool
+	ws  *Workspace
+	err error
+	// repoKey and rootKey are the canonical (symlink-resolved) forms of the
+	// record's paths. Resolving costs filesystem calls, and ByRepo runs once
+	// per project over every record, so they are computed once here. For a
+	// record that failed to load, repoKey comes from the raw-JSON repo hint
+	// and hasHint says whether there was one.
+	repoKey string
+	rootKey string
+	hasHint bool
 }
 
 // ListAll loads every workspace record in one pass. Per-record load errors
@@ -35,15 +41,28 @@ func (s *WorkspaceStore) ListAll() (*WorkspaceRecordSet, error) {
 		ids:     ids,
 		records: make(map[WorkspaceID]workspaceRecordEntry, len(ids)),
 	}
+	// Most records share a handful of repos, so each distinct path resolves once.
+	resolved := make(map[string]string)
+	canonical := func(path string) string {
+		key, ok := resolved[path]
+		if !ok {
+			key = canonicalLookupPath(path)
+			resolved[path] = key
+		}
+		return key
+	}
 	for _, id := range ids {
 		ws, loadErr := s.Load(id)
 		entry := workspaceRecordEntry{ws: ws}
 		if loadErr != nil {
 			entry.err = loadErr
 			if repo, ok := s.repoHintForWorkspaceID(id); ok {
-				entry.repoHint = repo
+				entry.repoKey = canonical(repo)
 				entry.hasHint = true
 			}
+		} else if ws != nil {
+			entry.repoKey = canonical(ws.Repo)
+			entry.rootKey = canonical(ws.Root)
 		}
 		set.records[id] = entry
 	}
@@ -68,7 +87,7 @@ func (r *WorkspaceRecordSet) ByRepo(repoPath string, includeArchived bool) ([]*W
 			loadErrors++
 			loadErrs = append(loadErrs, entry.err)
 			if entry.hasHint {
-				if canonicalLookupPath(entry.repoHint) == targetRepo {
+				if entry.repoKey == targetRepo {
 					targetLoadErrors++
 				}
 			} else {
@@ -87,14 +106,14 @@ func (r *WorkspaceRecordSet) ByRepo(repoPath string, includeArchived bool) ([]*W
 		if !includeArchived && ws.Archived {
 			continue
 		}
-		if canonicalLookupPath(ws.Repo) != targetRepo {
+		if entry.repoKey != targetRepo {
 			continue
 		}
-		repoKey := canonicalLookupPath(ws.Repo)
-		rootKey := canonicalLookupPath(ws.Root)
-		key := workspaceIdentity(ws.Repo, ws.Root)
-		if repoKey != "" && rootKey != "" {
-			key = repoKey + "\n" + rootKey
+		var key string
+		if entry.repoKey != "" && entry.rootKey != "" {
+			key = entry.repoKey + "\n" + entry.rootKey
+		} else {
+			key = workspaceIdentity(ws.Repo, ws.Root)
 		}
 		if idx, ok := seen[key]; ok {
 			if shouldPreferWorkspace(ws, workspaces[idx]) {
