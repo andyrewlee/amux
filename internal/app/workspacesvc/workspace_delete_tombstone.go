@@ -3,6 +3,7 @@ package workspacesvc
 import (
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/andyrewlee/amux/internal/data"
 	"github.com/andyrewlee/amux/internal/git"
@@ -107,11 +108,53 @@ func (s *Service) ClearWorkspaceDeleteTombstones(ws *data.Workspace) {
 	}
 }
 
+// abandonedTombstoneAge is how old a tombstone beside a surviving worktree must
+// be before the delete that wrote it counts as abandoned. The marker is written
+// just before the git removal, and what follows is bounded: the removal and its
+// recovery by a few minutes, the branch delete by thirty seconds, and the wait
+// for the repo lock by the other creates and deletes queued on it, minutes
+// each. An hour is well above all of that together, so a marker this old
+// belongs to no running delete, in this process or another.
+const abandonedTombstoneAge = time.Hour
+
+// deleteTombstoneExpirer is the optional age-checked clear of a real
+// WorkspaceStore. It is asserted rather than declared on WorkspaceStore because
+// its absence is safe: the marker stays, exactly as it did before expiry
+// existed.
+type deleteTombstoneExpirer interface {
+	ClearDeletingOlderThan(id data.WorkspaceID, age time.Duration) (cleared bool, err error)
+}
+
+// expireDeleteTombstones drops ws's tombstones once they are too old to belong
+// to a delete that is still running. The caller has seen the worktree survive,
+// so the delete failed and the user kept the workspace; a marker left behind
+// would later pair with a root missing for any other reason and authorize
+// deleting the branch. Young markers stay, because another amux process may be
+// mid-delete. This process's own deletes are excluded by the mutation guard,
+// which is held across the clear.
+func (s *Service) expireDeleteTombstones(ws *data.Workspace) {
+	expirer, ok := s.store.(deleteTombstoneExpirer)
+	if !ok {
+		return
+	}
+	s.runUnlessMutationInFlight(ws, func() {
+		for _, id := range WorkspaceMetadataIDs(ws) {
+			cleared, err := expirer.ClearDeletingOlderThan(id, abandonedTombstoneAge)
+			if err != nil {
+				logging.Warn("startup recovery: failed to clear abandoned delete tombstone workspace_id=%s error=%v", id, err)
+			} else if cleared {
+				logging.Warn("startup recovery: cleared abandoned delete tombstone, worktree still present workspace_id=%s root=%s", id, ws.Root)
+			}
+		}
+	})
+}
+
 // finishInterruptedDelete completes a delete that was tombstoned but interrupted
 // (e.g. the process quit/crashed after the worktree was removed but before the
 // metadata was). It only fires when a tombstone exists AND the worktree is gone,
 // so a tombstone left by a delete that failed before removing the worktree (dir
-// still present) keeps the workspace usable. Returns true when the caller should
+// still present) keeps the workspace usable, and is itself dropped once it is
+// too old to belong to a running delete. Returns true when the caller should
 // skip surfacing the workspace (the delete finished or cleanup is in progress
 // for already-removed state); returns false when the workspace should surface
 // because the branch could not be deleted and the user needs to see it.
@@ -137,6 +180,7 @@ func (s *Service) finishInterruptedDelete(ws *data.Workspace) bool {
 	case actionKeepWorkspace:
 		// A surviving worktree means an earlier delete failed before removing it;
 		// do not finish the delete — the workspace must stay usable.
+		s.expireDeleteTombstones(ws)
 		return false
 	case actionDefer:
 		// Absence is unproven (permission/transient stat error): keep the

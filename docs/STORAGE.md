@@ -19,7 +19,7 @@ per-identity flock, never assumed from the atomic write.
 | `~/.amux/project-scripts.json` | `ProjectScriptStore` | empty config | same split as env: read → zero config, write → preserve to `.bak` + refuse (`CorruptStoreError`) | read → zero config; **write refuses** | same quarantine `.bak` as env |
 | `~/.amux/port-reservations.json` | `PortReservationStore` | empty non-nil map | **fails closed** — full-envelope validation rejects truncated, null, overlapping, or undecodable bytes; reads never substitute an empty map | refuses (v1 only, exactly) | none |
 | `~/.amux/workspaces-metadata/<id>/script-transcripts.json` | `ScriptTranscriptStore` | empty map | read → skip dir silently; **write refuses** the whole transaction (never replaces unknown data) | read → skip; write refuses | none |
-| `~/.amux/workspaces-metadata/<id>/.deleting` | tombstone marker | n/a (presence/absence only) | n/a — a 1-byte marker, not decoded | n/a | n/a |
+| `~/.amux/workspaces-metadata/<id>/.deleting` | tombstone marker | n/a (presence, plus the mtime: beside a surviving worktree, a marker over an hour old is cleared) | n/a — a 1-byte marker, not decoded | n/a | n/a |
 
 ## Read/write asymmetry is the pattern
 
