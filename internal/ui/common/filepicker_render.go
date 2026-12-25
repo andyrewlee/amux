@@ -19,10 +19,11 @@ func (fp *FilePicker) View() string {
 	return fp.dialogStyle().Render(content)
 }
 
-const filePickerContentWidth = 55
+// filePickerWidth is the whole box, border and padding included.
+const filePickerWidth = 55
 
 func (fp *FilePicker) dialogStyle() lipgloss.Style {
-	return dialogBorderStyle(filePickerContentWidth)
+	return dialogBorderStyle(filePickerWidth)
 }
 
 func (fp *FilePicker) dialogFrame() (frameX, frameY, offsetX, offsetY int) {
@@ -30,16 +31,21 @@ func (fp *FilePicker) dialogFrame() (frameX, frameY, offsetX, offsetY int) {
 }
 
 func (fp *FilePicker) dialogBounds(contentHeight int) (x, y, w, h int) {
-	frameX, frameY, _, _ := fp.dialogFrame()
-	return centerDialogBounds(fp.width, fp.height, filePickerContentWidth, frameX, frameY, contentHeight)
+	return centerDialogBounds(fp.width, fp.height, fp.dialogStyle(), contentHeight)
+}
+
+// displayPath is the current path as drawn: one row, safe to render. Shared by
+// renderLines and inputOffset so the caret row matches the drawn rows.
+func (fp *FilePicker) displayPath() string {
+	path := SanitizeDisplayText(fp.currentPath, len(fp.currentPath))
+	return truncateToWidth(path, dialogInnerWidth(filePickerWidth))
 }
 
 func (fp *FilePicker) renderLines() []string {
 	fp.rowHits = fp.rowHits[:0]
 	fp.buttonHits = fp.buttonHits[:0]
 
-	// Content width (dialog width minus horizontal padding)
-	contentWidth := filePickerContentWidth - 4 // Padding(1, 2) = 2 chars each side
+	contentWidth := dialogInnerWidth(filePickerWidth)
 
 	lines := []string{}
 	appendLines := func(s string) {
@@ -65,8 +71,7 @@ func (fp *FilePicker) renderLines() []string {
 	// Current path - truncate if too long
 	pathStyle := lipgloss.NewStyle().
 		Foreground(ColorSecondary())
-	displayPath := truncateToWidth(fp.currentPath, contentWidth)
-	appendLines(pathStyle.Render(displayPath))
+	appendLines(pathStyle.Render(fp.displayPath()))
 	appendBlank(2)
 
 	// Input
@@ -133,13 +138,12 @@ func (fp *FilePicker) renderLines() []string {
 
 	if fp.showKeymapHints {
 		appendBlank(1)
-		helpWidth := 51
-		helpLines := fp.helpLines(helpWidth)
+		helpLines := fp.helpLines(contentWidth)
 		lines = append(lines, helpLines...)
 	}
 
 	fp.lastContentHeight = len(lines)
-	return lines
+	return fitDialogRows(lines, contentWidth)
 }
 
 // truncateToWidth truncates a string to fit within the given width,
@@ -169,7 +173,7 @@ func (fp *FilePicker) renderButtonsLine(baseLine int) string {
 	var parts []string
 	x := 0
 	for i, btn := range buttons {
-		width := min(lipgloss.Width(btn.label), filePickerContentWidth-x)
+		width := min(lipgloss.Width(btn.label), dialogInnerWidth(filePickerWidth)-x)
 		fp.addButtonHit(btn.id, baseLine, x, width)
 		parts = append(parts, btn.label)
 		x += width
@@ -182,16 +186,12 @@ func (fp *FilePicker) renderButtonsLine(baseLine int) string {
 }
 
 func (fp *FilePicker) addRowHit(index, lineIndex int) {
-	width := filePickerContentWidth
-	if width <= 0 {
-		return
-	}
 	fp.rowHits = append(fp.rowHits, filePickerRowHit{
 		index: index,
 		region: HitRegion{
 			X:      0,
 			Y:      lineIndex,
-			Width:  width,
+			Width:  dialogInnerWidth(filePickerWidth),
 			Height: 1,
 		},
 	})
@@ -254,8 +254,6 @@ func (fp *FilePicker) primaryActionLabel() string {
 }
 
 func (fp *FilePicker) inputOffset() int {
-	contentWidth := filePickerContentWidth - 4 // Padding(1, 2) = 2 chars each side
-
 	titleStyle := lipgloss.NewStyle().
 		Bold(true).
 		Foreground(ColorPrimary()).
@@ -263,12 +261,9 @@ func (fp *FilePicker) inputOffset() int {
 	pathStyle := lipgloss.NewStyle().
 		Foreground(ColorSecondary())
 
-	// Use truncated path to match renderLines() behavior
-	displayPath := truncateToWidth(fp.currentPath, contentWidth)
-
 	offset := lipgloss.Height(titleStyle.Render(fp.title))
 	offset += 2 // blank lines after title
-	offset += lipgloss.Height(pathStyle.Render(displayPath))
+	offset += lipgloss.Height(pathStyle.Render(fp.displayPath()))
 	offset += 2 // blank lines after path
 	return offset
 }

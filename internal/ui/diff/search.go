@@ -7,13 +7,12 @@ import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/andyrewlee/amux/internal/ui/common"
 )
 
 // diffMatch is one literal-substring hit: a rune span inside a source line's
-// stripped Content. Matches are per-span (a line with two hits is two
+// displayContent. Matches are per-span (a line with two hits is two
 // matches) so n/N cycling reaches every occurrence, mirroring the output
 // viewers' contract.
 type diffMatch struct {
@@ -174,10 +173,10 @@ func (m *Model) scrollToMatch() {
 	m.scroll = m.clampScroll(matchRow - height/2)
 }
 
-// strippedContent returns each source line's ANSI-stripped text, cached for
-// the loaded diff so a query edit does not re-strip (and re-allocate) every
-// line. The cache is keyed on the diff pointer; invalidateRows drops it
-// alongside the row layout.
+// strippedContent returns each source line's displayContent — the one text both
+// rendering and search work in — cached for the loaded diff so a query edit
+// does not re-strip (and re-allocate) every line. The cache is keyed on the
+// diff pointer; invalidateRows drops it alongside the row layout.
 func (m *Model) strippedContent() []string {
 	if m.diff == nil {
 		return nil
@@ -185,9 +184,7 @@ func (m *Model) strippedContent() []string {
 	if m.strippedLinesFor != m.diff {
 		stripped := make([]string, len(m.diff.Lines))
 		for i, line := range m.diff.Lines {
-			// Same reason buildVisualRows strips: repo-controlled bytes must
-			// not reach search styling with their escapes intact either.
-			stripped[i] = ansi.Strip(line.Content)
+			stripped[i] = displayContent(line)
 		}
 		m.strippedLines = stripped
 		m.strippedLinesFor = m.diff
@@ -196,9 +193,10 @@ func (m *Model) strippedContent() []string {
 }
 
 // recomputeMatches scans the diff's source lines for the query — literal,
-// case-insensitive substring over the stripped Content (so +/- markers and
-// @@ headers match as written). Rune spans are recorded on the stripped
-// text, the same coordinates buildVisualRows segments in.
+// case-insensitive substring over the displayed content (so +/- markers and
+// @@ headers match as written, and a tab matches as the spaces it renders to).
+// Rune spans are recorded on that text, the same coordinates buildVisualRows
+// segments in.
 func (m *Model) recomputeMatches() {
 	prevLine := -1
 	if m.matchIdx >= 0 && m.matchIdx < len(m.matches) {

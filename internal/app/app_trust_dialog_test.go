@@ -80,8 +80,8 @@ func TestTrustDialog_ManifestSanitizesCommands(t *testing.T) {
 	if strings.Contains(view, "\x1b") {
 		t.Fatalf("trust dialog rendered a raw escape, got:\n%q", view)
 	}
-	if !strings.Contains(view, "echo hi") {
-		t.Fatalf("sanitized command text missing, got:\n%s", view)
+	if !strings.Contains(view, "echo <U+001B>[2Jhi") {
+		t.Fatalf("visible form of the escape missing, got:\n%s", view)
 	}
 }
 
@@ -122,10 +122,11 @@ func TestTrustDialog_ManifestSanitizesEnvKeys(t *testing.T) {
 	}
 }
 
-// TestTrustDialog_ManifestStripsBidiControls pins the Trojan-Source fix: a
+// TestTrustDialog_ManifestNeutralizesBidiControls pins the Trojan-Source fix: a
 // repo command carrying Unicode bidi/format controls (which make the rendered
-// dialog text differ from the bytes that would run) must not reach the frame.
-func TestTrustDialog_ManifestStripsBidiControls(t *testing.T) {
+// dialog text differ from the bytes that would run) must not reach the frame
+// as itself. It shows as its code point instead.
+func TestTrustDialog_ManifestNeutralizesBidiControls(t *testing.T) {
 	repo := t.TempDir()
 	workspaceSetupConfig(t, repo, `{"run":"echo \u202e hello", "env":{"K\u202eY":"v"}}`)
 	ws := data.NewWorkspace("feature", "feature", "main", repo, filepath.Join(repo, "ws"))
@@ -139,8 +140,8 @@ func TestTrustDialog_ManifestStripsBidiControls(t *testing.T) {
 			t.Fatalf("trust dialog rendered bidi/format rune U+%04X, got:\n%s", r, view)
 		}
 	}
-	if !strings.Contains(view, "run: echo  hello") {
-		t.Fatalf("sanitized command text missing, got:\n%s", view)
+	if !strings.Contains(view, "run: echo <U+202E> hello") {
+		t.Fatalf("visible form of the bidi rune missing, got:\n%s", view)
 	}
 }
 

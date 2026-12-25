@@ -9,14 +9,43 @@ func (s *SettingsDialog) dialogFrame() (frameX, frameY, offsetX, offsetY int) {
 }
 
 func (s *SettingsDialog) dialogBounds(contentHeight int) (x, y, w, h int) {
-	frameX, frameY, _, _ := s.dialogFrame()
-	return centerDialogBounds(s.width, s.height, s.dialogContentWidth(), frameX, frameY, contentHeight)
+	return centerDialogBounds(s.width, s.height, s.dialogStyle(), contentHeight)
 }
+
+// innerWidth is the cells one settings row may occupy before the dialog style
+// would wrap it.
+func (s *SettingsDialog) innerWidth() int {
+	return dialogInnerWidth(s.dialogContentWidth())
+}
+
+// fieldText composes a `name: value` row that fits beside the two-cell cursor
+// prefix. Fields are append-only, so while one is focused its tail stays
+// visible (that is where typing lands); otherwise the start identifies the
+// value. A long name gives way before the value disappears entirely.
+func (s *SettingsDialog) fieldText(name, value string, focused bool) string {
+	name = SanitizeDisplayText(name, len(name))
+	value = SanitizeDisplayText(value, len(value))
+	const sep = ": "
+	avail := max(2, s.innerWidth()-settingsRowPrefixWidth-len(sep))
+	valueWidth := lipgloss.Width(value)
+	if lipgloss.Width(name)+valueWidth <= avail {
+		return name + sep + value
+	}
+	name = TruncateRightCells(name, avail-min(valueWidth, avail/2), "…", 0)
+	budget := avail - lipgloss.Width(name)
+	if focused {
+		return name + sep + TruncateLeftCells(value, budget, "…", 0)
+	}
+	return name + sep + TruncateRightCells(value, budget, "…", 0)
+}
+
+// settingsRowPrefixWidth is the cursor gutter every focusable row starts with.
+const settingsRowPrefixWidth = 2
 
 func (s *SettingsDialog) addHit(item settingsItem, index, y int) {
 	s.hitRegions = append(s.hitRegions, settingsHitRegion{
 		item: item, index: index,
-		region: HitRegion{X: 0, Y: y, Width: s.dialogContentWidth(), Height: 1},
+		region: HitRegion{X: 0, Y: y, Width: s.innerWidth(), Height: 1},
 	})
 }
 
@@ -63,7 +92,7 @@ func (s *SettingsDialog) renderLines() []string {
 			prefix = Icons.Cursor + " "
 		}
 		y := len(lines)
-		lines = append(lines, prefix+style.Render(f.name+": "+f.value))
+		lines = append(lines, prefix+style.Render(s.fieldText(f.name, f.value, s.focusedItem == f.item)))
 		s.addHit(f.item, -1, y)
 	}
 	lines = append(lines, "")
@@ -88,7 +117,7 @@ func (s *SettingsDialog) renderLines() []string {
 			prefix = Icons.Cursor + " "
 		}
 		y := len(lines)
-		lines = append(lines, prefix+style.Render(f.name+": "+f.value))
+		lines = append(lines, prefix+style.Render(s.fieldText(f.name, f.value, s.focusedItem == f.item)))
 		s.addHit(f.item, -1, y)
 	}
 	lines = append(lines, "")
@@ -102,7 +131,9 @@ func (s *SettingsDialog) renderLines() []string {
 		lines = append(lines, muted.Render("  "+s.currentVersion))
 	}
 	if s.updateHint != "" {
-		lines = append(lines, muted.Render("  "+s.updateHint))
+		// The hint carries the upgrade command, so it wraps instead of
+		// losing its end to an ellipsis.
+		lines = s.appendWrapped(lines, muted, s.updateHint)
 	}
 
 	if s.updateAvailable {
@@ -124,6 +155,14 @@ func (s *SettingsDialog) renderLines() []string {
 	lines = append(lines, style.Render("[Close]"))
 	s.addHit(settingsItemClose, -1, y)
 
+	return fitDialogRows(lines, s.innerWidth())
+}
+
+// appendWrapped appends indented prose as however many rows it needs.
+func (s *SettingsDialog) appendWrapped(lines []string, style lipgloss.Style, text string) []string {
+	for _, row := range wrapDialogText(text, s.innerWidth()-settingsRowPrefixWidth) {
+		lines = append(lines, style.Render("  "+row))
+	}
 	return lines
 }
 
@@ -163,13 +202,14 @@ func (s *SettingsDialog) renderAssistantLines(lines []string, label, muted lipgl
 			prefix = Icons.Cursor + " "
 		}
 		y := len(lines)
-		lines = append(lines, prefix+style.Render(name+": "+s.assistantCommands[name]))
+		focused := s.focusedItem == settingsItemAssistants && i == s.assistantCursor
+		lines = append(lines, prefix+style.Render(s.fieldText(name, s.assistantCommands[name], focused)))
 		s.addHit(settingsItemAssistants, i, y)
 	}
 	if s.assistantAdding {
 		lines = s.renderAssistantAddLines(lines, muted)
 	} else if s.assistantNotice != "" {
-		lines = append(lines, muted.Render("  "+s.assistantNotice))
+		lines = s.appendWrapped(lines, muted, s.assistantNotice)
 	}
 	return append(lines, "")
 }
@@ -195,10 +235,10 @@ func (s *SettingsDialog) renderAssistantAddLines(lines []string, muted lipgloss.
 	// on the field being edited instead of on the roster rows above it.
 	s.assistantAddBodyIndex = len(lines) - settingsHeaderLines
 	lines = append(lines,
-		namePrefix+nameStyle.Render("name:    "+s.assistantAddName),
-		cmdPrefix+cmdStyle.Render("command: "+s.assistantAddCmd))
+		namePrefix+nameStyle.Render(s.fieldText("name", "   "+s.assistantAddName, true)),
+		cmdPrefix+cmdStyle.Render(s.fieldText("command", s.assistantAddCmd, true)))
 	if s.assistantAddError != "" {
-		lines = append(lines, lipgloss.NewStyle().Foreground(ColorError()).Render("  "+s.assistantAddError))
+		lines = s.appendWrapped(lines, lipgloss.NewStyle().Foreground(ColorError()), s.assistantAddError)
 	}
 	return lines
 }

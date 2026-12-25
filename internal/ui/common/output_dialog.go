@@ -2,12 +2,15 @@ package common
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // OutputDialogResult is sent when a read-only output dialog closes. Any
@@ -32,9 +35,10 @@ type OutputDialog struct {
 
 	title     string
 	lines     []string
-	offset    int  // first visible content line
-	viewCap   int  // content lines per page, derived from height at SetSize
-	following bool // pin offset to bottom on SetContent until a manual scroll
+	rows      []outputRow // lines wrapped to the box; what paging counts
+	offset    int         // first visible row
+	viewCap   int         // rows per page, derived from the screen height
+	following bool        // pin offset to bottom on SetContent until a manual scroll
 	// attachHint advertises the app-level `a` (attach live session) binding;
 	// only the live-run flavor sets it — the dialog itself never handles `a`.
 	attachHint bool
@@ -52,6 +56,17 @@ type OutputDialog struct {
 	search     SearchCtl
 }
 
+// outputRow is one display row: a whole content line, or one segment of a line
+// too long for the box. startRune is the segment's position in its line, which
+// maps rows to search spans and keeps the reader's place across a resize.
+type outputRow struct {
+	line, startRune int
+	text            string
+}
+
+// outputDialogDefaultPage is the page size before SetSize reports a screen.
+const outputDialogDefaultPage = 10
+
 // outputDialogMatch and the search machinery (updateQueryEdit, jumpMatch,
 // recomputeMatches, repairMatchSelection, …) live in output_dialog_search.go.
 
@@ -60,20 +75,27 @@ type OutputDialog struct {
 // untrusted (script output, repo-derived fields): lines are sanitized at
 // ingestion so a stored line is always a rendered-safe line.
 func NewOutputDialog(title, content string) *OutputDialog {
-	return &OutputDialog{title: title, lines: sanitizeOutputLines(content)}
+	d := &OutputDialog{title: title, lines: sanitizeOutputLines(content), viewCap: outputDialogDefaultPage}
+	d.layoutRows()
+	return d
 }
 
 // sanitizeOutputLines splits content into lines and sanitizes each — the
 // '\n' separators are the caller's own, but escapes/control bytes inside a
 // line are stripped so subprocess output can't inject sequences or fabricate
-// rows into the dialog.
+// rows into the dialog. Tabs expand, so indentation and columns survive, and a
+// line over the cap ends in a visible ellipsis.
 func sanitizeOutputLines(content string) []string {
 	if content == "" {
 		return nil
 	}
 	raw := strings.Split(strings.TrimRight(content, "\n"), "\n")
 	for i, line := range raw {
-		raw[i] = SanitizeDisplayText(line, outputDialogMaxLineRunes)
+		clean := SanitizeExpandTabs(line, outputDialogMaxLineRunes+1)
+		if utf8.RuneCountInString(clean) > outputDialogMaxLineRunes {
+			clean = string([]rune(clean)[:outputDialogMaxLineRunes]) + "…"
+		}
+		raw[i] = clean
 	}
 	return raw
 }
@@ -85,25 +107,97 @@ func (d *OutputDialog) Cursor() *tea.Cursor {
 	return nil
 }
 
-// SetSize records the screen size so View can page the content; height is
-// the only dimension the scroller needs.
+// SetSize records the screen size, re-wraps the content to the new width, and
+// keeps the same text at the top of the page (or the bottom pinned while
+// following).
 func (d *OutputDialog) SetSize(w, h int) {
+	topLine, topRune := 0, 0
+	if d.offset >= 0 && d.offset < len(d.rows) {
+		topLine, topRune = d.rows[d.offset].line, d.rows[d.offset].startRune
+	}
+	oldWidth := d.boxWidth()
 	d.width = w
 	d.height = h
-	// Title + blank + footer ≈ 4 non-content lines inside the border.
-	d.viewCap = max(4, min(30, h-8))
+	if d.boxWidth() != oldWidth {
+		d.layoutRows()
+		d.offset = d.rowAt(topLine, topRune)
+	}
+	d.updatePage()
+	if d.following {
+		d.offset = len(d.rows)
+	}
 	d.clampOffset()
 }
 
+// boxWidth is the whole dialog's width, border and padding included.
+func (d *OutputDialog) boxWidth() int {
+	if d.width <= 0 {
+		return 60
+	}
+	return min(90, max(50, d.width-16))
+}
+
+func (d *OutputDialog) textWidth() int { return dialogInnerWidth(d.boxWidth()) }
+
+// layoutRows wraps lines to the text width. Paging, follow and search
+// scrolling all count these rows: counting lines would let one long line push
+// the footer off the screen.
+func (d *OutputDialog) layoutRows() {
+	width := d.textWidth()
+	d.rows = d.rows[:0]
+	for i, line := range d.lines {
+		if ansi.StringWidth(line) <= width {
+			d.rows = append(d.rows, outputRow{line: i, text: line})
+			continue
+		}
+		start := 0
+		for _, seg := range strings.Split(ansi.Hardwrap(line, width, true), "\n") {
+			d.rows = append(d.rows, outputRow{line: i, startRune: start, text: seg})
+			start += utf8.RuneCountInString(seg)
+		}
+	}
+}
+
+// rowAt returns the row showing the given rune of the given line.
+func (d *OutputDialog) rowAt(line, runeIdx int) int {
+	next := sort.Search(len(d.rows), func(i int) bool {
+		r := d.rows[i]
+		return r.line > line || (r.line == line && r.startRune > runeIdx)
+	})
+	return max(0, next-1)
+}
+
+// updatePage sizes the page to what the screen leaves after the frame, the
+// title, its blank row, the blank row above the footer, and the footer itself.
+func (d *OutputDialog) updatePage() {
+	if d.height <= 0 {
+		d.viewCap = outputDialogDefaultPage
+		return
+	}
+	_, frameY := dialogBorderStyle(d.boxWidth()).GetFrameSize()
+	d.viewCap = max(1, min(30, d.height-frameY-3-d.footerReserve()))
+}
+
+// footerReserve is the row count of the tallest footer this dialog can show at
+// its width. Reserving it up front keeps the page size, and so the pinned
+// bottom, steady when the footer changes with search or follow state.
+func (d *OutputDialog) footerReserve() int {
+	browse := outputFollowingBadge + d.browseHints(true)
+	search := outputFollowingBadge + "match 99999/99999 (wrapped)" + d.searchHints()
+	return max(wrappedLineHeight([]string{browse}, d.textWidth()),
+		wrappedLineHeight([]string{search}, d.textWidth()))
+}
+
 // SetContent replaces the viewed text (e.g. a refreshed capture) and clamps
-// the scroll offset to the new length — pinned to the bottom while
+// the scroll offset to the new row count — pinned to the bottom while
 // following, clamped in place otherwise so a scrolled reader's position is
 // preserved. An active query is re-run against the new snapshot; the
 // selection repairs to the nearest surviving match.
 func (d *OutputDialog) SetContent(content string) {
 	d.lines = sanitizeOutputLines(content)
+	d.layoutRows()
 	if d.following {
-		d.offset = len(d.lines)
+		d.offset = len(d.rows)
 	}
 	d.clampOffset()
 	if d.query != "" {
@@ -116,11 +210,17 @@ func (d *OutputDialog) Following() bool { return d.following }
 
 // SetAttachHint advertises the caller's `a` attach binding in the footer.
 // The dialog does not handle `a` itself — the owning overlay slot does.
-func (d *OutputDialog) SetAttachHint(on bool) { d.attachHint = on }
+func (d *OutputDialog) SetAttachHint(on bool) {
+	d.attachHint = on
+	d.updatePage()
+}
 
 // SetSearchable enables the `/` query field and `n`/`N` match cycling.
 // Enable only for free-form transcript flavors; fixed panels stay default.
-func (d *OutputDialog) SetSearchable(on bool) { d.searchable = on }
+func (d *OutputDialog) SetSearchable(on bool) {
+	d.searchable = on
+	d.updatePage()
+}
 
 // Editing reports whether the dialog is in query-edit mode — consuming all
 // input including paste. The owning overlay uses it to gate app-level key
@@ -159,7 +259,7 @@ func (d *OutputDialog) Update(msg tea.Msg) (*OutputDialog, tea.Cmd) {
 		d.following = !d.following
 		d.search.Apply(SearchScroll)
 		if d.following {
-			d.offset = len(d.lines)
+			d.offset = len(d.rows)
 		}
 	case key.Matches(keyMsg, key.NewBinding(key.WithKeys("up", "k"))):
 		d.following = false
@@ -185,7 +285,7 @@ func (d *OutputDialog) Update(msg tea.Msg) (*OutputDialog, tea.Cmd) {
 		// Jump-to-bottom doubles as follow-resume (tail -f convention).
 		d.following = true
 		d.search.Apply(SearchScroll)
-		d.offset = len(d.lines)
+		d.offset = len(d.rows)
 	}
 	d.clampOffset()
 	return d, nil
@@ -206,7 +306,7 @@ func TrimLastWord(s string) string {
 }
 
 func (d *OutputDialog) clampOffset() {
-	maxOff := len(d.lines) - d.viewCap
+	maxOff := len(d.rows) - d.viewCap
 	if maxOff < 0 {
 		maxOff = 0
 	}
@@ -222,43 +322,65 @@ func (d *OutputDialog) View() string {
 	if !d.visible {
 		return ""
 	}
-	w := 60
-	if d.width > 0 {
-		w = min(90, max(50, d.width-16))
+	style := dialogBorderStyle(d.boxWidth())
+	lines := d.renderLines(d.textWidth())
+	// On a screen too short for the chrome plus one row, lose the footer
+	// rather than draw past the bottom edge.
+	if _, frameY := style.GetFrameSize(); d.height > 0 {
+		lines = lines[:min(len(lines), max(1, d.height-frameY))]
 	}
-	return dialogBorderStyle(w).Render(strings.Join(d.renderLines(w), "\n"))
+	return style.Render(strings.Join(lines, "\n"))
 }
 
+// renderLines returns the dialog's rows, each at most w cells, so the frame
+// style never wraps one and the row count is the rendered height.
 func (d *OutputDialog) renderLines(w int) []string {
 	title := lipgloss.NewStyle().Bold(true).Foreground(ColorPrimary())
 	muted := lipgloss.NewStyle().Foreground(ColorMuted())
 
-	lines := []string{title.Render(SanitizeDisplayText(d.title, dialogMaxTitleRunes)), ""}
-	capLines := d.viewCap
-	if capLines < 1 {
-		capLines = 10
-	}
+	titleText := ansi.Truncate(SanitizeDisplayText(d.title, dialogMaxTitleRunes), w, "…")
+	lines := []string{title.Render(titleText), ""}
 	if len(d.lines) == 0 {
 		lines = append(lines, muted.Render("(no output)"))
 	} else {
-		end := d.offset + capLines
-		if end > len(d.lines) {
-			end = len(d.lines)
-		}
-		matchLine, match := -1, outputDialogMatch{}
+		match := outputDialogMatch{line: -1}
 		if d.matchIdx >= 0 && d.matchIdx < len(d.matches) {
-			matchLine = d.matches[d.matchIdx].line
 			match = d.matches[d.matchIdx]
 		}
-		for i := d.offset; i < end; i++ {
-			line := d.lines[i]
-			if i == matchLine {
-				line = highlightedLine(line, match)
-			}
-			lines = append(lines, line)
+		for _, row := range d.rows[d.offset:min(d.offset+d.viewCap, len(d.rows))] {
+			lines = append(lines, highlightedRow(row, match))
 		}
 	}
-	return append(lines, "", d.renderFooter(w, capLines, muted))
+	footer := lipgloss.Wrap(d.renderFooter(w, d.viewCap, muted), w, "")
+	return append(append(lines, ""), strings.Split(footer, "\n")...)
+}
+
+// outputFollowingBadge leads the footer while follow mode is on.
+const outputFollowingBadge = "[following] "
+
+func (d *OutputDialog) attachHintText() string {
+	if d.attachHint {
+		return "a attach  "
+	}
+	return ""
+}
+
+// browseHints is the footer with no query; paged adds the page keys that only
+// matter when the content overflows.
+func (d *OutputDialog) browseHints(paged bool) string {
+	hints := "up/down scroll  "
+	if d.searchable {
+		hints = "/ search  " + hints
+	}
+	if paged {
+		hints += "pgup/pgdn page  G bottom  "
+	}
+	return hints + d.attachHintText() + "y copy  f follow  esc close"
+}
+
+// searchHints follows the match status while a query is accepted.
+func (d *OutputDialog) searchHints() string {
+	return "  n/N next/prev  " + d.attachHintText() + "y copy  f follow  esc close"
 }
 
 // renderFooter builds the footer for the dialog's current mode. While
@@ -267,10 +389,6 @@ func (d *OutputDialog) renderLines(w int) []string {
 // `(wrapped)` marker on the jump that wrapped; otherwise the standard
 // scroll/follow/close hints show.
 func (d *OutputDialog) renderFooter(w, capLines int, muted lipgloss.Style) string {
-	attach := ""
-	if d.attachHint {
-		attach = "a attach  "
-	}
 	accent := lipgloss.NewStyle().Foreground(ColorPrimary()).Bold(true)
 	switch {
 	case d.search.Editing():
@@ -321,19 +439,13 @@ func (d *OutputDialog) renderFooter(w, capLines int, muted lipgloss.Style) strin
 		}
 		prefix := ""
 		if d.following {
-			prefix = accent.Render("[following] ")
+			prefix = accent.Render(outputFollowingBadge)
 		}
-		return prefix + accent.Render(status) + muted.Render("  n/N next/prev  "+attach+"y copy  f follow  esc close")
+		return prefix + accent.Render(status) + muted.Render(d.searchHints())
 	}
-	footer := "up/down scroll  " + attach + "y copy  f follow  esc close"
-	if len(d.lines) > capLines {
-		footer = "up/down scroll  pgup/pgdn page  G bottom  " + attach + "y copy  f follow  esc close"
-	}
-	if d.searchable {
-		footer = "/ search  " + footer
-	}
+	footer := d.browseHints(len(d.rows) > capLines)
 	if d.following {
-		return accent.Render("[following] ") + muted.Render(footer)
+		return accent.Render(outputFollowingBadge) + muted.Render(footer)
 	}
 	return muted.Render(footer)
 }
