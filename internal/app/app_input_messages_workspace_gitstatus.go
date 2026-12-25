@@ -44,9 +44,11 @@ func (a *App) applySidebarGitStatus(msg messages.GitStatusResult) {
 // handleGitStatusBatchResult applies a reload's batched status results: the
 // dashboard cache absorbs every entry, the sidebar picks up the active
 // workspace's result — all inside one message → one render pass. Each result
-// also clears its root's dedup mark and drains any coalesced follow-up.
+// also clears its root's dedup mark; coalesced follow-ups run as one batch, so
+// they too cost one command and one render pass.
 func (a *App) handleGitStatusBatchResult(msg messages.GitStatusBatchResult) tea.Cmd {
 	var cmds []tea.Cmd
+	var followUps []gitStatusBatchItem
 	for _, result := range msg.Results {
 		newDashboard, cmd := a.dashboard.Update(messages.GitStatusResult{
 			Root:   result.Root,
@@ -58,9 +60,12 @@ func (a *App) handleGitStatusBatchResult(msg messages.GitStatusBatchResult) tea.
 			cmds = append(cmds, cmd)
 		}
 		a.applySidebarGitStatus(result)
-		if cmd := a.gitStatusFollowUp(result.Root); cmd != nil {
-			cmds = append(cmds, cmd)
+		if want, owed := a.admitGitStatusFollowUp(result.Root); owed {
+			followUps = append(followUps, gitStatusBatchItem{root: result.Root, want: want})
 		}
+	}
+	if cmd := a.gitStatusBatchCmd(followUps); cmd != nil {
+		cmds = append(cmds, cmd)
 	}
 	return common.SafeBatch(cmds...)
 }

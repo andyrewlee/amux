@@ -2,12 +2,18 @@ package app
 
 import (
 	"errors"
+	"fmt"
+	"runtime/debug"
+	"slices"
+	"sync"
+	"sync/atomic"
 
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/andyrewlee/amux/internal/coalesce"
 	"github.com/andyrewlee/amux/internal/data"
 	"github.com/andyrewlee/amux/internal/git"
+	"github.com/andyrewlee/amux/internal/logging"
 	"github.com/andyrewlee/amux/internal/messages"
 	"github.com/andyrewlee/amux/internal/ui/common"
 )
@@ -106,44 +112,63 @@ func (a *App) gitStatusDedupEntry(root string) *coalesce.Entry[gitStatusWant] {
 }
 
 func (a *App) gitStatusCmd(root string, full bool) tea.Cmd {
-	// panicAsMsg: a producer panic must still emit a Tracked result or the
-	// root's in-flight mark stays set forever and the status column freezes.
-	return panicAsMsg(func() tea.Msg {
-		if a.gitStatus == nil {
-			return messages.GitStatusResult{Root: root, Tracked: true}
+	svc := a.gitStatus
+	return func() tea.Msg {
+		result := refreshGitStatus(svc, root, full)
+		result.Tracked = true
+		return result
+	}
+}
+
+// refreshGitStatus runs one status refresh off-loop. A panic becomes an error
+// result: every refresh must report its root, or the root's in-flight mark
+// stays set forever and the status column freezes.
+func refreshGitStatus(svc GitStatusService, root string, full bool) (result messages.GitStatusResult) {
+	defer func() {
+		if r := recover(); r != nil {
+			logging.Error("panic refreshing git status for %s: %v\n%s", root, r, debug.Stack())
+			result = messages.GitStatusResult{Root: root, Err: fmt.Errorf("git status panic: %v", r)}
 		}
-		var status *git.StatusResult
-		var err error
-		if full {
-			status, err = a.gitStatus.Refresh(root)
-		} else {
-			status, err = a.gitStatus.RefreshFast(root)
-		}
-		if err == nil {
-			a.gitStatus.UpdateCache(root, status)
-		}
-		return messages.GitStatusResult{Root: root, Status: status, Err: err, Tracked: true}
-	}, func(err error) tea.Msg {
-		return messages.GitStatusResult{Root: root, Err: err, Tracked: true}
-	})
+	}()
+	if svc == nil {
+		return messages.GitStatusResult{Root: root}
+	}
+	refresh := svc.RefreshFast
+	if full {
+		refresh = svc.Refresh
+	}
+	status, err := refresh(root)
+	if err == nil {
+		svc.UpdateCache(root, status)
+	}
+	return messages.GitStatusResult{Root: root, Status: status, Err: err}
 }
 
 // gitStatusFollowUp runs on the Update goroutine when a tracked result lands:
 // it discharges the root's coalescer and, if requests coalesced meanwhile,
 // emits exactly one follow-up refresh — full if any waiter asked for it.
 func (a *App) gitStatusFollowUp(root string) tea.Cmd {
-	if root == "" {
+	want, owed := a.admitGitStatusFollowUp(root)
+	if !owed {
 		return nil
 	}
+	return a.gitStatusCmd(root, want.full)
+}
+
+// admitGitStatusFollowUp is gitStatusFollowUp without the command, so that a
+// batch can gather its follow-ups into another batch. When it reports true the
+// root is marked in flight again and the caller must refresh it.
+func (a *App) admitGitStatusFollowUp(root string) (gitStatusWant, bool) {
 	entry := a.gitStatusCoalesce[root]
 	if entry == nil {
-		return nil
+		return gitStatusWant{}, false
 	}
 	rerun, want := entry.Complete()
 	if !rerun {
-		return nil
+		return gitStatusWant{}, false
 	}
-	return a.enqueueGitStatus(root, want.full)
+	start, want := entry.Admit(want)
+	return want, start
 }
 
 // requestGitStatus requests git status for a workspace using fast mode (skips line stats).
@@ -151,53 +176,74 @@ func (a *App) requestGitStatus(root string) tea.Cmd {
 	return a.enqueueGitStatus(root, false)
 }
 
-// requestGitStatusBatch refreshes fast-mode status for every root in one
-// sequential Cmd and returns a single GitStatusBatchResult — the reload
-// path's alternative to one goroutine + one message per workspace. Roots
-// already being refreshed coalesce into pending follow-ups instead of
-// joining this batch.
+// requestGitStatusBatch refreshes fast-mode status for every root in one Cmd
+// and returns a single GitStatusBatchResult — the reload path's alternative to
+// one goroutine + one message per workspace. Roots already being refreshed
+// coalesce into pending follow-ups instead of joining this batch.
 func (a *App) requestGitStatusBatch(roots []string) tea.Cmd {
-	if len(roots) == 0 {
-		return nil
-	}
-	run := make([]string, 0, len(roots))
+	run := make([]gitStatusBatchItem, 0, len(roots))
 	for _, root := range roots {
 		if root == "" {
 			continue
 		}
 		// Fast-mode batch admits: a root already refreshing coalesces into
 		// its pending obligation rather than joining the batch.
-		if start, _ := a.gitStatusDedupEntry(root).Admit(gitStatusWant{full: false}); start {
-			run = append(run, root)
+		if start, want := a.gitStatusDedupEntry(root).Admit(gitStatusWant{full: false}); start {
+			run = append(run, gitStatusBatchItem{root: root, want: want})
 		}
 	}
-	if len(run) == 0 {
+	return a.gitStatusBatchCmd(run)
+}
+
+// gitStatusBatchItem is one admitted root of a batch refresh.
+type gitStatusBatchItem struct {
+	root string
+	want gitStatusWant
+}
+
+// gitStatusBatchWorkers bounds how many git subprocesses one batch runs at
+// once: enough that a slow worktree does not hold up the rest, few enough that
+// a reload with dozens of workspaces does not swamp the disk.
+const gitStatusBatchWorkers = 4
+
+// gitStatusBatchCmd refreshes already-admitted roots, the active workspace's
+// first, and reports exactly one result per item so that
+// handleGitStatusBatchResult can clear every in-flight mark.
+func (a *App) gitStatusBatchCmd(items []gitStatusBatchItem) tea.Cmd {
+	if len(items) == 0 {
 		return nil
 	}
-	// panicAsMsg: a mid-batch panic must still emit one result per marked
-	// root — handleGitStatusBatchResult clears in-flight marks per entry, so
-	// a bare messages.Error would leave every run root stuck in-flight.
-	return panicAsMsg(func() tea.Msg {
-		batch := messages.GitStatusBatchResult{Results: make([]messages.GitStatusResult, 0, len(run))}
-		for _, root := range run {
-			if a.gitStatus == nil {
-				batch.Results = append(batch.Results, messages.GitStatusResult{Root: root})
-				continue
-			}
-			status, err := a.gitStatus.RefreshFast(root)
-			if err == nil {
-				a.gitStatus.UpdateCache(root, status)
-			}
-			batch.Results = append(batch.Results, messages.GitStatusResult{Root: root, Status: status, Err: err})
+	if a.activeWorkspace != nil {
+		// Exact match only: this is ordering, not identity, and resolving
+		// symlinks for every root would put disk I/O on the Update loop.
+		active := slices.IndexFunc(items, func(item gitStatusBatchItem) bool {
+			return item.root == a.activeWorkspace.Root
+		})
+		if active > 0 {
+			first := items[active]
+			copy(items[1:active+1], items[:active])
+			items[0] = first
 		}
-		return batch
-	}, func(err error) tea.Msg {
-		results := make([]messages.GitStatusResult, 0, len(run))
-		for _, root := range run {
-			results = append(results, messages.GitStatusResult{Root: root, Err: err})
+	}
+	svc := a.gitStatus
+	return func() tea.Msg {
+		results := make([]messages.GitStatusResult, len(items))
+		var next atomic.Int64
+		var workers sync.WaitGroup
+		for range min(gitStatusBatchWorkers, len(items)) {
+			workers.Go(func() {
+				for {
+					i := int(next.Add(1)) - 1
+					if i >= len(items) {
+						return
+					}
+					results[i] = refreshGitStatus(svc, items[i].root, items[i].want.full)
+				}
+			})
 		}
+		workers.Wait()
 		return messages.GitStatusBatchResult{Results: results}
-	})
+	}
 }
 
 // requestGitStatusFull requests git status with full line stats (for sidebar display).

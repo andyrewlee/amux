@@ -75,9 +75,10 @@ guard in the typed-result handler) must NOT rely on SafeCmd alone: a panic
 becomes `messages.Error`, which never reaches the typed handler, so the guard
 stays set and the feature silently dies for the session. Wrap those producers
 with `panicAsMsg` (`app_panic_results.go`) so a panic emits the feature's own
-failure result instead — git status, run-script status, upgrade, and the tmux
-activity scan all use it; `wrapLifecycleCmd` does the same for workspace
-lifecycle ops.
+failure result instead — run-script status, upgrade, and the tmux activity scan
+all use it. `refreshGitStatus` does the same per root, so one panicking
+worktree costs a batch only its own result, and `wrapLifecycleCmd` does it for
+workspace lifecycle ops.
 
 The Update side has the same freeze risk: a handler that panics mid-body
 discards every cmd it built — including the tail-position re-arm that keeps a
