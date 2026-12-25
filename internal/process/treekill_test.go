@@ -51,7 +51,7 @@ func TestKillProcessGroup_BasicTermination(t *testing.T) {
 	err := KillProcessGroup(pid, KillOptions{GracePeriod: 100 * time.Millisecond})
 	if err != nil {
 		if err == syscall.EPERM {
-			t.Skip("signal permissions restricted in this environment")
+			t.Skip("process-group signals restricted in this sandbox")
 		}
 		t.Errorf("KillProcessGroup returned error: %v", err)
 	}
@@ -88,7 +88,7 @@ func TestKillProcessGroup_EscalationToSIGKILL(t *testing.T) {
 
 	if err != nil {
 		if err == syscall.EPERM {
-			t.Skip("signal permissions restricted in this environment")
+			t.Skip("process-group signals restricted in this sandbox")
 		}
 		t.Errorf("KillProcessGroup returned error: %v", err)
 	}
@@ -154,7 +154,7 @@ func TestKillProcessGroup_ChildProcessCleanup(t *testing.T) {
 	err = KillProcessGroup(pid, KillOptions{GracePeriod: 100 * time.Millisecond})
 	if err != nil {
 		if err == syscall.EPERM {
-			t.Skip("signal permissions restricted in this environment")
+			t.Skip("process-group signals restricted in this sandbox")
 		}
 		t.Errorf("KillProcessGroup returned error: %v", err)
 	}
@@ -211,7 +211,7 @@ func TestKillProcessGroup_OrphanedGroupReaped(t *testing.T) {
 	err = KillProcessGroup(pid, KillOptions{GracePeriod: 50 * time.Millisecond})
 	if err != nil {
 		if err == syscall.EPERM {
-			t.Skip("signal permissions restricted in this environment")
+			t.Skip("process-group signals restricted in this sandbox")
 		}
 		t.Errorf("KillProcessGroup returned error: %v", err)
 	}
@@ -276,7 +276,7 @@ func TestForceKillProcess_KillsLiveGroup(t *testing.T) {
 
 	if err := ForceKillProcess(pid); err != nil {
 		if err == syscall.EPERM {
-			t.Skip("signal permissions restricted in this environment")
+			t.Skip("process-group signals restricted in this sandbox")
 		}
 		t.Fatalf("ForceKillProcess: %v", err)
 	}

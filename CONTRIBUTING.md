@@ -82,7 +82,7 @@ Pull requests are gated by the local gates above plus the git hooks — nothing 
 - if touching `internal/tmux/`, `internal/e2e/`, `internal/pty/`, or the sidebar tmux tests in `internal/ui/sidebar/`: `go test ./internal/tmux ./internal/e2e`
 - for race coverage on the real-tmux packages (`test_pkgs.sh` excludes them from `make test-race`): `make test-race-tmux` — skips cleanly without tmux; `make ci` runs it too
 - before landing PTY-ingest or render-pipeline changes: `make soak` — runs `TestSoakHarnessPTY` (a `soak`-build-tagged sustained synthetic-PTY workload through the app, exercising the message pump under load for 5m by default; `AMUX_SOAK_DURATION=2m` or `AMUX_SOAK_MINUTES=10` to adjust). Also part of `make ci-nightly`
-- after touching `internal/vterm` parsing or `internal/git` porcelain parsing: `make fuzz` — runs the four fuzz targets (`FuzzANSIParser`, `FuzzRenderInvariant`, `FuzzParseStatusPorcelain`, `FuzzParseWorktreeList`) for `FUZZ_TIME` each (default 30s). Without it the corpus never mutates — the seeds alone run inside `make test`. Also part of `make ci-nightly`
+- after touching `internal/vterm` parsing or `internal/git` porcelain parsing: `make fuzz` — runs every fuzz target (`FuzzANSIParser`, `FuzzRenderInvariant`, `FuzzParseStatusPorcelain`, `FuzzParseNameStatus`, `FuzzParseWorktreeList`, `FuzzParseWorktreeListZ`; `make check-fuzz-targets` keeps the recipe complete) for `FUZZ_TIME` each (default 30s). Without it the corpus never mutates — the seeds alone run inside `make test`. Also part of `make ci-nightly`
 - if touching the agent input/send path (`internal/pty/terminal.go`, `internal/ui/center/tab_actor_write.go`, `internal/pty/`, agent keystroke forwarding): `make verify-loop` — proves a real agent receives keystrokes end-to-end (incl. a literal CR); `make devcheck` does not, since the real-tmux tests skip there
 
 Merging PRs: with no server-side CI, the hook gates run on the committer's machine — a web-UI squash merge runs *none* of them. For dependabot (grouped gomod bumps) and external-contributor PRs, validate locally before merging: `gh pr checkout N`, `make ci`, then merge. Squash-merging a dependency bump without a local pass can land a broken `go.mod` on `main`. `make ci` covers the full gate set for this flow, including `lint-strict-base` (the changed-code strict lint the pre-push hook otherwise enforces).
@@ -112,8 +112,8 @@ Dev-side environment variables:
   harness, and the e2e suite still apply.
 - `AMUX_SKIP_TESTS=1` — skip only the pre-push unit-test sweeps (the
   non-tmux package set from `scripts/test_pkgs.sh --exclude-app` plus the
-  excluded-package leg covering `internal/app`, `internal/pty`,
-  `internal/ui/sidebar`, and `internal/tmux` — tmux-dependent tests
+  excluded-package leg covering `internal/app`, `internal/process`,
+  `internal/pty`, `internal/ui/sidebar`, and `internal/tmux` — tmux-dependent tests
   self-skip without a server); strict lint, the harness, the race smoke,
   and the e2e suite still apply.
 - `AMUX_LINT_BASE_REF=<ref>` — override the pre-push strict-lint base ref
@@ -187,9 +187,9 @@ See `go doc ./cmd/amux-harness` for all `-mode` values, flags, and the
 
 ## Release
 
-Versioning follows SemVer and tags are `vX.Y.Z`. There is no automated release job — releases are built and published locally. `make release` runs `release-check` (the full `make ci` gate plus a fail-closed release-toolchain preflight and `goreleaser check`), tags, and pushes the tag; pushing a tag does **not** trigger anything. To publish artifacts, run `goreleaser release --clean` yourself with `GITHUB_TOKEN` (for the GitHub Release) and `MINISIGN_SECRET_KEY_FILE` (a local file holding the signing key — never commit it) set in the environment.
+Versioning follows SemVer and tags are `vX.Y.Z`. There is no automated release job — releases are built and published locally. `make release` runs `release-preflight` (the release toolchain and env vars, `goreleaser check`, and that `VERSION` is valid, untagged and on `origin/main` with a clean worktree), then the full `make ci` gate, then tags and pushes the tag; pushing a tag does **not** trigger anything. To publish artifacts, run `goreleaser release --clean` yourself with `GITHUB_TOKEN` (for the GitHub Release) and `MINISIGN_SECRET_KEY_FILE` (a local file holding the signing key — never commit it) set in the environment.
 
-The release toolchain is pinned: goreleaser's major version is pinned by `.goreleaser-version` — install it with `go install github.com/goreleaser/goreleaser/v2@$(cat .goreleaser-version)` — and minisign by `scripts/install_minisign.sh` (version + sha256-verified download; supports linux tarballs and the macOS arm64 zip — on intel macs or other OSes, `brew install minisign` works too since `release-check` only needs the binary). `release-check` fails without either tool or the two env vars, and on a goreleaser major-version mismatch.
+The release toolchain is pinned: goreleaser's major version is pinned by `.goreleaser-version` — install it with `go install github.com/goreleaser/goreleaser/v2@$(cat .goreleaser-version)` — and minisign by `scripts/install_minisign.sh` (version + sha256-verified download; supports linux tarballs and the macOS arm64 zip — on intel macs or other OSes, `brew install minisign` works too since `release-tools-check` only needs the binary). `release-tools-check` fails without either tool or the two env vars, and on a goreleaser major-version mismatch.
 
 All file-pinned tools (`.golangci-version`, `.goreleaser-version`, `GOVULNCHECK_VERSION`, `AIR_VERSION` in the Makefile, `MINISIGN_VERSION` in `scripts/install_minisign.sh`) are reported on by `scripts/check_tool_versions.sh`, which `make ci-nightly` runs last — it prints `NOTE tool: pinned X, latest Y` lines and never fails; stale pins are a prompt to bump deliberately, not a gate.
 
@@ -210,7 +210,8 @@ git push origin v0.0.5
 
 Notes:
 
-- `make release` runs `release-check`, creates an annotated tag, and pushes it. The worktree must be clean.
+- `make release` stops before the long gate starts if anything it needs is missing.
+- The pre-push hook skips its gate when a push contains only deletions or tags whose commit is already on `origin/main`; any branch update runs it in full.
 - Release builds use the commit timestamp for `main.date`, which keeps the timestamp deterministic for a given commit. If you need strict bit-for-bit reproducibility, consider adding `-trimpath` and a stable build ID to the build flags.
 
 ### Homebrew tap

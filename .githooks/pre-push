@@ -4,6 +4,29 @@ set -euo pipefail
 root="$(git rev-parse --show-toplevel)"
 cd "$root"
 
+# Refs that carry no unvalidated code skip the gate: a deletion, or a tag on a
+# commit that already reached origin/main through this same gate. Everything
+# else runs it, including input this cannot read, so a mistake here costs time
+# and never coverage. Git writes "<local ref> <local oid> <remote ref> <remote
+# oid>" per ref on stdin; there is none when the hook is run by hand.
+nothing_to_validate() {
+  local local_ref local_oid remote_ref remote_oid extra commit seen=0
+  [[ -t 0 ]] && return 1
+  while read -r local_ref local_oid remote_ref remote_oid extra || [[ -n "$local_ref" ]]; do
+    [[ -n "$remote_oid" && -z "$extra" ]] || return 1
+    seen=1
+    [[ "$local_oid" =~ ^0+$ ]] && continue
+    [[ "$remote_ref" == refs/tags/* ]] || return 1
+    commit="$(git rev-parse -q --verify "${local_oid}^{commit}")" || return 1
+    git merge-base --is-ancestor "$commit" refs/remotes/origin/main 2>/dev/null || return 1
+  done
+  [[ "$seen" -eq 1 ]]
+}
+if nothing_to_validate; then
+  echo "amux pre-push: only deletions or tags already on origin/main — nothing to validate"
+  exit 0
+fi
+
 if [[ -n "${AMUX_SKIP_LINT:-}" ]]; then
   echo "amux pre-push: skipping strict lint (AMUX_SKIP_LINT set)"
 else
@@ -98,11 +121,11 @@ else
   fi
   go test -count=1 $test_packages
 
-  # The --exclude-app sweep drops internal/app, internal/pty,
+  # The --exclude-app sweep drops internal/app, internal/process, internal/pty,
   # internal/ui/sidebar, and internal/tmux — without this leg those suites
   # never execute on push at all. tmux-dependent tests self-skip cleanly
   # without a server (same discipline as the e2e leg); skip-detection is
   # tmux-skip-check's job, run via `make devcheck`/`make test`.
-  echo "amux pre-push: running excluded package tests (app + pty + sidebar + tmux)..."
-  go test -count=1 ./internal/app ./internal/pty ./internal/ui/sidebar/... ./internal/tmux
+  echo "amux pre-push: running excluded package tests (app + process + pty + sidebar + tmux)..."
+  go test -count=1 ./internal/app ./internal/process/... ./internal/pty ./internal/ui/sidebar/... ./internal/tmux
 fi

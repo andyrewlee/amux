@@ -34,7 +34,7 @@ STRICT_RATCHET_LINTERS := --enable funlen --enable gocyclo --enable nestif
 GOLANGCI ?= golangci-lint
 lint lint-strict lint-strict-new lint-strict-base check-golangci-version: GOLANGCI := $(shell want=`tr -d '[:space:]' < .golangci-version 2>/dev/null | sed 's/^v//'`; local="$(CURDIR)/.cache/bin/golangci-lint"; have=`"$$local" version 2>/dev/null | grep -oE 'v?[0-9]+\.[0-9]+\.[0-9]+' | head -1 | sed 's/^v//'`; if [ -x "$$local" ] && [ "$$have" = "$$want" ]; then echo "$$local"; else echo golangci-lint; fi)
 
-.PHONY: build install test test-race test-race-tmux soak fuzz check-fuzz-targets tidy-check govulncheck windows-build ci ci-nightly ci-tmux-matrix bench lint lint-tools lint-strict lint-strict-new lint-strict-base lint-config-drift check-golangci-version check-file-length check-fmt-config check-fmt-versions docs-check fmt fmt-check vet clean run dev devcheck verify-loop tmux-skip-check help release-check release-tag release-push release harness-center harness-sidebar harness-monitor harness-presets harness-smoke harness-golden perf-check doctor
+.PHONY: build install test test-race test-race-tmux soak fuzz check-fuzz-targets tidy-check govulncheck windows-build ci ci-nightly ci-tmux-matrix bench lint lint-tools lint-strict lint-strict-new lint-strict-base lint-config-drift check-golangci-version check-file-length check-fmt-config check-fmt-versions docs-check fmt fmt-check vet clean run dev devcheck verify-loop tmux-skip-check help release-tools-check release-preflight release-check release-tag release-push release harness-center harness-sidebar harness-monitor harness-presets harness-smoke harness-golden perf-check doctor
 
 build:
 	go build -o $(BINARY_NAME) $(MAIN_PACKAGE)
@@ -70,7 +70,7 @@ test:
 # the shared package set from scripts/test_pkgs.sh (excludes internal/tmux,
 # e2e, pty, and ui/sidebar). Note this is wider than
 # `make test`/`make devcheck`, which run the script's --exclude-app variant
-# (internal/app is deferred to tmux-skip-check locally). Race runs are slow;
+# (internal/app and internal/process are deferred to tmux-skip-check locally). Race runs are slow;
 # that is why this is a separate target rather than part of devcheck (same
 # reasoning as verify-loop).
 test-race:
@@ -151,15 +151,16 @@ ci-tmux-matrix:
 # This list must name every `func Fuzz` exactly once, anchored: -fuzz is a
 # regex, and go refuses to fuzz when it matches more than one target (a bare
 # FuzzParseWorktreeList also matches FuzzParseWorktreeListZ). Enforced by
-# check-fuzz-targets.
+# check-fuzz-targets. -run='^$$' skips the package's unit tests, which would
+# otherwise run in full before every target.
 FUZZ_TIME ?= 30s
 fuzz:
-	go test -fuzz='^FuzzANSIParser$$' -fuzztime=$(FUZZ_TIME) ./internal/vterm
-	go test -fuzz='^FuzzRenderInvariant$$' -fuzztime=$(FUZZ_TIME) ./internal/vterm
-	go test -fuzz='^FuzzParseStatusPorcelain$$' -fuzztime=$(FUZZ_TIME) ./internal/git
-	go test -fuzz='^FuzzParseNameStatus$$' -fuzztime=$(FUZZ_TIME) ./internal/git
-	go test -fuzz='^FuzzParseWorktreeList$$' -fuzztime=$(FUZZ_TIME) ./internal/git
-	go test -fuzz='^FuzzParseWorktreeListZ$$' -fuzztime=$(FUZZ_TIME) ./internal/git
+	go test -run='^$$' -fuzz='^FuzzANSIParser$$' -fuzztime=$(FUZZ_TIME) ./internal/vterm
+	go test -run='^$$' -fuzz='^FuzzRenderInvariant$$' -fuzztime=$(FUZZ_TIME) ./internal/vterm
+	go test -run='^$$' -fuzz='^FuzzParseStatusPorcelain$$' -fuzztime=$(FUZZ_TIME) ./internal/git
+	go test -run='^$$' -fuzz='^FuzzParseNameStatus$$' -fuzztime=$(FUZZ_TIME) ./internal/git
+	go test -run='^$$' -fuzz='^FuzzParseWorktreeList$$' -fuzztime=$(FUZZ_TIME) ./internal/git
+	go test -run='^$$' -fuzz='^FuzzParseWorktreeListZ$$' -fuzztime=$(FUZZ_TIME) ./internal/git
 
 # check-fuzz-targets fails when the fuzz recipe above and the tree's
 # `func Fuzz` declarations are not one-to-one, or a pattern is unanchored.
@@ -181,20 +182,24 @@ harness-smoke:
 	go run ./cmd/amux-harness -mode sidebar -frames 5 -warmup 1 -tabs 8 -width 160 -height 48 -hot-tabs 2 -payload-bytes 64 -newline-every 4 -assert-min-visible 100
 	go run ./cmd/amux-harness -mode monitor -frames 5 -warmup 1 -tabs 8 -width 160 -height 48 -hot-tabs 2 -payload-bytes 64 -newline-every 4 -assert-min-visible 100
 
+# devcheck runs the checks that only read text first: they take seconds, and
+# their failures should not wait behind the whole test sweep.
 devcheck:
-	go vet ./...
-	$(MAKE) test
 	$(MAKE) lint-config-drift
 	$(MAKE) check-fmt-config
-	$(MAKE) check-fmt-versions
+	$(MAKE) check-file-length
 	$(MAKE) docs-check
 	$(MAKE) check-fuzz-targets
+	$(MAKE) check-fmt-versions
+	go vet ./...
+	$(MAKE) test
 	$(MAKE) lint
 
 # tmux-skip-check is the single `make test`/`make devcheck` execution of the
 # real-tmux package set excluded from the main go test sweep:
 # internal/tmux, internal/e2e, internal/app, internal/pty, and
-# internal/ui/sidebar. Keep this package list coupled to
+# internal/ui/sidebar — plus internal/process, which needs no tmux but whose
+# kill-path tests skip in a sandbox. Keep this package list coupled to
 # scripts/test_pkgs.sh --exclude-app (the sweep's package source) and to
 # test-race-tmux above. The -v output exposes
 # per-test `--- SKIP:` lines, failures propagate, and skipped real-tmux
@@ -211,7 +216,7 @@ tmux-skip-check:
 	skipped=$$(awk '\
 		/^[[:space:]]+[^[:space:]]+\.go:[0-9]+:/ { reason=$$0 } \
 		/^--- SKIP:/ { \
-			if (reason ~ /cannot start PTY-backed tmux attach|client never attached|tmux version does not emit DEC 2026 synchronized-output markers|signal permissions restricted in this environment|orphaned child did not survive leader exit in this environment/) whitelisted++; \
+			if (reason ~ /cannot start PTY-backed tmux attach|client never attached|tmux version does not emit DEC 2026 synchronized-output markers|process-group signals restricted in this sandbox|orphaned child did not survive leader exit in this environment/) whitelisted++; \
 			else skipped++; \
 			reason=""; \
 		} \
@@ -226,7 +231,7 @@ tmux-skip-check:
 		echo "NOTE: $$nonwhitelisted real-tmux/e2e tests skipped (tmux server unavailable or environment-restricted) — run inside tmux and use \`make verify-loop\` to exercise input/send end-to-end."; \
 	fi; \
 	if [ "$$whitelisted" -gt 0 ]; then \
-		echo "NOTE: $$whitelisted real-tmux/e2e tests skipped with whitelisted reasons (tmux attach/sync-marker) — whitelisted skips are exempt from STRICT_TMUX but not invisible; signal-permission skips are NOT exempt (kill-path tests must run where tmux is present)."; \
+		echo "NOTE: $$whitelisted real-tmux/e2e tests skipped with whitelisted reasons (tmux attach/sync-marker, or internal/process in a sandbox that blocks signals) — whitelisted skips are exempt from STRICT_TMUX but not invisible; the tmux kill-path tests are NOT exempt (they must run where tmux is present)."; \
 	fi
 
 # verify-loop drives a real keystroke through amux's actual input path into a
@@ -318,7 +323,7 @@ doctor:
 			echo "ok   golangci-lint $$glv present"; \
 		fi; \
 	else \
-		echo "warn golangci-lint not found — fetched on demand by make lint"; \
+		echo "warn golangci-lint not found — run 'make lint-tools' to build the pinned version (make lint needs it)"; \
 	fi; \
 	if command -v air >/dev/null 2>&1; then echo "ok   air present"; else echo "warn air not found — 'make dev' needs it (install with AIR_VERSION pin from Makefile)"; fi; \
 	if command -v curl >/dev/null 2>&1; then echo "ok   curl present"; else echo "warn curl not found — check-fmt-versions and install.sh need it"; fi; \
@@ -569,7 +574,7 @@ help:
 	@echo "  test-race  - Run go test -race over the shared package set (slow)"
 	@echo "  test-race-tmux - Run go test -race on the real-tmux packages (tmux, e2e, app, pty, ui/sidebar; skips cleanly sans tmux)"
 	@echo "  soak       - Run the sustained-workload soak test (PTY ingest + msgpump; AMUX_SOAK_DURATION=2m or AMUX_SOAK_MINUTES=10; default 5m)"
-	@echo "  fuzz       - Fuzz the vterm parser and porcelain parser for FUZZ_TIME each (default 30s)"
+	@echo "  fuzz       - Fuzz every target (vterm parser/render, git porcelain/name-status/worktree parsers) for FUZZ_TIME each (default 30s)"
 	@echo "  tidy-check - Run go mod tidy and fail if go.mod/go.sum change"
 	@echo "  govulncheck - Scan for known vulnerabilities with the pinned govulncheck"
 	@echo "  windows-build - Cross-compile GOOS=windows GOARCH=amd64"
@@ -577,7 +582,9 @@ help:
 	@echo "  ci-nightly - Full-tree race run + soak + fuzz sweeps (the heavy pre-landing gate)"
 	@echo "  ci-tmux-matrix - Real-tmux race suite in docker across the tmux version matrix (apt floor + latest source build)"
 	@echo "  harness-smoke - Quick harness asserts for the three presets"
-	@echo "  devcheck   - vet + tests + lint-config checks + lint (warns when real-tmux/e2e tests skip)"
+	@echo "  devcheck   - config/docs drift checks + vet + tests + lint (warns when real-tmux/e2e tests skip)"
+	@echo "  docs-check - Fail if README/STORAGE/CONTRIBUTING drift from the code they describe"
+	@echo "  check-fuzz-targets - Fail if the fuzz recipe and the tree's fuzz targets differ"
 	@echo "  lint       - Run golangci-lint and file length checks (max 500 lines)"
 	@echo "  lint-tools - Build the pinned golangci-lint (.golangci-version) into ./.cache/bin (idempotent)"
 	@echo "  lint-strict - Run stricter lint profile across the whole repo"
@@ -604,27 +611,30 @@ help:
 	@echo "  harness-presets - Run all harness presets"
 	@echo "  harness-golden  - Run byte-exact golden-frame snapshot tests (pure render; -update to regenerate)"
 	@echo "  perf-check      - Compare harness p95 against host baselines (DARWIN_ARM64_* here; PERF_STRICT=1 to fail on missing baseline)"
-	@echo "  release-check - Full ci gate set + release toolchain preflight + goreleaser config check"
+	@echo "  release-tools-check - Check the release toolchain, env vars and goreleaser config"
+	@echo "  release-preflight - release-tools-check + VERSION, tag, clean-tree and origin/main checks"
+	@echo "  release-check - release-tools-check, then the full ci gate set"
 	@echo "  release-tag   - Create an annotated tag (VERSION=vX.Y.Z)"
 	@echo "  help       - Show this list"
 	@echo "  release-push  - Push the tag to origin (VERSION=vX.Y.Z)"
-	@echo "  release       - release-check + release-tag + release-push"
+	@echo "  release       - release-preflight, ci, release-tag, release-push, strictly in that order"
 
-# release-check is the pre-tag gate: the full `ci` gate set so a tag can't
-# ship a tree that fails CI, then a fail-closed release-toolchain preflight —
-# goreleaser (major must match the .goreleaser-version pin), minisign, and
-# the two publish-time env vars — plus `goreleaser check` so a broken release
-# config fails pre-tag. There is no GitHub Actions release job: release-push
-# only pushes the tag — run `goreleaser release --clean` locally (with
-# GITHUB_TOKEN and a minisign key) to publish artifacts.
-release-check: ci
+# Everything a release needs is checked before the long gate starts, so a missing
+# token costs seconds rather than a full `ci` run. There is no GitHub Actions
+# release job: release-push only pushes the tag — run `goreleaser release
+# --clean` locally (with GITHUB_TOKEN and a minisign key) to publish artifacts.
+
+# release-tools-check is the fail-closed toolchain half: goreleaser (major must
+# match the .goreleaser-version pin), minisign, the two publish-time env vars,
+# and `goreleaser check` so a broken release config fails pre-tag.
+release-tools-check:
 	@command -v goreleaser >/dev/null 2>&1 || { \
-		echo "goreleaser is required for release-check"; \
+		echo "goreleaser is required to release"; \
 		echo "  install the pinned version: go install github.com/goreleaser/goreleaser/v2@$$(cat .goreleaser-version)"; \
 		exit 1; \
 	}
 	@command -v minisign >/dev/null 2>&1 || { \
-		echo "minisign is required for release-check"; \
+		echo "minisign is required to release"; \
 		echo "  install via the pinned script: scripts/install_minisign.sh"; \
 		exit 1; \
 	}
@@ -640,6 +650,27 @@ release-check: ci
 	fi
 	goreleaser check
 
+# release-preflight adds the half that needs VERSION: its format, a tag that
+# exists neither here nor on origin, a clean tree, and a HEAD already on
+# origin/main. release-tag checks the last two again, because the gate that runs
+# in between takes long enough for them to change.
+release-preflight: release-tools-check
+	@test -n "$(VERSION)" || (echo "VERSION is required (e.g. VERSION=v0.0.5)" && exit 1)
+	@printf '%s' "$(VERSION)" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$$' || (echo "VERSION must be semver (e.g. v0.0.5)" && exit 1)
+	@! git rev-parse -q --verify "refs/tags/$(VERSION)" >/dev/null || (echo "Tag $(VERSION) already exists locally" && exit 1)
+	@[ -z "$$(git status --porcelain)" ] || (echo "Working tree not clean (staged/unstaged/untracked). Commit or stash changes before releasing." && exit 1)
+	@git merge-base --is-ancestor HEAD origin/main || (echo "HEAD is not on origin/main — push before releasing (git fetch first if your origin/main is stale)" && exit 1)
+	@git ls-remote --exit-code origin "refs/tags/$(VERSION)" >/dev/null; rc=$$?; \
+	if [ "$$rc" -eq 0 ]; then echo "Tag $(VERSION) already exists on origin"; exit 1; fi; \
+	if [ "$$rc" -ne 2 ]; then echo "Cannot list tags on origin"; exit 1; fi
+
+# release-check is the pre-tag gate for the manual steps, which have no VERSION
+# yet: the toolchain check, then the full `ci` gate set, so a tag can't ship a
+# tree that fails CI.
+release-check:
+	@$(MAKE) release-tools-check
+	@$(MAKE) ci
+
 release-tag:
 	@test -n "$(VERSION)" || (echo "VERSION is required (e.g. VERSION=v0.0.5)" && exit 1)
 	@printf '%s' "$(VERSION)" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$$' || (echo "VERSION must be semver (e.g. v0.0.5)" && exit 1)
@@ -652,4 +683,10 @@ release-push:
 	@test -n "$(VERSION)" || (echo "VERSION is required (e.g. VERSION=v0.0.5)" && exit 1)
 	@git push origin "$(VERSION)"
 
-release: release-check release-tag release-push
+# One sub-make per stage, not prerequisites: sibling prerequisites have no order
+# under -j, which could push a tag before the gate had finished.
+release:
+	@$(MAKE) release-preflight
+	@$(MAKE) ci
+	@$(MAKE) release-tag
+	@$(MAKE) release-push

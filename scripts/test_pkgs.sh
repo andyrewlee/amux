@@ -6,8 +6,10 @@
 # internal/ui/sidebar, which need a real tmux server (they run via
 # `make test-race-tmux`/tmux-skip-check — keep the package list in
 # `Makefile`'s test-race-tmux and tmux-skip-check targets coupled to this
-# filter). --exclude-app additionally drops internal/app: the no-tmux
-# sweep defers that package to tmux-skip-check.
+# filter). --exclude-app additionally drops internal/app and internal/process:
+# its callers run those two separately (tmux-skip-check for `make test`, the
+# excluded-package leg in .githooks/pre-push), so leaving one in would run it
+# twice and dropping one there would never run it.
 #
 # Race coverage for the excluded real-tmux packages (and the real-tmux tests
 # inside app) lives in `make test-race-tmux` —
@@ -20,7 +22,7 @@ case "${1:-}" in
 	"")
 		;;
 	--exclude-app)
-		filter='/internal/((tmux|e2e|pty|ui/sidebar)(/.*)?|app)$'
+		filter='/internal/((tmux|e2e|pty|ui/sidebar)(/.*)?|app|process(/.*)?)$'
 		;;
 	*)
 		echo "usage: $0 [--exclude-app]" >&2

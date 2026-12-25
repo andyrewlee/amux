@@ -12,20 +12,25 @@ make devcheck
 
 This runs:
 
-- `go vet ./...`
-- `make test` — `go test` on all packages except `internal/tmux`,
-  `internal/e2e`, `internal/app`, `internal/pty`, and `internal/ui/sidebar`
-  (the package list comes
-  from `scripts/test_pkgs.sh --exclude-app`), followed by `tmux-skip-check`,
-  which runs the excluded real-tmux packages and warns when they skip
 - `lint-config-drift` — fails if `.golangci.strict.yml` drops lines present
   in `.golangci.yml`
 - `check-fmt-config` — fails if the Makefile `LOCAL_PREFIXES` no longer
   mirrors `.golangci.yml`'s local-prefixes
+- `check-file-length` — `*.go` files must be <= 500 lines
+- `docs-check` — fails if the README, STORAGE or CONTRIBUTING passages that
+  mirror code drift from it
+- `check-fuzz-targets` — fails unless the Makefile's fuzz recipe and the
+  tree's `func Fuzz` declarations match one-to-one
 - `check-fmt-versions` — fetches golangci-lint's `go.mod` and compares its
   vendored `gofumpt`/`x/tools` versions against the Makefile pins
   (`scripts/check_fmt_versions.sh`); NOTEs when offline, FAILs under
   `FMT_VERSION_STRICT=1` (which `make ci` sets)
+- `go vet ./...`
+- `make test` — `go test` on all packages except `internal/tmux`,
+  `internal/e2e`, `internal/app`, `internal/process`, `internal/pty`, and
+  `internal/ui/sidebar` (the package list comes from
+  `scripts/test_pkgs.sh --exclude-app`), followed by `tmux-skip-check`,
+  which runs those excluded packages and warns when they skip
 - `make lint` — `golangci-lint run`, `golangci-lint fmt --diff`, and the file
   length guard (`*.go` files must be <= 500 lines)
 
