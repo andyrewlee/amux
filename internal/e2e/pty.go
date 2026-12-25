@@ -26,6 +26,10 @@ const (
 	e2eBuildDirPrefix     = "amux-e2e-bin-"
 	e2eBuildOwnerFilename = ".owner-pid"
 	legacyE2EBuildMaxAge  = 24 * time.Hour
+
+	// raceReportPrefix names the race detector's report files in the session
+	// home; the runtime appends the pid.
+	raceReportPrefix = "amux-race"
 )
 
 type PTYSession struct {
@@ -112,10 +116,10 @@ func StartPTYSession(t sessionTB, opts PTYOptions) (*PTYSession, func(), error) 
 	cmd.SysProcAttr = &syscall.SysProcAttr{}
 	env := childEnv(os.Environ(), home, opts.Env)
 	if buildRaced {
-		// halt_on_error turns a detected race into a child exit — the PTY
-		// session dies and the test fails — while the report goes to the
-		// child's stderr (the PTY) where the test's output dump shows it.
-		env = append(env, "GORACE=halt_on_error=1")
+		// halt_on_error turns a detected race into a child exit. The report
+		// goes to a file because it is longer than the screen it would
+		// otherwise scroll off; cleanup fails the test with it.
+		env = append(env, "GORACE=halt_on_error=1 log_path="+filepath.Join(home, raceReportPrefix))
 	}
 	cmd.Env = env
 
@@ -153,12 +157,29 @@ func StartPTYSession(t sessionTB, opts PTYOptions) (*PTYSession, func(), error) 
 			// The process may still be writing to its home; leave it in place.
 			return
 		}
+		reportRaces(t, home)
 		if ownHome {
 			_ = os.RemoveAll(home)
 		}
 	}
 
 	return session, cleanup, nil
+}
+
+// reportRaces fails t with every race report amux left in home. Without it a
+// race shows up as whatever the test was waiting for never happening, or not at
+// all when it comes after the last assertion.
+func reportRaces(t sessionTB, home string) {
+	t.Helper()
+	reports, _ := filepath.Glob(filepath.Join(home, raceReportPrefix+".*"))
+	for _, path := range reports {
+		report, err := os.ReadFile(path)
+		if err != nil {
+			t.Errorf("read race report: %v", err)
+			continue
+		}
+		t.Errorf("amux stopped on a data race:\n%s", report)
+	}
 }
 
 // confirmExit waits for the killed process to be reaped and reports whether it
