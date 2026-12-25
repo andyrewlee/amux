@@ -43,6 +43,7 @@ func (m *TerminalModel) createTerminalTab(ws *data.Workspace) tea.Cmd {
 	instanceID := m.instanceID
 	root := ws.Root
 	envFn := m.sessionEnvProvider
+	snap := ws.Clone() // the UI goroutine keeps writing tab state to ws
 
 	return func() tea.Msg {
 		loginShellCommand, err := pty.LoginShellCommandFromEnv()
@@ -60,7 +61,7 @@ func (m *TerminalModel) createTerminalTab(ws *data.Workspace) tea.Cmd {
 			if err != nil || !ptyio.SessionAttachable(state) {
 				return false, nil
 			}
-			owned, ownErr := sessionOwnedFn(sessionName, data.WorkspaceIdentityStrings(ws), opts)
+			owned, ownErr := sessionOwnedFn(sessionName, data.WorkspaceIdentityStrings(&snap), opts)
 			if ownErr != nil {
 				return false, ownErr
 			}
@@ -70,12 +71,12 @@ func (m *TerminalModel) createTerminalTab(ws *data.Workspace) tea.Cmd {
 			return true, nil
 		}
 		res, err := spawnSidebarTerminal(sidebarSpawnParams{
-			ws:           ws,
+			ws:           &snap,
 			sessionName:  sessionName,
 			loginShell:   loginShellCommand,
 			root:         root,
 			envFn:        envFn,
-			tags:         ptyio.AttachSessionTags(ws, string(tabID), "terminal", "terminal", instanceID, true),
+			tags:         ptyio.AttachSessionTags(&snap, string(tabID), "terminal", "terminal", instanceID, true),
 			opts:         opts,
 			attachWidth:  attachWidth,
 			attachHeight: attachHeight,
@@ -268,22 +269,23 @@ func (m *TerminalModel) attachToSession(ws *data.Workspace, tabID TerminalTabID,
 	root := ws.Root
 	instanceID := m.instanceID
 	envFn := m.sessionEnvProvider
+	snap := ws.Clone() // the UI goroutine keeps writing tab state to ws
 	return func() tea.Msg {
 		if shellErr != nil {
 			return attachFailure(wsID, tabID, epoch, action, shellErr, false)
 		}
 		if action == "reattach" {
-			if failed := reattachTargetCheck(ws, sessionName, opts, wsID, tabID, epoch); failed != nil {
+			if failed := reattachTargetCheck(&snap, sessionName, opts, wsID, tabID, epoch); failed != nil {
 				return *failed
 			}
 		}
 		res, err := spawnSidebarTerminal(sidebarSpawnParams{
-			ws:           ws,
+			ws:           &snap,
 			sessionName:  sessionName,
 			loginShell:   loginShellCommand,
 			root:         root,
 			envFn:        envFn,
-			tags:         ptyio.AttachSessionTags(ws, string(tabID), "terminal", "terminal", instanceID, action != "reattach"),
+			tags:         ptyio.AttachSessionTags(&snap, string(tabID), "terminal", "terminal", instanceID, action != "reattach"),
 			opts:         opts,
 			attachWidth:  attachWidth,
 			attachHeight: attachHeight,

@@ -112,11 +112,11 @@ func (m *Model) ReattachActiveTab() tea.Cmd {
 		sessionName = tmux.SessionName("amux", string(tab.Workspace.ID()), string(tab.ID))
 	}
 	assistant := tab.Assistant
-	ws := tab.Workspace
+	snap := tab.Workspace.Clone() // the UI goroutine keeps writing tab state to it
 	tabID := tab.ID
 	return func() tea.Msg {
 		return m.attachSessionPipeline(attachPipelineParams{
-			ws:           ws,
+			ws:           &snap,
 			tabID:        tabID,
 			assistant:    assistant,
 			assistantCfg: assistantCfg,
@@ -174,7 +174,8 @@ func (m *Model) RestartActiveTab() tea.Cmd {
 	if reattachInFlight {
 		return nil
 	}
-	ws := tab.Workspace
+	snap := tab.Workspace.Clone() // the UI goroutine keeps writing tab state to it
+	ws := &snap
 	tabID := tab.ID
 	if sessionName == "" {
 		sessionName = tmux.SessionName("amux", string(ws.ID()), string(tabID))

@@ -15,7 +15,8 @@ import (
 // both callers (interactive ReattachActiveTab, startup reattachToSession)
 // fill the same struct. termWidth/termHeight are the bootstrap capture dims
 // (the session's own viewport), attachWidth/attachHeight the terminal metrics
-// dims used for winsize and scrollback finalization.
+// dims used for winsize and scrollback finalization. ws must be a clone: the
+// pipeline runs off the UI goroutine, which writes tab state to the live one.
 type attachPipelineParams struct {
 	ws           *data.Workspace
 	tabID        TabID

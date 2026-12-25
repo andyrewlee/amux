@@ -34,6 +34,7 @@ func (m *Model) CreateRunViewerTab(ws *data.Workspace, sessionName string) tea.C
 	ptyRows, ptyCols, _ := appPty.WinsizeFromInts(tm.Height, tm.Width)
 	tabID := generateTabID()
 	opts := m.tmuxOpts
+	snap := ws.Clone() // the UI goroutine keeps writing tab state to ws
 
 	return func() tea.Msg {
 		// The run session can exit between the app-layer lookup and this
@@ -49,7 +50,7 @@ func (m *Model) CreateRunViewerTab(ws *data.Workspace, sessionName string) tea.C
 			}
 		}
 		bootstrap := ptyio.DefaultBootstrap().CaptureExisting(sessionName, termWidth, termHeight, opts)
-		agent, err := createRunAttachFn(m.agentManager, ws, sessionName, ptyRows, ptyCols)
+		agent, err := createRunAttachFn(m.agentManager, &snap, sessionName, ptyRows, ptyCols)
 		if err != nil {
 			ptyio.DefaultBootstrap().Rollback(sessionName, bootstrap, opts)
 			return messages.Error{Err: err, Context: "run session attach"}

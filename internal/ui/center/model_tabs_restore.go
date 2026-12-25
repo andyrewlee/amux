@@ -127,11 +127,12 @@ func (m *Model) reattachToSession(ws *data.Workspace, tabID TabID, assistant, se
 	attachWidth := tm.Width
 	attachHeight := tm.Height
 	assistantCfg, cfgOK := assistantConfigSnapshot(m.config, assistant)
+	snap := ws.Clone() // the UI goroutine keeps writing tab state to ws
 	if !cfgOK {
 		err := fmt.Errorf("unknown agent type: %s", assistant)
 		return func() tea.Msg {
 			return ptyTabReattachFailed{
-				WorkspaceID: string(ws.ID()),
+				WorkspaceID: string(snap.ID()),
 				TabID:       tabID,
 				Epoch:       epoch,
 				Err:         err,
@@ -141,7 +142,7 @@ func (m *Model) reattachToSession(ws *data.Workspace, tabID TabID, assistant, se
 	}
 	return func() tea.Msg {
 		return m.attachSessionPipeline(attachPipelineParams{
-			ws:           ws,
+			ws:           &snap,
 			tabID:        tabID,
 			assistant:    assistant,
 			assistantCfg: assistantCfg,

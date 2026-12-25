@@ -64,9 +64,9 @@ func dialogResultUntrustScripts(a *App, result common.DialogResult, dlg dialogCo
 		return nil
 	}
 	svc := a.workspaceService
-	ws := dlg.workspace
+	name, repo := dlg.workspace.Name, dlg.workspace.Repo
 	return func() tea.Msg {
-		return untrustResultMsg{workspace: ws.Name, err: svc.UntrustRepoScripts(ws.Repo)}
+		return untrustResultMsg{workspace: name, err: svc.UntrustRepoScripts(repo)}
 	}
 }
 

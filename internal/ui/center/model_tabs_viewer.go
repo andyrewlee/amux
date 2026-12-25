@@ -31,13 +31,14 @@ func (m *Model) createVimTab(filePath string, ws *data.Workspace) tea.Cmd {
 	tabID := generateTabID()
 	sessionName := tmux.SessionName("amux", string(ws.ID()), string(tabID))
 
+	snap := ws.Clone() // the UI goroutine keeps writing tab state to ws
 	return func() tea.Msg {
-		logging.Info("Creating viewer tab: file=%s workspace=%s", filePath, ws.Name)
+		logging.Info("Creating viewer tab: file=%s workspace=%s", filePath, snap.Name)
 
 		cmd, label := m.viewerLaunch(filePath)
 
 		tags := tmux.SessionTags{
-			WorkspaceID:   string(ws.ID()),
+			WorkspaceID:   string(snap.ID()),
 			TabID:         string(tabID),
 			Type:          "viewer",
 			Assistant:     "viewer",
@@ -45,11 +46,11 @@ func (m *Model) createVimTab(filePath string, ws *data.Workspace) tea.Cmd {
 			InstanceID:    m.instanceID,
 			SessionOwner:  m.instanceID,
 			LeaseAtMS:     time.Now().UnixMilli(),
-			WorkspaceName: ws.Name,
-			ProjectName:   data.ProjectDisplayName(ws),
+			WorkspaceName: snap.Name,
+			ProjectName:   data.ProjectDisplayName(&snap),
 		}
 		ptyRows, ptyCols, _ := appPty.WinsizeFromInts(termHeight, termWidth)
-		agent, err := m.agentManager.CreateViewerWithTags(ws, cmd, sessionName, ptyRows, ptyCols, tags)
+		agent, err := m.agentManager.CreateViewerWithTags(&snap, cmd, sessionName, ptyRows, ptyCols, tags)
 		if err != nil {
 			logging.Error("Failed to create vim viewer: %v", err)
 			return messages.Error{Err: err, Context: "creating vim viewer"}

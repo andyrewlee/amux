@@ -131,12 +131,13 @@ func (m *Model) createAgentTabWithSession(assistant string, ws *data.Workspace, 
 		sessionName = tmux.SessionName("amux", string(ws.ID()), string(tabID))
 	}
 
+	snap := ws.Clone() // the UI goroutine keeps writing tab state to ws
 	return func() tea.Msg {
-		logging.Info("Creating agent tab: assistant=%s workspace=%s", assistant, ws.Name)
+		logging.Info("Creating agent tab: assistant=%s workspace=%s", assistant, snap.Name)
 		now := time.Now()
 
 		tags := tmux.SessionTags{
-			WorkspaceID:   string(ws.ID()),
+			WorkspaceID:   string(snap.ID()),
 			TabID:         string(tabID),
 			Type:          "agent",
 			Assistant:     assistant,
@@ -144,14 +145,14 @@ func (m *Model) createAgentTabWithSession(assistant string, ws *data.Workspace, 
 			InstanceID:    m.instanceID,
 			SessionOwner:  m.instanceID,
 			LeaseAtMS:     now.UnixMilli(),
-			WorkspaceName: ws.Name,
-			ProjectName:   data.ProjectDisplayName(ws),
+			WorkspaceName: snap.Name,
+			ProjectName:   data.ProjectDisplayName(&snap),
 		}
 		ptyRows, ptyCols, _ := appPty.WinsizeFromInts(termHeight, termWidth)
 		// The minted tab ID names a brand-new session; the attach still never
 		// passes -d (tmux.NewClientCommand policy) — another instance sharing
 		// the workspace could already be adopting it.
-		agent, err := createAgentWithConfigFn(m.agentManager, ws, appPty.AgentType(assistant), sessionName, ptyRows, ptyCols, tags, assistantCfg)
+		agent, err := createAgentWithConfigFn(m.agentManager, &snap, appPty.AgentType(assistant), sessionName, ptyRows, ptyCols, tags, assistantCfg)
 		if err != nil {
 			logging.Error("Failed to create agent: %v", err)
 			return messages.Error{Err: err, Context: "creating agent"}
