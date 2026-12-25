@@ -5,8 +5,9 @@ package main
 // reported state), and the hidden `--internal-status-tap` helper that the
 // pipe-pane install runs per hosted pane to harvest OSC 7501 sequences from
 // the raw stream. Everything here runs without a TTY and must never
-// initialize the TUI, logging, or config — a pane has no terminal on stdin,
-// exactly like the panelaunch helper.
+// initialize the TUI or logging — a pane has no terminal on stdin, exactly
+// like the panelaunch helper. The config file is only read, and only to find
+// the tmux server (cli_options.go).
 
 import (
 	"flag"
@@ -50,15 +51,14 @@ func HandleStatusCLI(args []string) (handled bool, exitCode int) {
 // print is harmless everywhere else.
 func runReportCommand(args []string) int {
 	fs := flag.NewFlagSet("amux report", flag.ContinueOnError)
-	fs.SetOutput(os.Stderr)
 	state := fs.String("state", "", "state to report (idle, working, done, blocked, error)")
 	kind := fs.String("kind", "", "with blocked: permission, question, or auth")
 	app := fs.String("app", "", "reporter identity (e.g. claude-code, run-script)")
 	message := fs.String("message", "", "one-line context, e.g. what decision is needed")
 	progress := fs.Int("progress", -1, "with working/blocked: 0-100, or -1 for none")
 	clearFlag := fs.Bool("clear", false, "remove every reported status for this program")
-	if err := fs.Parse(args); err != nil {
-		return 2
+	if code, ok := parseVerbFlags(fs, args); !ok {
+		return code
 	}
 	if fs.NArg() > 0 {
 		fmt.Fprintf(os.Stderr, "amux report: unexpected argument %q\n", fs.Arg(0))

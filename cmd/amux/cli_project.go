@@ -35,9 +35,14 @@ func HandleProjectCLI(args []string) (handled bool, exitCode int) {
 	if args[0] != "project" {
 		return false, 0
 	}
+	const usage = "usage: amux project ls [--json] | amux project rename <path> <new-name>"
 	if len(args[1:]) == 0 {
-		fmt.Fprintln(os.Stderr, "usage: amux project ls | amux project rename <path> <new-name>")
+		fmt.Fprintln(os.Stderr, usage)
 		return true, 2
+	}
+	if isHelpInvocation(args[1:]) {
+		fmt.Println(usage)
+		return true, 0
 	}
 	switch args[1] {
 	case "ls":
@@ -60,10 +65,9 @@ type projectListRow struct {
 
 func runProjectListCommand(args []string) int {
 	fs := flag.NewFlagSet("amux project ls", flag.ContinueOnError)
-	fs.SetOutput(os.Stderr)
 	asJSON := fs.Bool("json", false, "print one JSON object per project")
-	if err := fs.Parse(args); err != nil {
-		return 2
+	if code, ok := parseVerbFlags(fs, args); !ok {
+		return code
 	}
 	if fs.NArg() > 0 {
 		fmt.Fprintf(os.Stderr, "amux project ls: unexpected argument %q\n", fs.Arg(0))
@@ -114,10 +118,9 @@ func runProjectListCommand(args []string) int {
 // not registered, 1 any other failure (rename refused, move failed), 0
 // success — including a partial migration, whose counts the output reports.
 func runProjectRenameCommand(args []string) int {
-	fs := flag.NewFlagSet("amux project rename", flag.ContinueOnError)
-	fs.SetOutput(os.Stderr)
-	if err := fs.Parse(args); err != nil {
-		return 2
+	fs := flag.NewFlagSet("amux project rename <path> <new-name>", flag.ContinueOnError)
+	if code, ok := parseVerbFlags(fs, args); !ok {
+		return code
 	}
 	if fs.NArg() != 2 {
 		fmt.Fprintln(os.Stderr, "usage: amux project rename <path> <new-name>")

@@ -23,12 +23,17 @@ each config section and the environment variables amux honors.
 | JSON key             | Type   | Meaning                                                                        |
 |----------------------|--------|--------------------------------------------------------------------------------|
 | `show_keymap_hints`  | bool   | Show keybinding hints in the UI. Default `false`.                              |
-| `theme`              | string | Theme ID. Default `"gruvbox"`.                                                 |
+| `theme`              | string | Theme ID (listed below). Default `"gruvbox"`.                                  |
 | `tmux_server`        | string | tmux server (`-L` socket) name for amux's sessions. Empty = `"amux"` — a dedicated server socket, deliberately separate from your default tmux server (plain `tmux ls` will not show amux's sessions; use `tmux -L amux ls`). |
 | `tmux_config`        | string | Path to a tmux config file (`-f`). Empty = `/dev/null` — amux sessions deliberately ignore your tmux config so user settings cannot break workspace terminals. |
 | `tmux_sync_interval` | string | Duration between tmux session reconciliations (e.g. `"30s"`). Default `7s`; minimum `500ms` — lower values are clamped up. |
 | `notify_on_done`     | bool   | Ring the terminal bell when an agent finishes. Default `false`.                 |
 | `viewer_command`     | string | Shell command the file viewer tab runs as `<command> -- <file>` (e.g. `nvim`, `less -R`). Default `"vim"`. Expects a TUI program — a GUI command opens nothing visible in the pane. |
+
+Theme IDs, dark: `tokyo-night`, `dracula`, `nord`, `catppuccin`, `gruvbox`,
+`solarized`, `monokai`, `rose-pine`, `one-dark`, `kanagawa`, `everforest`,
+`ayu-dark`, `github-dark`. Light: `solarized-light`, `github-light`,
+`catppuccin-latte`, `one-light`, `gruvbox-light`, `rose-pine-dawn`.
 
 `theme`, the three tmux keys, `show_keymap_hints`, `notify_on_done`, and
 `viewer_command` are also editable in the Settings dialog (`Interface`
@@ -43,7 +48,12 @@ clearing a save obligation from an earlier confirmation.
 
 The tmux keys map to environment variables of the same purpose —
 `AMUX_TMUX_SERVER`, `AMUX_TMUX_CONFIG`, `AMUX_TMUX_SYNC_INTERVAL` — which amux
-also accepts directly. A non-empty config value wins over the environment.
+also accepts directly. In the app a non-empty config value wins over the
+environment. The headless verbs (`amux agent ls`, `send`, `wait`) use the
+server and config keys the other way round: the environment first, then the
+config file, then the default. An agent's pane inherits the variables from the
+amux that hosts it, so that order keeps the verbs on that amux's server. They
+ignore `$TMUX`, and read a missing or malformed file as unset.
 
 The path pickers that accept file or directory input (add project, transcript
 browser) treat typed input two ways: a plain name fuzzy-filters the listed
@@ -156,12 +166,21 @@ drop sections it does not own, so the error is surfaced and the file is left
 untouched instead. A missing or empty file is still treated as an empty
 config and written normally — missing is not the same as rejected.
 
+Saving assistants merges onto the file as it is at that moment. Only the
+assistants and fields you changed in this amux since it loaded or last saved
+are written, so an entry you added by hand while amux was running, or a key
+amux does not know, is kept. A setting you put back to its built-in value is
+removed from the file, because absent means "use the built-in".
+
 The project-level registries — `project-env.json`, `project-scripts.json`,
 and the `trusted-scripts.json` approval store — share the same boundary with
-one deliberate difference: an existing file that cannot be read refuses the
-save or approval and is preserved byte-for-byte, a missing file
-initializes, but corrupt JSON is still replaced by the authoritative write
-(the recovery path config.json intentionally rejects). `project-scripts.json`
+one deliberate difference. An existing file that cannot be read refuses the
+save or approval and is preserved byte-for-byte, and a missing file
+initializes. Corrupt JSON depends on the file: `project-env.json` and
+`project-scripts.json` are moved to `.bak` and the save is refused, so the
+retry writes clean (if a `.bak` already exists, the save is refused and both
+files stay as they are); only `trusted-scripts.json` is replaced, when you
+approve a repo's scripts. `project-scripts.json`
 is a live read layer (resolution only — nothing in the UI writes it yet);
 its shape is `{"version": 1, "scripts": {"<abs repo path>": {"setup": "...",
 "run": "...", "archive": "...", "on-done": "..."}}}` and each script resolves

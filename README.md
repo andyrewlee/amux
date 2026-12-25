@@ -441,10 +441,13 @@ matching state — or, when a watched pane's process exits, returns that
 program's real exit status, so a supervising script can branch on outcome.
 Verb failures are machine-branchable: 2 usage (or `wait`'s timeout), 3
 target not found or ambiguous, 4 unreachable for `send` (no server, dead
-pane). The rest of the agent-facing surface: `amux agent ls` lists the
+pane). `amux --help` lists the verbs and `amux <verb> --help` its flags. The
+rest of the agent-facing surface: `amux agent ls` lists the
 hosted fleet with each session's strongest state signal (`--json` for
 scripts), `amux send` delivers text or named keys to exactly one hosted
-session (submit via a literal CR, raw-mode-agent safe), and `amux --skill`
+session (submit via a literal CR, raw-mode-agent safe) — both narrow by
+`--workspace`, `--project`, and `--type`, and `wait` by the first two — and
+`amux --skill`
 prints the one-read manual for a program running inside an amux pane. The
 project-facing surface is headless too: `amux project ls` prints the
 registry (name + repo path, `--json` for scripts), and `amux project rename
@@ -512,12 +515,15 @@ script defaults in `~/.amux/project-scripts.json` (hand-edited — nothing in
 the UI writes it yet). These registries share one write
 boundary: a file that exists but cannot be read refuses the save or
 approval and leaves its bytes untouched — a blind write could erase other
-projects' state — while a missing file initializes normally and corrupt
-JSON is still replaced by the authoritative write.
+projects' state — while a missing file initializes normally. A corrupt
+`project-env.json` or `project-scripts.json` is moved to `.bak` and the save
+is refused, so your text is recoverable and the retry writes clean; only a
+corrupt `trusted-scripts.json` is replaced, when you next approve a repo's
+scripts.
 
 Assistants: the AI agents amux can launch are configured per-user in `~/.amux/config.json`. You can add your own or override a built-in — see [docs/CONFIG.md](docs/CONFIG.md). A launch uses the assistant settings captured when it was requested, so saving new settings affects later launches, not panes already launched or attached. Saves preserve your effective interrupt settings — an explicit zero `interrupt_delay_ms` (no spacing between Ctrl-C signals) stays zero rather than falling back to a built-in default.
 
-Saving never clobbers a config file amux cannot read: if `config.json` exists but is unreadable, malformed, or a non-object document, the save is refused and the file is left untouched so hand-edited sections survive. A missing or empty file is written normally — that's absence, not rejection. If a save fails the values you confirmed stay active in memory for the session, and amux remembers which section still owes a write: reopening Settings and confirming — even with no new edits — retries only the sections that failed (theme/interface/tmux together, assistants independently). Esc discards the open dialog's unconfirmed edits but never forgets a save obligation you already confirmed.
+Saving assistants writes only the ones you changed: entries and keys added to the file by hand stay. Saving never clobbers a config file amux cannot read: if `config.json` exists but is unreadable, malformed, or a non-object document, the save is refused and the file is left untouched so hand-edited sections survive. A missing or empty file is written normally — that's absence, not rejection. If a save fails the values you confirmed stay active in memory for the session, and amux remembers which section still owes a write: reopening Settings and confirming — even with no new edits — retries only the sections that failed (theme/interface/tmux together, assistants independently). Esc discards the open dialog's unconfirmed edits but never forgets a save obligation you already confirmed.
 
 ## Platform Support
 
