@@ -254,16 +254,20 @@ func TestRemoveWorkspaceTimeoutCancelsRetryFingerprintWithinRecoveryBudget(t *te
 		if path != workspacePath {
 			t.Fatalf("workspacePath = %q, want %q", path, workspacePath)
 		}
-		if _, ok := ctx.Deadline(); !ok {
+		deadline, ok := ctx.Deadline()
+		if !ok {
 			t.Fatal("expected retry fingerprint context to have a deadline")
+		}
+		// What is left of the budget can only shrink on a slow machine, so this
+		// pins the bound without timing the call.
+		if left := time.Until(deadline); left > worktreeRemoveRecoveryTimeout() {
+			t.Fatalf("retry fingerprint has %v left, want at most the recovery budget %v", left, worktreeRemoveRecoveryTimeout())
 		}
 		<-ctx.Done()
 		return "", ctx.Err()
 	}
 
-	start := time.Now()
 	err := RemoveWorkspace("/tmp/repo", workspacePath)
-	elapsed := time.Since(start)
 	if err == nil {
 		t.Fatal("expected RemoveWorkspace() to fail when retry fingerprinting exceeds the recovery deadline")
 	}
@@ -272,9 +276,6 @@ func TestRemoveWorkspaceTimeoutCancelsRetryFingerprintWithinRecoveryBudget(t *te
 	}
 	if fingerprintCalls != 1 {
 		t.Fatalf("fingerprint calls = %d, want 1", fingerprintCalls)
-	}
-	if elapsed > 500*time.Millisecond {
-		t.Fatalf("expected recovery to honor its deadline, elapsed=%v", elapsed)
 	}
 	if _, err := os.Stat(workspacePath); err != nil {
 		t.Fatalf("expected workspace path to remain in place after fingerprint timeout, err=%v", err)

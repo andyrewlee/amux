@@ -256,7 +256,7 @@ func TestPaneLaunchReattachDiscardsUnusedAttempt(t *testing.T) {
 	// The already-present branch runs the discard argv inline; the attempt
 	// must be gone by the time the script returns (allow a small poll for
 	// the in-band helper process to finish).
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(testutil.FinishTimeout)
 	for time.Now().Before(deadline) {
 		if _, err := os.Lstat(secondPayload); os.IsNotExist(err) {
 			break
@@ -354,7 +354,7 @@ func paneStartCommand(t *testing.T, opts Options, session string) string {
 // asynchronously) and returns it.
 func waitForFile(t *testing.T, path string) string {
 	t.Helper()
-	content := testutil.PollUntil(10*time.Second, 25*time.Millisecond, func() (string, bool) {
+	content := testutil.PollUntil(testutil.FinishTimeout, 25*time.Millisecond, func() (string, bool) {
 		raw, err := os.ReadFile(path)
 		if err != nil || len(raw) == 0 {
 			return "", false

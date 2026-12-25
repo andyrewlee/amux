@@ -151,7 +151,7 @@ func TestRollbackWorkspaceCreationSerializesAgainstSameRepoGitMutation(t *testin
 	// hanging).
 	select {
 	case <-removeEntered:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("timed out waiting for rollback RemoveWorkspace after releasing the create lock")
 	}
 

@@ -39,7 +39,7 @@ func TestKillSession_KillsProcessTree(t *testing.T) {
 	}
 
 	// Verify the process group is dead.
-	testutil.Eventually(t, 2*time.Second, 10*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 10*time.Millisecond, func() bool {
 		err := syscall.Kill(-pgid, 0)
 		if err == syscall.EPERM {
 			t.Skip("signal permissions restricted in this environment")
@@ -83,7 +83,7 @@ func TestKillSession_ProcessTreeAcrossWindows(t *testing.T) {
 
 	// Verify both process groups are dead.
 	for _, pgid := range pgids {
-		testutil.Eventually(t, 2*time.Second, 10*time.Millisecond, func() bool {
+		testutil.Eventually(t, testutil.FinishTimeout, 10*time.Millisecond, func() bool {
 			err := syscall.Kill(-pgid, 0)
 			if err == syscall.EPERM {
 				t.Skip("signal permissions restricted in this environment")

@@ -43,7 +43,7 @@ func TestKillProcessGroup_BasicTermination(t *testing.T) {
 
 	pid := cmd.Process.Pid
 
-	testutil.Eventually(t, 2*time.Second, 5*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 5*time.Millisecond, func() bool {
 		return pgidEstablished(pid)
 	}, "process group for %d never established", pid)
 
@@ -77,7 +77,7 @@ func TestKillProcessGroup_EscalationToSIGKILL(t *testing.T) {
 
 	pid := cmd.Process.Pid
 
-	testutil.Eventually(t, 2*time.Second, 5*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 5*time.Millisecond, func() bool {
 		return pgidEstablished(pid)
 	}, "process group for %d never established", pid)
 
@@ -146,7 +146,7 @@ func TestKillProcessGroup_ChildProcessCleanup(t *testing.T) {
 	}
 	// Wait for both `sleep 60` children to join the group — killing before
 	// they exist would pass vacuously on an empty group.
-	testutil.Eventually(t, 2*time.Second, 5*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 5*time.Millisecond, func() bool {
 		return groupMembers(t, pgid) >= 3
 	}, "children never joined process group %d", pgid)
 
@@ -169,7 +169,7 @@ func TestKillProcessGroup_ChildProcessCleanup(t *testing.T) {
 	}
 
 	// Verify the process group is gone (children cleaned up), with retries for slow cleanup.
-	testutil.Eventually(t, 500*time.Millisecond, 10*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 10*time.Millisecond, func() bool {
 		return syscall.Kill(-pgid, 0) == syscall.ESRCH
 	}, "process group still running")
 }
@@ -191,7 +191,7 @@ func TestKillProcessGroup_OrphanedGroupReaped(t *testing.T) {
 	if err == nil {
 		// Wait for the orphaned `sleep 60` child to join the group before
 		// killing the leader, so the group genuinely outlives it.
-		testutil.Eventually(t, 2*time.Second, 5*time.Millisecond, func() bool {
+		testutil.Eventually(t, testutil.FinishTimeout, 5*time.Millisecond, func() bool {
 			return groupMembers(t, pgid) >= 2
 		}, "child never joined process group %d", pgid)
 	} else {
@@ -216,7 +216,7 @@ func TestKillProcessGroup_OrphanedGroupReaped(t *testing.T) {
 		t.Errorf("KillProcessGroup returned error: %v", err)
 	}
 
-	testutil.Eventually(t, 500*time.Millisecond, 10*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 10*time.Millisecond, func() bool {
 		return syscall.Kill(-pgid, 0) == syscall.ESRCH
 	}, "orphaned process group still running")
 }
@@ -270,7 +270,7 @@ func TestForceKillProcess_KillsLiveGroup(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = syscall.Kill(-pgid, syscall.SIGKILL) })
 
-	testutil.Eventually(t, 2*time.Second, 5*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 5*time.Millisecond, func() bool {
 		return pgidEstablished(pid)
 	}, "process group for %d never established", pid)
 
@@ -282,7 +282,7 @@ func TestForceKillProcess_KillsLiveGroup(t *testing.T) {
 	}
 	_ = cmd.Wait()
 
-	testutil.Eventually(t, 2*time.Second, 10*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 10*time.Millisecond, func() bool {
 		return syscall.Kill(-pgid, 0) == syscall.ESRCH
 	}, "process group survived ForceKillProcess")
 }

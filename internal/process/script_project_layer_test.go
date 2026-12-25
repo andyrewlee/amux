@@ -3,9 +3,9 @@ package process
 import (
 	"errors"
 	"testing"
-	"time"
 
 	"github.com/andyrewlee/amux/internal/data"
+	"github.com/andyrewlee/amux/internal/testutil"
 )
 
 // newLayerFixture returns a runner whose project layer serves scripts plus a
@@ -144,7 +144,7 @@ func TestProjectSetupLayerRuns(t *testing.T) {
 	if err := runner.RunSetup(ws); err != nil {
 		t.Fatalf("RunSetup: %v", err)
 	}
-	if err := waitForFile(ws.Root+"/setup.txt", 2*time.Second); err != nil {
+	if err := waitForFile(ws.Root+"/setup.txt", testutil.FinishTimeout); err != nil {
 		t.Fatalf("project setup command did not run: %v", err)
 	}
 }
@@ -159,7 +159,7 @@ func TestProjectSetupYieldsToWorkspaceSetup(t *testing.T) {
 	if err := runner.RunSetup(ws); err != nil {
 		t.Fatalf("RunSetup: %v", err)
 	}
-	if err := waitForFile(ws.Root+"/setup-src.txt", 2*time.Second); err != nil {
+	if err := waitForFile(ws.Root+"/setup-src.txt", testutil.FinishTimeout); err != nil {
 		t.Fatalf("setup marker missing: %v", err)
 	}
 }

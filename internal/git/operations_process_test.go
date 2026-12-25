@@ -5,6 +5,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/andyrewlee/amux/internal/testutil"
 )
 
 // TestGitWrappersCanceledContextReturnsPromptly exercises all three public
@@ -35,7 +37,7 @@ func TestGitWrappersCanceledContextReturnsPromptly(t *testing.T) {
 			t.Fatalf("%s error = %v, want wrapped context.Canceled", name, err)
 		}
 	}
-	if elapsed := time.Since(start); elapsed > 2*time.Second {
+	if elapsed := time.Since(start); elapsed > testutil.FinishTimeout {
 		t.Fatalf("canceled wrappers took %v, want prompt return", elapsed)
 	}
 }

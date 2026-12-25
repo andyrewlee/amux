@@ -35,7 +35,8 @@ func TestRunOnDone_UserHookRunsWithSessionEnv(t *testing.T) {
 func TestRunOnDone_DoesNotOccupyRunningSlot(t *testing.T) {
 	runner := NewScriptRunner(6200, 10)
 	ws := newHostedWorkspace(t, "nonconcurrent")
-	ws.Scripts.OnDone = "sleep 2"
+	ws.Scripts.OnDone = "sleep 300"
+	t.Cleanup(runner.StopAll)
 
 	if err := runner.RunOnDone(ws, "amux-x-tab-1"); err != nil {
 		t.Fatalf("RunOnDone() error = %v", err)
@@ -50,7 +51,6 @@ func TestRunOnDone_DoesNotOccupyRunningSlot(t *testing.T) {
 	if !runner.IsRunning(ws) {
 		t.Fatal("IsRunning() = false while a tracked on-done hook is executing")
 	}
-	t.Cleanup(func() { runner.StopAll() })
 }
 
 func TestRunOnDone_RepoHookTrustGated(t *testing.T) {

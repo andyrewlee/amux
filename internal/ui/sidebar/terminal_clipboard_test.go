@@ -7,6 +7,7 @@ import (
 
 	"github.com/andyrewlee/amux/internal/data"
 	"github.com/andyrewlee/amux/internal/messages"
+	"github.com/andyrewlee/amux/internal/testutil"
 	"github.com/andyrewlee/amux/internal/vterm"
 )
 
@@ -57,7 +58,7 @@ func TestHandlePTYFlush_DrainsPendingClipboard(t *testing.T) {
 		if len(res.clip) == 0 {
 			t.Fatal("SidebarTabWritten arrived without the OSC52 payload")
 		}
-	case <-time.After(3 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("timed out waiting for the sidebar writer result")
 	}
 
@@ -104,7 +105,7 @@ func TestHandlePTYFlush_NilClipboardWhenNoOSC52(t *testing.T) {
 		if len(res.clip) != 0 {
 			t.Fatalf("unexpected clipboard payload for plain text: %q", string(res.clip))
 		}
-	case <-time.After(3 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("timed out waiting for the sidebar writer result")
 	}
 }

@@ -60,7 +60,7 @@ func TestInitialTaskSentAfterModeSet(t *testing.T) {
 
 	// A DECSET (mouse reporting) marks the TUI input loop live.
 	write([]byte("\x1b[?1000h"))
-	testutil.Eventually(t, 3*time.Second, 20*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 20*time.Millisecond, func() bool {
 		b, _ := os.ReadFile(out)
 		return string(b) == "fix the bug\n"
 	}, "task never sent after mode set")

@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/andyrewlee/amux/internal/agentstatus"
+	"github.com/andyrewlee/amux/internal/testutil"
 )
 
 // semicolonTexts are the shapes tmux treats specially at the end of an argv
@@ -40,7 +40,7 @@ func TestSendSessionTextTrailingSemicolon(t *testing.T) {
 		data, _ := os.ReadFile(out)
 		return string(data)
 	}
-	if !eventually(5*time.Second, func() bool { return read() == want.String() }) {
+	if !eventually(testutil.FinishTimeout, func() bool { return read() == want.String() }) {
 		t.Fatalf("pane received %q, want %q", read(), want.String())
 	}
 }

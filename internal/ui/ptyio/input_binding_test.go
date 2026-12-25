@@ -3,6 +3,8 @@ package ptyio
 import (
 	"testing"
 	"time"
+
+	"github.com/andyrewlee/amux/internal/testutil"
 )
 
 // recvOrFail waits for a worker step without letting a regression hang the run.
@@ -10,7 +12,7 @@ func recvOrFail(t *testing.T, ch <-chan struct{}, what string) {
 	t.Helper()
 	select {
 	case <-ch:
-	case <-time.After(5 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatalf("timed out waiting for %s", what)
 	}
 }
@@ -83,7 +85,7 @@ func TestInputWriterBoundReleasesUnsentRequests(t *testing.T) {
 	})
 	// The worker skips the stale request, so the next one it completes proves
 	// the skip is behind it.
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(testutil.FinishTimeout)
 	for !EnqueueInput(w, InputRequest{Data: "live"}) {
 		if time.Now().After(deadline) {
 			t.Fatal("the stale request never left the queue")

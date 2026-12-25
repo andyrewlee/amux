@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"github.com/andyrewlee/amux/internal/testutil"
 )
 
 func TestSendTabEvent_ClosedWriteOutputReturnsFalse(t *testing.T) {
@@ -227,7 +229,7 @@ func TestRunTabActor_ContextCancellationReturns(t *testing.T) {
 		if err != nil {
 			t.Fatalf("RunTabActor returned non-nil on cancel: %v", err)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("RunTabActor did not return after context cancellation")
 	}
 }
@@ -247,7 +249,7 @@ func TestRunTabActor_ConsumesEnqueuedEvent(t *testing.T) {
 
 	// Wait until the actor has drained the channel, then cancel and join. The
 	// poll is a synchronization point, not a fixed sleep.
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(testutil.FinishTimeout)
 	for len(m.tabEvents) > 0 {
 		if time.Now().After(deadline) {
 			cancel()
@@ -260,7 +262,7 @@ func TestRunTabActor_ConsumesEnqueuedEvent(t *testing.T) {
 	cancel()
 	select {
 	case <-done:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("RunTabActor did not return after consuming event")
 	}
 }

@@ -64,13 +64,13 @@ func TestDeleteWorkspace_DrainsSetupThenArchivesThenRemoves(t *testing.T) {
 	archiveSawAlive := filepath.Join(tmp, "archive-saw-alive")
 
 	fx := newLifecycleTeardownFixture(t, `{
-		"setup-workspace": ["echo $$ > `+pidFile+`; sleep 30"],
+		"setup-workspace": ["echo $$ > `+pidFile+`; sleep 300"],
 		"archive": "if kill -0 $(cat `+pidFile+`) 2>/dev/null; then touch `+archiveSawAlive+`; else touch `+archiveSawDead+`; fi"
 	}`)
 
 	setupDone := make(chan error, 1)
 	go func() { setupDone <- fx.scripts.RunSetup(fx.ws) }()
-	testutil.Eventually(t, 3*time.Second, 10*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 10*time.Millisecond, func() bool {
 		_, err := os.Stat(pidFile)
 		return err == nil
 	}, "setup never wrote its pid before delete")
@@ -96,7 +96,7 @@ func TestDeleteWorkspace_DrainsSetupThenArchivesThenRemoves(t *testing.T) {
 		if err == nil {
 			t.Fatal("canceled setup returned nil error")
 		}
-	case <-time.After(3 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("in-flight setup never exited after delete")
 	}
 	if _, err := os.Stat(archiveSawDead); err != nil {
@@ -124,7 +124,7 @@ func TestShelveWorkspace_DrainsSetupBeforeRemovingTree(t *testing.T) {
 		}
 	}
 	if err := os.WriteFile(filepath.Join(repo, ".amux", "workspaces.json"),
-		[]byte(`{"setup-workspace": ["sleep 30"]}`), 0o644); err != nil {
+		[]byte(`{"setup-workspace": ["sleep 300"]}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -142,7 +142,7 @@ func TestShelveWorkspace_DrainsSetupBeforeRemovingTree(t *testing.T) {
 
 	setupDone := make(chan error, 1)
 	go func() { setupDone <- scripts.RunSetup(ws) }()
-	testutil.Eventually(t, 3*time.Second, 10*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 10*time.Millisecond, func() bool {
 		return scripts.IsRunning(ws)
 	}, "setup never became live before shelve")
 
@@ -164,7 +164,7 @@ func TestShelveWorkspace_DrainsSetupBeforeRemovingTree(t *testing.T) {
 	}
 	select {
 	case <-setupDone:
-	case <-time.After(3 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("in-flight setup never exited after shelve")
 	}
 	if removeObservedLive {
@@ -180,12 +180,12 @@ func TestDeleteWorkspace_DrainsOnDoneBeforeRemoval(t *testing.T) {
 	hookReady := filepath.Join(tmp, "hook-started")
 
 	fx := newLifecycleTeardownFixture(t, `{}`)
-	fx.ws.Scripts.OnDone = "touch " + hookReady + "; sleep 30"
+	fx.ws.Scripts.OnDone = "touch " + hookReady + "; sleep 300"
 
 	if err := fx.scripts.RunOnDone(fx.ws, "amux-x-tab-1"); err != nil {
 		t.Fatalf("RunOnDone: %v", err)
 	}
-	testutil.Eventually(t, 3*time.Second, 10*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 10*time.Millisecond, func() bool {
 		_, err := os.Stat(hookReady)
 		return err == nil
 	}, "on-done hook never started")

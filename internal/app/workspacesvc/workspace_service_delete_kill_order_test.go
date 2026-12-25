@@ -142,7 +142,7 @@ func TestDeleteWorkspace_StopsScriptsBeforeWorktreeRemoval(t *testing.T) {
 		t.Fatalf("MkdirAll(workspacePath) error = %v", err)
 	}
 	configPath := filepath.Join(projectPath, ".amux", "workspaces.json")
-	if err := os.WriteFile(configPath, []byte(`{"setup-workspace":["sleep 5"]}`), 0o644); err != nil {
+	if err := os.WriteFile(configPath, []byte(`{"setup-workspace":["sleep 300"]}`), 0o644); err != nil {
 		t.Fatalf("WriteFile(workspaces.json) error = %v", err)
 	}
 
@@ -158,7 +158,7 @@ func TestDeleteWorkspace_StopsScriptsBeforeWorktreeRemoval(t *testing.T) {
 	go func() {
 		setupDone <- scripts.RunSetup(ws)
 	}()
-	testutil.Eventually(t, 2*time.Second, 10*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 10*time.Millisecond, func() bool {
 		return scripts.IsRunning(ws)
 	}, "timed out waiting for setup script to be tracked")
 
@@ -189,7 +189,7 @@ func TestDeleteWorkspace_StopsScriptsBeforeWorktreeRemoval(t *testing.T) {
 
 	select {
 	case <-setupDone:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("setup script did not exit after workspace delete stopped it")
 	}
 }

@@ -165,7 +165,7 @@ func TestRunScriptIndicatorClearsWhenTheScriptExitsOnItsOwn(t *testing.T) {
 	}
 
 	// Let the script exit by itself; nothing notifies the app.
-	testutil.Eventually(t, 5*time.Second, 10*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 10*time.Millisecond, func() bool {
 		return !scripts.IsRunning(ws)
 	}, "setup: the run script never exited on its own")
 	if !runIndicatorVisible(sb) {
@@ -191,7 +191,7 @@ func TestRunScriptIndicatorClearsWhenTheScriptExitsOnItsOwn(t *testing.T) {
 // waitForFile polls for path, giving a spawned process a moment to create it.
 func waitForFile(t *testing.T, path string) {
 	t.Helper()
-	testutil.Eventually(t, 5*time.Second, 20*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 20*time.Millisecond, func() bool {
 		_, err := os.Stat(path)
 		return err == nil
 	}, "the run script never created %s; it did not actually execute", path)

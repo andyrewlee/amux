@@ -87,7 +87,7 @@ func TestCapturePaneData_EmptyPaneID(t *testing.T) {
 // shell's output.
 func waitForScrollback(t *testing.T, opts Options, session string) SessionProbe {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(testutil.FinishTimeout)
 	for time.Now().Before(deadline) {
 		probe, err := ProbeSession(session, opts)
 		if err == nil && probe.PaneID != "" {
@@ -290,7 +290,7 @@ func TestProbeSession_PaneMetaSurvivesAltScreen(t *testing.T) {
 // racing them.
 func waitForPaneMeta(t *testing.T, opts Options, session string) {
 	t.Helper()
-	testutil.Eventually(t, 5*time.Second, 20*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 20*time.Millisecond, func() bool {
 		probe, err := ProbeSession(session, opts)
 		return err == nil && probe.PaneMeta.ModeState.AltScreen
 	}, "pane for session %q never entered alt screen", session)
@@ -302,7 +302,7 @@ func waitForPaneMeta(t *testing.T, opts Options, session string) {
 func waitForActivityAfterCreation(t *testing.T, opts Options, session string) SessionProbe {
 	t.Helper()
 	var probe SessionProbe
-	testutil.Eventually(t, 10*time.Second, 50*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 50*time.Millisecond, func() bool {
 		p, err := ProbeSession(session, opts)
 		if err == nil && p.CreatedAt > 0 && p.LatestActivity > p.CreatedAt {
 			probe = p

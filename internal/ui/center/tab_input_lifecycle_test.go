@@ -31,7 +31,7 @@ func TestTerminalInputFailure(t *testing.T) {
 			t.Fatalf("admission = %v gen %d, want admitted gen 7", res, gen)
 		}
 
-		testutil.Eventually(t, 3*time.Second, time.Millisecond, func() bool {
+		testutil.Eventually(t, testutil.FinishTimeout, time.Millisecond, func() bool {
 			tab.mu.Lock()
 			defer tab.mu.Unlock()
 			return tab.tabInput.failed
@@ -68,7 +68,7 @@ func TestTerminalInputFailure(t *testing.T) {
 		m.msgSink = func(tea.Msg) {}
 
 		m.admitTabInput(tab, "x", "Input", true)
-		testutil.Eventually(t, 3*time.Second, time.Millisecond, func() bool {
+		testutil.Eventually(t, testutil.FinishTimeout, time.Millisecond, func() bool {
 			tab.mu.Lock()
 			defer tab.mu.Unlock()
 			return tab.tabInput.failed
@@ -205,7 +205,7 @@ func TestTerminalInputRetirement(t *testing.T) {
 		if res, gen := m.admitTabInput(tab, "new", "Input", true); res != tabInputAdmitted || gen != 2 {
 			t.Fatalf("new binding admission = %v gen %d", res, gen)
 		}
-		testutil.Eventually(t, 3*time.Second, time.Millisecond, func() bool {
+		testutil.Eventually(t, testutil.FinishTimeout, time.Millisecond, func() bool {
 			return rec.delivered() == 2
 		}, "new binding writer did not deliver")
 	})
@@ -276,7 +276,7 @@ func TestTerminalInputRetirement(t *testing.T) {
 		close(rec.release)
 		select {
 		case <-detached:
-		case <-time.After(3 * time.Second):
+		case <-time.After(testutil.FinishTimeout):
 			t.Fatal("detach did not join the retired writer")
 		}
 		awaitWriterExit(t, w)
@@ -337,7 +337,7 @@ func TestTerminalInputRetirement(t *testing.T) {
 		close(rec.release)
 		select {
 		case <-closed:
-		case <-time.After(3 * time.Second):
+		case <-time.After(testutil.FinishTimeout):
 			t.Fatal("Close did not join the input writer")
 		}
 	})
@@ -368,7 +368,7 @@ func TestTerminalInputCompletion(t *testing.T) {
 		if stamped {
 			t.Fatal("echo stamped at admission time")
 		}
-		testutil.Eventually(t, 3*time.Second, time.Millisecond, func() bool {
+		testutil.Eventually(t, testutil.FinishTimeout, time.Millisecond, func() bool {
 			tab.mu.Lock()
 			defer tab.mu.Unlock()
 			return !tab.lastUserInputAt.IsZero() && !tab.lastPromptInputAt.IsZero()
@@ -376,7 +376,7 @@ func TestTerminalInputCompletion(t *testing.T) {
 
 		// A chat tab's completed delivery re-arms the cursor policy with the
 		// binding's input generation.
-		testutil.Eventually(t, 3*time.Second, time.Millisecond, func() bool {
+		testutil.Eventually(t, testutil.FinishTimeout, time.Millisecond, func() bool {
 			return sink.countOf(func(msg tea.Msg) bool {
 				r, ok := msg.(PTYCursorRefresh)
 				return ok && r.InputGeneration == 1 && r.WorkspaceID == wsID && r.TabID == tab.ID
@@ -395,7 +395,7 @@ func TestTerminalInputCompletion(t *testing.T) {
 		m.msgSink = sink.sink()
 
 		m.admitTabInput(tab, "x", "Input", true)
-		testutil.Eventually(t, 3*time.Second, time.Millisecond, func() bool {
+		testutil.Eventually(t, testutil.FinishTimeout, time.Millisecond, func() bool {
 			tab.mu.Lock()
 			defer tab.mu.Unlock()
 			return !tab.lastUserInputAt.IsZero()
@@ -428,7 +428,7 @@ func TestTerminalInputCompletion(t *testing.T) {
 		ev.tabID = tab.ID
 		m.handleWriteOutput(ev)
 
-		testutil.Eventually(t, 3*time.Second, time.Millisecond, func() bool {
+		testutil.Eventually(t, testutil.FinishTimeout, time.Millisecond, func() bool {
 			return rec.delivered() == 1
 		}, "task was not delivered after readiness")
 		if got := rec.snapshot(); !slices.Equal(got, []string{"fix the bug\r"}) {

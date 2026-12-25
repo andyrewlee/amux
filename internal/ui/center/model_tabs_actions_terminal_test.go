@@ -87,7 +87,7 @@ func TestSendToTerminal_FailureLatchesBinding(t *testing.T) {
 
 	m.SendToTerminal("hello")
 
-	testutil.Eventually(t, 3*time.Second, time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, time.Millisecond, func() bool {
 		tab.mu.Lock()
 		defer tab.mu.Unlock()
 		return tab.tabInput.failed

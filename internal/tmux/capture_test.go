@@ -4,6 +4,8 @@ import (
 	"os/exec"
 	"testing"
 	"time"
+
+	"github.com/andyrewlee/amux/internal/testutil"
 )
 
 // This file covers the pane-metadata helpers in capture.go that were missing
@@ -128,7 +130,7 @@ func TestPaneSize_ReportsPositiveDimensionsForLivePane(t *testing.T) {
 		paneID string
 		err    error
 	)
-	if !eventually(5*time.Second, func() bool {
+	if !eventually(testutil.FinishTimeout, func() bool {
 		paneID, err = sessionPaneID("pane-size-live", opts)
 		return err == nil && paneID != ""
 	}) {
@@ -178,7 +180,7 @@ func TestSessionPaneSize_ReportsLivePaneSize(t *testing.T) {
 		ok         bool
 		err        error
 	)
-	if !eventually(5*time.Second, func() bool {
+	if !eventually(testutil.FinishTimeout, func() bool {
 		cols, rows, ok, err = SessionPaneSize("session-pane-size", opts)
 		return err == nil && ok && cols == 100 && rows == 30
 	}) {
@@ -218,7 +220,7 @@ func TestSessionPaneSnapshotInfo_ReportsEligibleSinglePane(t *testing.T) {
 		supported  bool
 		err        error
 	)
-	if !eventually(5*time.Second, func() bool {
+	if !eventually(testutil.FinishTimeout, func() bool {
 		cols, rows, supported, err = SessionPaneSnapshotInfo("snapshot-info-single", opts)
 		return err == nil && supported && cols == 100 && rows == 30
 	}) {

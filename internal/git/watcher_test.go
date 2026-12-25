@@ -221,7 +221,7 @@ func TestFileWatcher(t *testing.T) {
 		}
 
 		// Wait for the notification by polling rather than a fixed sleep.
-		waitForNotifyCount(t, &notifyCount, 1, 2*time.Second)
+		waitForNotifyCount(t, &notifyCount, 1, testutil.FinishTimeout)
 
 		// Wait out the debounce window before the next change, then reset the
 		// counter so late events from the first replacement cannot satisfy the
@@ -239,7 +239,7 @@ func TestFileWatcher(t *testing.T) {
 		}
 
 		// Wait for the second notification.
-		waitForNotifyCount(t, &notifyCount, 1, 2*time.Second)
+		waitForNotifyCount(t, &notifyCount, 1, testutil.FinishTimeout)
 	})
 }
 
@@ -377,7 +377,7 @@ func TestFileWatcherTrailingDebounceAfterBurst(t *testing.T) {
 		fw.handleChange(root)
 	}
 
-	testutil.WaitForAtomic(t, notifyCount.Load, int32(2), time.Second)
+	testutil.WaitForAtomic(t, notifyCount.Load, int32(2), testutil.FinishTimeout)
 	testutil.Consistently(t, 3*fw.debounce, time.Millisecond, func() string {
 		if got := notifyCount.Load(); got != 2 {
 			return fmt.Sprintf("notify count = %d, want exactly 2", got)

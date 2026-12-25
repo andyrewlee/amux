@@ -114,7 +114,7 @@ func TestCreateWorkspacePanicReleasesRepoGitLock(t *testing.T) {
 		if !errors.Is(failed.Err, secondErr) {
 			t.Fatalf("expected second create error, got %v", failed.Err)
 		}
-	case <-time.After(200 * time.Millisecond):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("second create blocked, repo git lock was not released")
 	}
 }

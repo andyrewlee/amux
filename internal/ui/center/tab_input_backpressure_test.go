@@ -43,7 +43,7 @@ func TestTerminalInputBackpressure(t *testing.T) {
 		}
 		close(rec.release)
 		// All four admitted requests — and nothing else — must be delivered.
-		testutil.Eventually(t, 3*time.Second, time.Millisecond, func() bool {
+		testutil.Eventually(t, testutil.FinishTimeout, time.Millisecond, func() bool {
 			return rec.delivered() == 4
 		}, "writer did not drain the admitted requests")
 		if got := rec.snapshot(); len(got) != 4 {
@@ -80,7 +80,7 @@ func TestTerminalInputBackpressure(t *testing.T) {
 		}
 
 		close(rec.release)
-		testutil.Eventually(t, 3*time.Second, time.Millisecond, func() bool {
+		testutil.Eventually(t, testutil.FinishTimeout, time.Millisecond, func() bool {
 			return rec.delivered() == 2
 		}, "writer did not drain admitted requests")
 		if got := rec.snapshot(); !slices.Equal(got, []string{"1234567890", "123456"}) {
@@ -129,7 +129,7 @@ func TestTerminalInputBackpressure(t *testing.T) {
 			t.Fatalf("rejection disturbed the attachment: running=%v detached=%v", running, detached)
 		}
 		close(rec.release)
-		testutil.Eventually(t, 3*time.Second, time.Millisecond, func() bool {
+		testutil.Eventually(t, testutil.FinishTimeout, time.Millisecond, func() bool {
 			return rec.delivered() == 1
 		}, "held send did not drain after release")
 	})
@@ -157,7 +157,7 @@ func TestTerminalInputBackpressure(t *testing.T) {
 		}
 		tab.mu.Unlock()
 		close(rec.release)
-		testutil.Eventually(t, 3*time.Second, time.Millisecond, func() bool {
+		testutil.Eventually(t, testutil.FinishTimeout, time.Millisecond, func() bool {
 			return rec.delivered() == 2
 		}, "blocked writer did not drain")
 		tab.mu.Lock()

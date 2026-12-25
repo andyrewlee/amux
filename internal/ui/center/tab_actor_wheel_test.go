@@ -11,6 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	appPty "github.com/andyrewlee/amux/internal/pty"
+	"github.com/andyrewlee/amux/internal/testutil"
 	"github.com/andyrewlee/amux/internal/tmux"
 	"github.com/andyrewlee/amux/internal/ui/ptyio"
 )
@@ -95,7 +96,7 @@ func wheelEvent(tab *Tab) tabEvent {
 
 func waitForSent(t *testing.T, read func() string, want string) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(testutil.FinishTimeout)
 	for time.Now().Before(deadline) {
 		if strings.Contains(read(), want) {
 			return

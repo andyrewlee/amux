@@ -23,7 +23,7 @@ func TestSupervisor_RestartNever(t *testing.T) {
 		return errors.New("fail")
 	}, WithRestartPolicy(RestartNever), WithSleep(func(time.Duration) {}))
 
-	testutil.WaitForAtomic(t, func() int32 { return atomic.LoadInt32(&callCount) }, 1, time.Second)
+	testutil.WaitForAtomic(t, func() int32 { return atomic.LoadInt32(&callCount) }, 1, testutil.FinishTimeout)
 
 	if count := atomic.LoadInt32(&callCount); count != 1 {
 		t.Errorf("expected 1 call, got %d", count)
@@ -46,7 +46,7 @@ func TestSupervisor_RestartOnError(t *testing.T) {
 		return nil
 	}, WithRestartPolicy(RestartOnError), WithBackoff(10*time.Millisecond), WithMaxBackoff(20*time.Millisecond), WithSleep(func(time.Duration) {}))
 
-	testutil.WaitForAtomic(t, func() int32 { return atomic.LoadInt32(&callCount) }, 3, time.Second)
+	testutil.WaitForAtomic(t, func() int32 { return atomic.LoadInt32(&callCount) }, 3, testutil.FinishTimeout)
 
 	if count := atomic.LoadInt32(&callCount); count != 3 {
 		t.Errorf("expected 3 calls, got %d", count)
@@ -72,7 +72,7 @@ func TestSupervisor_RestartAlways(t *testing.T) {
 	select {
 	case <-ready:
 		// Got at least 3 restarts
-	case <-time.After(time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Error("timed out waiting for restarts")
 	}
 
@@ -95,7 +95,7 @@ func TestSupervisor_MaxRestarts(t *testing.T) {
 		return errors.New("fail")
 	}, WithRestartPolicy(RestartOnError), WithMaxRestarts(2), WithBackoff(10*time.Millisecond), WithSleep(func(time.Duration) {}))
 
-	testutil.WaitForAtomic(t, func() int32 { return atomic.LoadInt32(&callCount) }, 3, time.Second)
+	testutil.WaitForAtomic(t, func() int32 { return atomic.LoadInt32(&callCount) }, 3, testutil.FinishTimeout)
 
 	// Should be 3 calls: initial + 2 restarts
 	if count := atomic.LoadInt32(&callCount); count != 3 {
@@ -124,7 +124,7 @@ func TestSupervisor_BackoffDoubles(t *testing.T) {
 		mu.Unlock()
 	}))
 
-	testutil.WaitForAtomic(t, func() int32 { return atomic.LoadInt32(&callCount) }, 4, time.Second)
+	testutil.WaitForAtomic(t, func() int32 { return atomic.LoadInt32(&callCount) }, 4, testutil.FinishTimeout)
 
 	mu.Lock()
 	defer mu.Unlock()

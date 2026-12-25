@@ -5,6 +5,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/andyrewlee/amux/internal/testutil"
 )
 
 func TestRun_NoPanic(t *testing.T) {
@@ -97,7 +99,7 @@ func TestRun_PanicHandlerPanicIsLogged(t *testing.T) {
 
 	select {
 	case <-returned:
-	case <-time.After(time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("Run did not return after the panic handler itself panicked")
 	}
 
@@ -154,7 +156,7 @@ func TestGo_RunsInGoroutine(t *testing.T) {
 		if atomic.LoadInt32(&called) != 1 {
 			t.Error("function was not called")
 		}
-	case <-time.After(time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Error("timed out waiting for goroutine")
 	}
 }
@@ -185,7 +187,7 @@ func TestGo_RecoversPanic(t *testing.T) {
 		if atomic.LoadInt32(&handlerCalled) != 1 {
 			t.Error("panic handler was not called")
 		}
-	case <-time.After(time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Error("timed out waiting for panic handler")
 	}
 }

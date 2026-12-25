@@ -10,6 +10,7 @@ import (
 
 	"github.com/andyrewlee/amux/internal/data"
 	"github.com/andyrewlee/amux/internal/pty"
+	"github.com/andyrewlee/amux/internal/testutil"
 	"github.com/andyrewlee/amux/internal/tmux"
 	"github.com/andyrewlee/amux/internal/ui/ptyio"
 )
@@ -50,7 +51,7 @@ func TestRestartActiveTab_KillsOffUpdateBeforeAttach(t *testing.T) {
 	var cmd tea.Cmd
 	select {
 	case cmd = <-returned:
-	case <-time.After(5 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		close(release)
 		t.Fatal("RestartActiveTab waited for tmux to kill the session")
 	}

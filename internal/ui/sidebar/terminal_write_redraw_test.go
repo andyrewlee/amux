@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/andyrewlee/amux/internal/data"
+	"github.com/andyrewlee/amux/internal/testutil"
 	"github.com/andyrewlee/amux/internal/vterm"
 )
 
@@ -30,7 +31,7 @@ func TestSidebarWriteCompletion_RedrawIsCarriedByVersion(t *testing.T) {
 		if res.RequestsRedraw() {
 			t.Fatal("a write completion asked for a redraw: background output would rebuild the frame")
 		}
-	case <-time.After(3 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("no write completion arrived")
 	}
 

@@ -43,7 +43,7 @@ func TestRunSessionHostStatusAllRealTmux(t *testing.T) {
 
 	// A live session resolves fully from the batch: Exists+Alive with the
 	// no-exit-code sentinel — no per-session probe is needed to say so.
-	testutil.Eventually(t, 10*time.Second, 50*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 50*time.Millisecond, func() bool {
 		states, err := host.StatusAll([]string{live})
 		if err != nil {
 			return false
@@ -71,7 +71,7 @@ func TestRunSessionHostStatusAllRealTmux(t *testing.T) {
 	runHostSession(t, opts, dead, "ws-1", "mynst.launch", "exit 7", nil)
 
 	var st process.RunSessionState
-	testutil.Eventually(t, 10*time.Second, 50*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 50*time.Millisecond, func() bool {
 		states, err := host.StatusAll([]string{live, dead})
 		if err != nil {
 			return false
@@ -116,7 +116,7 @@ func TestRunSessionHostFindDetailedRealTmux(t *testing.T) {
 		map[string]string{"@amux_created_at": "notanumber"})
 
 	var refs []process.RunSessionRef
-	testutil.Eventually(t, 10*time.Second, 50*time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, 50*time.Millisecond, func() bool {
 		var err error
 		refs, err = host.FindDetailed("ws-1")
 		return err == nil && len(refs) == 4

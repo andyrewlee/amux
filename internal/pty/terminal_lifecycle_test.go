@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/andyrewlee/amux/internal/process"
+	"github.com/andyrewlee/amux/internal/testutil"
 )
 
 func restoreTerminalHooks(t *testing.T) {
@@ -49,7 +50,7 @@ func TestTerminal_RunningFalseAfterNaturalExitBeforeClose(t *testing.T) {
 	}
 	defer term.Close()
 
-	waitUntilTerminal(t, 2*time.Second, func() bool {
+	waitUntilTerminal(t, testutil.FinishTimeout, func() bool {
 		return !term.Running()
 	})
 }

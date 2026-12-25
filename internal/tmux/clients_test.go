@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/andyrewlee/amux/internal/testutil"
 )
 
 // These tests cover clients.go. The exec-free early-return guards (the
@@ -127,7 +129,7 @@ func attachClient(t *testing.T, opts Options, session string) {
 	// display-message's #{session_attached}, a different tmux command path.
 	// (display-message's -t is a client target that falls back to the named
 	// session; the "=" exact-match prefix returns empty output.)
-	deadline := time.Now().Add(3 * time.Second)
+	deadline := time.Now().Add(testutil.FinishTimeout)
 	for time.Now().Before(deadline) {
 		cmd, cancel := tmuxCommand(opts, "display-message", "-p", "-t", session, "#{session_attached}")
 		out, err := runTmuxCmdCombined(cmd)

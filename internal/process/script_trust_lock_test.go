@@ -8,13 +8,14 @@ import (
 	"time"
 
 	"github.com/andyrewlee/amux/internal/fsatomic"
+	"github.com/andyrewlee/amux/internal/testutil"
 )
 
 func awaitTrustDone(t *testing.T, ch <-chan struct{}, what string) {
 	t.Helper()
 	select {
 	case <-ch:
-	case <-time.After(5 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatalf("%s never completed after the lock was released", what)
 	}
 }

@@ -6,6 +6,8 @@ import (
 	"os"
 	"testing"
 	"time"
+
+	"github.com/andyrewlee/amux/internal/testutil/testwait"
 )
 
 // holdStoreRead parks the first read inside a store's transaction until
@@ -38,7 +40,7 @@ func awaitDone(t *testing.T, ch <-chan struct{}, what string) {
 	t.Helper()
 	select {
 	case <-ch:
-	case <-time.After(5 * time.Second):
+	case <-time.After(testwait.FinishTimeout):
 		t.Fatalf("%s never completed after the lock was released", what)
 	}
 }

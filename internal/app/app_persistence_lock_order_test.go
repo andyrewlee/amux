@@ -8,6 +8,7 @@ import (
 
 	"github.com/andyrewlee/amux/internal/app/workspacesvc"
 	"github.com/andyrewlee/amux/internal/data"
+	"github.com/andyrewlee/amux/internal/testutil"
 	"github.com/andyrewlee/amux/internal/ui/center"
 )
 
@@ -88,7 +89,7 @@ func TestTabPersistLifecycleGuardDoesNotReenter(t *testing.T) {
 	}()
 	select {
 	case <-entered:
-	case <-time.After(5 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("save never entered the store Update")
 	}
 
@@ -101,7 +102,7 @@ func TestTabPersistLifecycleGuardDoesNotReenter(t *testing.T) {
 
 	// A failed TryRLock while the save is paused holding a read lock proves
 	// the writer has queued: a lone reader would still acquire it.
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(testutil.FinishTimeout)
 	for {
 		if !app.lifecycle.phaseMu.TryRLock() {
 			break
@@ -124,12 +125,12 @@ func TestTabPersistLifecycleGuardDoesNotReenter(t *testing.T) {
 		if err != nil {
 			t.Fatalf("persistOneTabSnapshot() error = %v", err)
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("tab save deadlocked: re-acquiring the lifecycle read lock inside the guarded save waits on the queued writer")
 	}
 	select {
 	case <-writerDone:
-	case <-time.After(5 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("lifecycle writer never completed after the save released the guard")
 	}
 

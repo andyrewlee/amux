@@ -149,7 +149,7 @@ func newClosedPTYTab(t *testing.T, id TabID, gen uint64) *Tab {
 func awaitInputWriter(t *testing.T, tab *Tab) *tabInputWriter {
 	t.Helper()
 	var w *tabInputWriter
-	testutil.Eventually(t, 3*time.Second, time.Millisecond, func() bool {
+	testutil.Eventually(t, testutil.FinishTimeout, time.Millisecond, func() bool {
 		tab.mu.Lock()
 		defer tab.mu.Unlock()
 		w = tab.tabInput.writer
@@ -164,7 +164,7 @@ func awaitWriterExit(t *testing.T, w *tabInputWriter) {
 	t.Helper()
 	select {
 	case <-w.Done():
-	case <-time.After(3 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("input writer did not exit")
 	}
 }
@@ -210,7 +210,7 @@ func tabFlags(tab *Tab) (running, detached bool) {
 
 func readPTYUntil(t *testing.T, term *appPty.Terminal, want string) string {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(testutil.FinishTimeout)
 	var buf strings.Builder
 	tmp := make([]byte, 256)
 	for time.Now().Before(deadline) {
@@ -304,7 +304,7 @@ func TestTerminalInputFIFO(t *testing.T) {
 			tab.mu.Unlock()
 
 			close(rec.release)
-			testutil.Eventually(t, 3*time.Second, time.Millisecond, func() bool {
+			testutil.Eventually(t, testutil.FinishTimeout, time.Millisecond, func() bool {
 				return rec.delivered() == len(wantMixedInput)
 			}, "writer did not drain the queue")
 			if got := rec.snapshot(); !slices.Equal(got, wantMixedInput) {
@@ -332,7 +332,7 @@ func TestTerminalInputFIFO(t *testing.T) {
 		m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 
 		close(rec.release)
-		testutil.Eventually(t, 3*time.Second, time.Millisecond, func() bool {
+		testutil.Eventually(t, testutil.FinishTimeout, time.Millisecond, func() bool {
 			return rec.delivered() == 2
 		}, "writer did not drain")
 		if got := rec.snapshot(); !slices.Equal(got, []string{"o", "\r"}) {

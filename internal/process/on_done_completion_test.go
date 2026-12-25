@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/andyrewlee/amux/internal/data"
+	"github.com/andyrewlee/amux/internal/testutil"
 )
 
 // admitOnDoneCmd starts a real command exactly the way RunOnDone does —
@@ -65,7 +66,7 @@ func joinWaiter(t *testing.T, outcome <-chan any) {
 		if panicValue != nil {
 			t.Fatalf("on-done waiter panicked after completing: %v", panicValue)
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("on-done waiter never returned")
 	}
 }
@@ -141,9 +142,9 @@ func TestOnDoneCompletion(t *testing.T) {
 		runner := NewScriptRunner(6200, 10)
 		ws := newHostedWorkspace(t, "nonconcurrent")
 		key := scriptWorkspaceKey(ws)
-		proc, tail := admitOnDoneCmd(t, runner, ws, "sleep 30")
+		proc, tail := admitOnDoneCmd(t, runner, ws, "sleep 300")
 
-		outcome := runWaitOnDone(runner, ws, key, proc, "sleep 30", tail)
+		outcome := runWaitOnDone(runner, ws, key, proc, "sleep 300", tail)
 
 		guard, err := runner.BeginTeardown(ws)
 		if err != nil {

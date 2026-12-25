@@ -6,6 +6,8 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+
+	"github.com/andyrewlee/amux/internal/testutil"
 )
 
 func TestNewToastModel(t *testing.T) {
@@ -336,7 +338,7 @@ func runCmdForDismissed(t *testing.T, cmd tea.Cmd) (tea.Msg, bool) {
 			return msg, true
 		}
 		return msg, false
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("toast command did not return within the timeout")
 		return nil, false
 	}

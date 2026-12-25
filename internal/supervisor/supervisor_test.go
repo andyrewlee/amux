@@ -76,7 +76,7 @@ func TestSupervisor_WorkerRuns(t *testing.T) {
 		if atomic.LoadInt32(&called) != 1 {
 			t.Error("worker was not called")
 		}
-	case <-time.After(time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Error("timed out waiting for worker")
 	}
 }
@@ -101,7 +101,7 @@ func TestSupervisor_WorkerStopsOnContextCancel(t *testing.T) {
 	select {
 	case <-stopped:
 		// OK
-	case <-time.After(time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Error("worker did not stop on context cancel")
 	}
 }
@@ -134,7 +134,7 @@ func TestSupervisor_ErrorHandler(t *testing.T) {
 
 	select {
 	case <-errCh:
-	case <-time.After(time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("timed out waiting for error handler")
 	}
 
@@ -199,7 +199,7 @@ func TestSupervisor_PanicRecovery(t *testing.T) {
 		return nil
 	}, WithRestartPolicy(RestartOnError), WithBackoff(10*time.Millisecond), WithSleep(func(time.Duration) {}))
 
-	testutil.WaitForAtomic(t, func() int32 { return atomic.LoadInt32(&callCount) }, 2, time.Second)
+	testutil.WaitForAtomic(t, func() int32 { return atomic.LoadInt32(&callCount) }, 2, testutil.FinishTimeout)
 
 	if count := atomic.LoadInt32(&callCount); count < 2 {
 		t.Errorf("expected at least 2 calls (panic should trigger restart), got %d", count)
@@ -245,7 +245,7 @@ func TestSupervisor_SetErrorHandlerConcurrentStart(t *testing.T) {
 
 	select {
 	case <-done:
-	case <-time.After(5 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("timed out waiting for concurrent SetErrorHandler/Start calls")
 	}
 }
@@ -300,7 +300,7 @@ func TestSupervisor_ConcurrentStart(t *testing.T) {
 	}
 
 	wg.Wait()
-	testutil.WaitForAtomic(t, func() int32 { return atomic.LoadInt32(&startedCount) }, 10, time.Second)
+	testutil.WaitForAtomic(t, func() int32 { return atomic.LoadInt32(&startedCount) }, 10, testutil.FinishTimeout)
 
 	if count := atomic.LoadInt32(&startedCount); count != 10 {
 		t.Errorf("expected 10 workers started, got %d", count)
@@ -338,7 +338,7 @@ func TestSupervisor_StopWithTimeoutStuckWorker(t *testing.T) {
 		if clean {
 			t.Fatalf("expected StopWithTimeout to report a stuck worker")
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatalf("StopWithTimeout hung on a stuck worker")
 	}
 

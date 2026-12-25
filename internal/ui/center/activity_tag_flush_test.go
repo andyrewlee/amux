@@ -3,10 +3,12 @@ package center
 import (
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/andyrewlee/amux/internal/testutil"
 	"github.com/andyrewlee/amux/internal/tmux"
 )
 
@@ -33,29 +35,33 @@ func TestActivityTagFlush_BatchesAllMarkedSessions(t *testing.T) {
 }
 
 // TestActivityTagFlush_FiresWithinThrottleWindow: a mark schedules a flush
-// message that arrives within ~one throttle window.
+// message that arrives after one throttle window.
 func TestActivityTagFlush_FiresWithinThrottleWindow(t *testing.T) {
-	m := New(nil)
-	msgs := make(chan tea.Msg, 4)
-	m.SetMsgSink(func(msg tea.Msg) { msgs <- msg })
+	synctest.Test(t, func(t *testing.T) {
+		m := New(nil)
+		msgs := make(chan tea.Msg, 4)
+		m.SetMsgSink(func(msg tea.Msg) { msgs <- msg })
 
-	m.markActivityTagForFlush("amux-sess-x")
-	select {
-	case msg := <-msgs:
+		start := time.Now()
+		m.markActivityTagForFlush("amux-sess-x")
+		msg := <-msgs
 		if _, ok := msg.(ActivityTagFlushDue); !ok {
 			t.Fatalf("expected ActivityTagFlushDue, got %T", msg)
 		}
-	case <-time.After(activityTagThrottle + 500*time.Millisecond):
-		t.Fatal("flush message did not arrive within the throttle window")
-	}
+		if waited := time.Since(start); waited != activityTagThrottle {
+			t.Fatalf("flush message arrived after %v, want one throttle window (%v)", waited, activityTagThrottle)
+		}
 
-	// A second mark during the pending window does not schedule again.
-	m.markActivityTagForFlush("amux-sess-y")
-	select {
-	case msg := <-msgs:
-		t.Fatalf("second mark must not reschedule, got %T", msg)
-	case <-time.After(150 * time.Millisecond):
-	}
+		// A second mark during the pending window does not schedule again.
+		m.markActivityTagForFlush("amux-sess-y")
+		time.Sleep(2 * activityTagThrottle)
+		synctest.Wait()
+		select {
+		case msg := <-msgs:
+			t.Fatalf("second mark must not reschedule, got %T", msg)
+		default:
+		}
+	})
 }
 
 // TestActivityTagFlush_UpdateWritesOneBatch drives the Update path end to
@@ -84,7 +90,7 @@ func TestActivityTagFlush_UpdateWritesOneBatch(t *testing.T) {
 	m.markActivityTagForFlush("amux-sess-b")
 	m.Update(ActivityTagFlushDue{})
 
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(testutil.FinishTimeout)
 	for {
 		mu.Lock()
 		n := len(calls)

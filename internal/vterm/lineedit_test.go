@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/andyrewlee/amux/internal/testutil"
 )
 
 // rowText extracts visible text from a screen row, skipping continuation
@@ -184,7 +186,7 @@ func TestLineEditInsertCharsHugeParamClamps(t *testing.T) {
 
 	select {
 	case <-done:
-	case <-time.After(5 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("Write hung on MaxInt64 ICH param")
 	}
 

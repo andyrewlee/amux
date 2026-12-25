@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/andyrewlee/amux/internal/shellutil"
+	"github.com/andyrewlee/amux/internal/testutil"
 )
 
 // TestClientCommandKeepsTrailingSemicolons runs the real create command with
@@ -64,7 +64,7 @@ func TestClientCommandKeepsTrailingSemicolons(t *testing.T) {
 		data, _ := os.ReadFile(cwdFile)
 		return strings.TrimSuffix(string(data), "\n")
 	}
-	if !eventually(5*time.Second, func() bool { return readCwd() == workDir }) {
+	if !eventually(testutil.FinishTimeout, func() bool { return readCwd() == workDir }) {
 		t.Errorf("pane cwd = %q, want %q", readCwd(), workDir)
 	}
 }
@@ -131,7 +131,7 @@ func TestDetachedSessionsStartInDirectoryEndingInSemicolon(t *testing.T) {
 			data, _ := os.ReadFile(cwdFile)
 			return strings.TrimSuffix(string(data), "\n")
 		}
-		if !eventually(5*time.Second, func() bool { return readCwd() == workDir }) {
+		if !eventually(testutil.FinishTimeout, func() bool { return readCwd() == workDir }) {
 			t.Errorf("%s: pane cwd = %q, want %q", name, readCwd(), workDir)
 		}
 	}

@@ -8,6 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/andyrewlee/amux/internal/messages"
+	"github.com/andyrewlee/amux/internal/testutil"
 	"github.com/andyrewlee/amux/internal/ui/center"
 	"github.com/andyrewlee/amux/internal/ui/common"
 	"github.com/andyrewlee/amux/internal/ui/sidebar"
@@ -40,7 +41,7 @@ func TestEnqueueExternalMsgDropsWhenFull(t *testing.T) {
 
 	select {
 	case <-done:
-	case <-time.After(250 * time.Millisecond):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("expected enqueue to return quickly when external queue is full")
 	}
 
@@ -49,7 +50,7 @@ func TestEnqueueExternalMsgDropsWhenFull(t *testing.T) {
 
 	select {
 	case <-done:
-	case <-time.After(time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("expected enqueue to unblock after drain starts")
 	}
 
@@ -119,7 +120,7 @@ func readMsg(t *testing.T, ch <-chan tea.Msg) tea.Msg {
 	select {
 	case msg := <-ch:
 		return msg
-	case <-time.After(time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("timed out waiting for message")
 		return nil
 	}

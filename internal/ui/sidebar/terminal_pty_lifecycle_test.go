@@ -9,6 +9,7 @@ import (
 
 	"github.com/andyrewlee/amux/internal/data"
 	"github.com/andyrewlee/amux/internal/pty"
+	"github.com/andyrewlee/amux/internal/testutil"
 )
 
 // terminal_pty_lifecycle.go owns the per-tab PTY lifecycle: state construction,
@@ -307,7 +308,7 @@ func TestSendToTerminal(t *testing.T) {
 		var msg SidebarInputFailed
 		select {
 		case msg = <-failed:
-		case <-time.After(5 * time.Second):
+		case <-time.After(testutil.FinishTimeout):
 			t.Fatal("input writer never reported the send failure")
 		}
 		// The failure report names the user op — the same Error-log

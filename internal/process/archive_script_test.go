@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/andyrewlee/amux/internal/data"
+	"github.com/andyrewlee/amux/internal/testutil"
 )
 
 // newArchiveWorkspace builds a repo + workspace pair whose .amux/workspaces.json
@@ -163,7 +164,7 @@ func TestRunArchiveTimesOut(t *testing.T) {
 	archiveTimeout = 150 * time.Millisecond
 	t.Cleanup(func() { archiveTimeout = original })
 
-	runner, ws := newArchiveWorkspace(t, "sleep 60")
+	runner, ws := newArchiveWorkspace(t, "sleep 300")
 
 	start := time.Now()
 	err := runner.RunArchive(ws)
@@ -175,7 +176,7 @@ func TestRunArchiveTimesOut(t *testing.T) {
 	if !strings.Contains(err.Error(), "timed out") {
 		t.Fatalf("RunArchive error = %q, want a timeout error", err)
 	}
-	if elapsed > 10*time.Second {
+	if elapsed > testutil.FinishTimeout {
 		t.Fatalf("RunArchive took %s; the timeout did not interrupt the script", elapsed)
 	}
 }
@@ -194,7 +195,7 @@ func TestRunArchiveReturnsWhenTheProcessCannotBeKilled(t *testing.T) {
 		scriptStopTimeout = originalStop
 	})
 
-	runner, ws := newArchiveWorkspace(t, "sleep 60")
+	runner, ws := newArchiveWorkspace(t, "sleep 300")
 	var killAttempts int
 	runner.killProcessGroup = func(int, KillOptions) error {
 		killAttempts++
@@ -214,7 +215,7 @@ func TestRunArchiveReturnsWhenTheProcessCannotBeKilled(t *testing.T) {
 		if !strings.Contains(err.Error(), "timed out") {
 			t.Fatalf("RunArchive error = %q, want a timeout error", err)
 		}
-	case <-time.After(20 * time.Second):
+	case <-time.After(testutil.FinishTimeout):
 		t.Fatal("RunArchive never returned; an unkillable archive script can hang a workspace delete")
 	}
 

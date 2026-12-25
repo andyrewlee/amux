@@ -6,6 +6,8 @@ import (
 	"runtime"
 	"testing"
 	"time"
+
+	"github.com/andyrewlee/amux/internal/testutil/testwait"
 )
 
 func TestWorkspaceStore_NormalizesRuntime(t *testing.T) {
@@ -325,7 +327,7 @@ func TestWorkspaceStore_DeleteWaitsForWorkspaceLock(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Delete() error = %v", err)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(testwait.FinishTimeout):
 		t.Fatal("Delete() did not complete after lock release")
 	}
 
