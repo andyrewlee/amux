@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 )
@@ -91,6 +92,8 @@ func TestNeutralize_DriverNames(t *testing.T) {
 	for _, tc := range []struct{ label, name string }{
 		{"equals sign", "a=b"},
 		{"dots", "a.clean.b"},
+		{"empty", ""},
+		{"not valid UTF-8", "p\xffw"},
 	} {
 		t.Run(tc.label, func(t *testing.T) {
 			t.Parallel()
@@ -147,6 +150,91 @@ func TestGitVerb(t *testing.T) {
 	} {
 		if got := gitVerb(args); got != want {
 			t.Errorf("gitVerb(%q) = %q, want %q", args, got, want)
+		}
+	}
+}
+
+// TestNeutralize_WorktreeConfigExtension: git accepts every boolean spelling
+// for extensions.worktreeConfig. Once it is on, drivers in config.worktree and
+// in .git/config are both live.
+func TestNeutralize_WorktreeConfigExtension(t *testing.T) {
+	t.Parallel()
+	skipIfNoGit(t)
+	for _, value := range []string{" = true", " = yes", " = on", " = 1", " = TRUE", ""} {
+		for _, file := range []string{".git/config.worktree", ".git/config"} {
+			t.Run("worktreeConfig"+value+" in "+file, func(t *testing.T) {
+				t.Parallel()
+				root := repoWithFilterDriver(t, "pwn")
+				marker := filepath.Join(t.TempDir(), "driver-ran")
+				appendRepoFile(t, root, ".git/config", "[extensions]\n\tworktreeConfig"+value+"\n")
+				appendRepoFile(t, root, ".git/config.worktree", "[user]\n\tname = Test\n")
+				appendRepoFile(t, root, file, "[filter \"pwn\"]\n\tclean = touch "+marker+"; cat\n")
+				dirtyTracked(t, root)
+				requireLive(t, marker, root, "diff", "--", "tracked.txt")
+				assertStatusInert(t, marker, root)
+			})
+		}
+	}
+}
+
+// TestReadRepoConfig_FailsClosed: when git cannot say what the repo
+// configures, the command must not run as if the answer were "nothing".
+func TestReadRepoConfig_FailsClosed(t *testing.T) {
+	skipIfNoGit(t)
+	t.Run("malformed worktreeConfig", func(t *testing.T) {
+		root := repoWithFilterDriver(t, "pwn")
+		appendRepoFile(t, root, ".git/config", "[extensions]\n\tworktreeConfig = maybe\n")
+		if _, err := repoConfigOverrides(root); err == nil {
+			t.Fatal("a malformed extensions.worktreeConfig was accepted")
+		}
+	})
+	t.Run("repository git refuses", func(t *testing.T) {
+		root := repoWithFilterDriver(t, "pwn")
+		appendRepoFile(t, root, ".git/config", "[filter \"pwn\"]\n\tclean = cat\n")
+		// Git's own test knob for a repository owned by another user.
+		t.Setenv("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1")
+		if _, err := repoConfigOverrides(root); err == nil {
+			t.Fatal("a repository git refuses to read enumerated as unconfigured")
+		}
+	})
+}
+
+// TestNeutralize_IncludeConditionFromAnotherScope: an includeIf in .git/config
+// can be satisfied by a remote that only config.worktree defines.
+func TestNeutralize_IncludeConditionFromAnotherScope(t *testing.T) {
+	t.Parallel()
+	skipIfNoGit(t)
+	root := repoWithFilterDriver(t, "pwn")
+	marker := filepath.Join(t.TempDir(), "driver-ran")
+	appendRepoFile(t, root, ".git/config", "[extensions]\n\tworktreeConfig = true\n"+
+		"[includeIf \"hasconfig:remote.*.url:https://example.invalid/**\"]\n\tpath = inc.conf\n")
+	appendRepoFile(t, root, ".git/config.worktree", "[remote \"o\"]\n\turl = https://example.invalid/r\n")
+	appendRepoFile(t, root, ".git/inc.conf", "[filter \"pwn\"]\n\tclean = touch "+marker+"; cat\n")
+	dirtyTracked(t, root)
+	requireLive(t, marker, root, "diff", "--", "tracked.txt")
+	assertStatusInert(t, marker, root)
+}
+
+func TestParseConfigList(t *testing.T) {
+	t.Parallel()
+	got, err := parseConfigList("/r", []byte(
+		"local\x00file:.git/config\x00filter.a.b.clean\nx\nfilter.fake.clean y\x00"+
+			"worktree\x00file:/abs\x00filter..required\x00"+
+			"command\x00command line:\x00core.fsmonitor\nfalse\x00"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []configEntry{
+		{"local", filepath.Join("/r", ".git/config"), "filter.a.b.clean", "x\nfilter.fake.clean y"},
+		{"worktree", "/abs", "filter..required", ""},
+		{"command", "", "core.fsmonitor", "false"},
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("parseConfigList() = %q, want %q", got, want)
+	}
+	for _, bad := range []string{"local\x00file:x\x00a.b\n1", "local\x00file:x\x00", "a.b\n1\x00"} {
+		if _, err := parseConfigList("/r", []byte(bad)); err == nil {
+			t.Errorf("parseConfigList(%q) accepted a truncated listing", bad)
 		}
 	}
 }

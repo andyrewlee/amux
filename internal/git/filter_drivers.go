@@ -50,14 +50,9 @@ func refuseRepoFilterDrivers(ctx context.Context, repoPath, op string, refs ...s
 // local+worktree config (.git/config, its include.path/includeIf chain, and
 // .git/config.worktree — the deliverable surfaces) that at least one
 // tracked path attributes via `filter=<name>` — the pairs a checkout or a
-// stage could actually execute. The scope flag comes from
-// filterConfigScope — `--local`, upgraded to `--worktree` when the repo
-// enables extensions.worktreeConfig (it additionally reads config.worktree;
-// unconditional --worktree errors on multi-worktree repos without the
-// extension) — and `--includes` resolves include chains a delivered .git
-// could hide drivers behind; the user's own global
-// config stays deliberately out of scope — a legitimate `git lfs install`
-// writes ~/.gitconfig and must not trip the gate.
+// stage could actually execute. readRepoConfig does the enumeration; the
+// user's own global config stays deliberately out of scope — a legitimate
+// `git lfs install` writes ~/.gitconfig and must not trip the gate.
 //
 // Attribution is evaluated against the current index (`ls-files` +
 // `check-attr` applies the real attribute stack — .gitattributes at every
@@ -66,35 +61,11 @@ func refuseRepoFilterDrivers(ctx context.Context, repoPath, op string, refs ...s
 // only the target tree attributes. Unattributed driver names and
 // unconfigured filter= values are correctly ignored in both.
 func liveFilterDrivers(ctx context.Context, repoPath string, refs ...string) ([]filterDriverAttribution, error) {
-	scope, err := filterConfigScope(ctx, repoPath)
+	rc, err := readRepoConfig(ctx, repoPath)
 	if err != nil {
 		return nil, err
 	}
-	args := append([]string{"config"}, scope...)
-	args = append(args, "--includes", "--get-regexp", `^filter\..*\.(clean|smudge|process|command|required)$`)
-	out, err := RunGitAllowFailureCtx(ctx, repoPath, args...)
-	if err != nil {
-		return nil, err
-	}
-	configured := make(map[string]struct{})
-	for _, line := range strings.Split(out, "\n") {
-		key, _, _ := strings.Cut(line, " ")
-		name, ok := strings.CutPrefix(key, "filter.")
-		if !ok {
-			continue
-		}
-		// Strip the tail key — clean/smudge/process/command/required all
-		// mark the driver name configured; the last dot separates them even
-		// for names containing dots (filter.lfs.clean → lfs).
-		if idx := strings.LastIndexByte(name, '.'); idx > 0 && idx < len(name)-1 {
-			if suffix := name[idx+1:]; suffix == "clean" || suffix == "smudge" || suffix == "process" || suffix == "command" || suffix == "required" {
-				name = name[:idx]
-			}
-		}
-		if name != "" {
-			configured[name] = struct{}{}
-		}
-	}
+	configured := rc.filters
 	if len(configured) == 0 {
 		return nil, nil
 	}

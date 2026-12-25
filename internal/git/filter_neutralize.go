@@ -134,38 +134,13 @@ func repoConfigOverrides(dir string) ([]configOverride, error) {
 
 	enumCtx, cancel := context.WithTimeout(context.Background(), filterEnumTimeout)
 	defer cancel()
-	scope, err := filterConfigScope(enumCtx, dir)
+	rc, err := readRepoConfig(enumCtx, dir)
 	if err != nil {
 		return nil, err
-	}
-	enumArgs := append([]string{"config"}, scope...)
-	enumArgs = append(enumArgs, "--includes", "--show-origin", "--get-regexp",
-		`^filter\..*\.(clean|smudge|process|command|required)$`)
-	out, err := RunGitAllowFailureCtx(enumCtx, dir, enumArgs...)
-	if err != nil {
-		return nil, err
-	}
-	names := make(map[string]struct{})
-	var allPaths []string
-	for _, line := range strings.Split(out, "\n") {
-		// --show-origin lines are `file:<path>\t<key> <value>`.
-		origin, kv, _ := strings.Cut(line, "\t")
-		if p, ok := strings.CutPrefix(origin, "file:"); ok && p != "" {
-			if !filepath.IsAbs(p) {
-				p = filepath.Join(dir, p)
-			}
-			allPaths = append(allPaths, p)
-		}
-		key, _, _ := strings.Cut(kv, " ")
-		if name, ok := strings.CutPrefix(key, "filter."); ok {
-			if idx := strings.LastIndexByte(name, '.'); idx > 0 && idx < len(name)-1 {
-				names[name[:idx]] = struct{}{}
-			}
-		}
 	}
 
 	var overrides []configOverride
-	for _, n := range sortedKeys(names) {
+	for _, n := range sortedKeys(rc.filters) {
 		overrides = append(overrides,
 			configOverride{"filter." + n + ".clean", ""},
 			configOverride{"filter." + n + ".smudge", ""},
@@ -176,7 +151,7 @@ func repoConfigOverrides(dir string) ([]configOverride, error) {
 	}
 
 	filterNeutralCache.mu.Lock()
-	filterNeutralCache.ents[dir] = neutralCacheEntry{key: stampFiles(append(base, allPaths...)), overrides: overrides}
+	filterNeutralCache.ents[dir] = neutralCacheEntry{key: stampFiles(append(base, rc.files...)), overrides: overrides}
 	filterNeutralCache.mu.Unlock()
 	return overrides, nil
 }
@@ -321,20 +296,3 @@ func sortedKeys(m map[string]struct{}) []string {
 // filterEnumTimeout bounds the sidecar config enumerations — they run on
 // their own context so an expiring caller ctx doesn't mislabel errors.
 const filterEnumTimeout = 5 * time.Second
-
-// filterConfigScope returns the config-scope flag pair for the filter
-// enumeration: `--local` unless the repo enables extensions.worktreeConfig,
-// in which case `--worktree` (a strict superset that also reads
-// config.worktree). `--worktree` cannot be used unconditionally — on a
-// multi-worktree repo without the extension git errors out.
-func filterConfigScope(ctx context.Context, dir string) ([]string, error) {
-	out, err := RunGitAllowFailureCtx(ctx, dir, "config", "--local", "--includes",
-		"--get", "extensions.worktreeConfig")
-	if err != nil {
-		return nil, err
-	}
-	if strings.TrimSpace(out) == "true" {
-		return []string{"--worktree"}, nil
-	}
-	return []string{"--local"}, nil
-}
