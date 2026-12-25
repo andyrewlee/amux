@@ -138,6 +138,9 @@ func repoConfigOverrides(dir string) ([]configOverride, error) {
 		return entry.overrides, nil
 	}
 
+	// Stamped before git reads them, so an edit that lands during the
+	// enumeration invalidates the entry instead of being hidden by it.
+	baseStamps := stampFiles(base)
 	enumCtx, cancel := context.WithTimeout(context.Background(), filterEnumTimeout)
 	defer cancel()
 	rc, err := readRepoConfig(enumCtx, dir)
@@ -160,7 +163,12 @@ func repoConfigOverrides(dir string) ([]configOverride, error) {
 	}
 
 	filterNeutralCache.mu.Lock()
-	filterNeutralCache.ents[dir] = neutralCacheEntry{key: stampFiles(append(base, rc.files...)), overrides: overrides}
+	if rc.volatile {
+		delete(filterNeutralCache.ents, dir)
+	} else {
+		key := append(baseStamps, stampFiles(rc.files)...)
+		filterNeutralCache.ents[dir] = neutralCacheEntry{key: key, overrides: overrides}
+	}
 	filterNeutralCache.mu.Unlock()
 	return overrides, nil
 }
@@ -207,13 +215,12 @@ func resolveWorktreeGitdir(dir, contents string) (gitdir, commondir string) {
 }
 
 // configInputPaths lists the files whose content can change the
-// enumeration: the shared local config, the per-worktree config, and HEAD
-// (includeIf onbranch conditions re-evaluate on HEAD moves).
+// enumeration in every repo: the shared local config and the per-worktree
+// config. Included files are recorded separately, as they are found.
 func configInputPaths(gitdir, commondir string) []string {
 	paths := []string{
 		filepath.Join(commondir, "config"),
 		filepath.Join(gitdir, "config.worktree"),
-		filepath.Join(gitdir, "HEAD"),
 	}
 	return paths
 }
@@ -242,8 +249,8 @@ func forgedCommondirError(dir string) error {
 // stampsMatch reports whether the cached key still describes the live
 // inputs: stat the stored paths; a new file appearing (config created
 // since) is caught because the stored key's absent-stamp no longer
-// matches. include-origin files are recorded in the stored key, so edits
-// to included files invalidate too.
+// matches. Include targets are recorded in the stored key, present or not,
+// so an included file that is edited or appears later invalidates too.
 func stampsMatch(key []fileStamp, base []string) bool {
 	for _, want := range key {
 		fi, err := os.Stat(want.path)

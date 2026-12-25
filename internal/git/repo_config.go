@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 )
@@ -15,7 +16,14 @@ import (
 type repoConfig struct {
 	filters map[string]struct{} // <name> of every filter.<name>.<driver key>
 	hooks   map[string]struct{} // <name> of every hook.<name>.*
-	files   []string            // repo-scoped files that set anything at all
+
+	// files are the inputs a cached answer depends on: every repo-scoped file
+	// that set something, and every include target whether or not it exists or
+	// sets anything yet — it can gain a driver later.
+	files []string
+	// volatile means the answer can also change without any of files changing,
+	// so it must not be cached.
+	volatile bool
 }
 
 // configEntry is one record of `config --list -z --show-scope --show-origin`.
@@ -59,11 +67,21 @@ func readRepoConfig(ctx context.Context, dir string) (repoConfig, error) {
 		if e.file != "" {
 			rc.files = append(rc.files, e.file)
 		}
-		section, name, variable, ok := splitConfigKey(e.key)
-		if !ok {
-			continue
-		}
+		section, name, variable, named := splitConfigKey(e.key)
 		switch {
+		case (section == "include" || section == "includeif") && variable == "path":
+			if target, ok := includeTarget(e); ok {
+				rc.files = append(rc.files, target)
+			} else {
+				rc.volatile = true
+			}
+			// A gitdir condition is fixed for a given repo. The others turn on
+			// the checked-out branch or on remotes in any scope, including the
+			// user's global config, which files does not list.
+			if section == "includeif" && !strings.HasPrefix(name, "gitdir:") && !strings.HasPrefix(name, "gitdir/i:") {
+				rc.volatile = true
+			}
+		case !named:
 		case section == "filter" && isFilterDriverKey(variable):
 			rc.filters[name] = struct{}{}
 		case section == "hook":
@@ -129,6 +147,23 @@ func splitConfigKey(key string) (section, name, variable string, ok bool) {
 		return section, "", rest, false
 	}
 	return section, rest[:i], rest[i+1:], true
+}
+
+// includeTarget resolves an include's path the way git does: relative to the
+// file that names it, with ~/ as $HOME. ok is false for the forms only git can
+// expand (~user/, %(prefix)/).
+func includeTarget(e configEntry) (path string, ok bool) {
+	home := os.Getenv("HOME")
+	rest, inHome := strings.CutPrefix(e.value, "~/")
+	switch {
+	case inHome && home != "":
+		return filepath.Join(home, rest), true
+	case filepath.IsAbs(e.value):
+		return e.value, true
+	case e.file == "" || strings.HasPrefix(e.value, "~") || strings.HasPrefix(e.value, "%(") || strings.HasPrefix(e.value, ":("):
+		return "", false
+	}
+	return filepath.Join(filepath.Dir(e.file), e.value), true
 }
 
 // isFilterDriverKey reports whether a filter.<name>.<key> variable marks the

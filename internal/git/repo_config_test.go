@@ -238,3 +238,118 @@ func TestParseConfigList(t *testing.T) {
 		}
 	}
 }
+
+// TestNeutralize_IncludeGainsDriverLater: an included file that contributes
+// nothing on the first call is still an input, so a driver added to it must be
+// disabled on the next one.
+func TestNeutralize_IncludeGainsDriverLater(t *testing.T) {
+	skipIfNoGit(t)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	absent := filepath.Join(t.TempDir(), "abs.conf")
+
+	for _, tc := range []struct {
+		label, config string
+		seed          func(t *testing.T, root string)
+		target        func(root string) string
+	}{
+		{
+			label:  "present but empty",
+			config: "[include]\n\tpath = inc.conf\n",
+			seed:   func(t *testing.T, root string) { appendRepoFile(t, root, ".git/inc.conf", "") },
+			target: func(root string) string { return filepath.Join(root, ".git", "inc.conf") },
+		},
+		{
+			label:  "present with unrelated settings",
+			config: "[include]\n\tpath = inc.conf\n",
+			seed: func(t *testing.T, root string) {
+				appendRepoFile(t, root, ".git/inc.conf", "[color]\n\tui = false\n")
+			},
+			target: func(root string) string { return filepath.Join(root, ".git", "inc.conf") },
+		},
+		{
+			label:  "absent",
+			config: "[include]\n\tpath = " + absent + "\n",
+			target: func(string) string { return absent },
+		},
+		{
+			label:  "in the home directory",
+			config: "[include]\n\tpath = ~/inc.conf\n",
+			target: func(string) string { return filepath.Join(home, "inc.conf") },
+		},
+		{
+			label:  "nested",
+			config: "[include]\n\tpath = sub/outer.conf\n",
+			seed: func(t *testing.T, root string) {
+				appendRepoFile(t, root, ".git/sub/outer.conf", "[include]\n\tpath = inner.conf\n")
+			},
+			target: func(root string) string { return filepath.Join(root, ".git", "sub", "inner.conf") },
+		},
+		{
+			label:  "conditional on the branch",
+			config: "[includeIf \"onbranch:main\"]\n\tpath = inc.conf\n",
+			target: func(root string) string { return filepath.Join(root, ".git", "inc.conf") },
+		},
+	} {
+		t.Run(tc.label, func(t *testing.T) {
+			root := repoWithFilterDriver(t, "pwn")
+			appendRepoFile(t, root, ".git/config", tc.config)
+			if tc.seed != nil {
+				tc.seed(t, root)
+			}
+			if _, err := GetStatusFast(root); err != nil {
+				t.Fatalf("first status: %v", err)
+			}
+
+			marker := filepath.Join(t.TempDir(), "driver-ran")
+			target := tc.target(root)
+			appendRepoFile(t, filepath.Dir(target), filepath.Base(target),
+				"[filter \"pwn\"]\n\tclean = touch "+marker+"; cat\n")
+			dirtyTracked(t, root)
+			requireLive(t, marker, root, "diff", "--", "tracked.txt")
+			assertStatusInert(t, marker, root)
+		})
+	}
+}
+
+// TestRepoConfigOverrides_Caching: an ordinary repo is enumerated once, since
+// status runs on a timer. An include condition that can flip without any
+// stamped file changing is never cached.
+func TestRepoConfigOverrides_Caching(t *testing.T) {
+	skipIfNoGit(t)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	cached := func(root string) bool {
+		filterNeutralCache.mu.Lock()
+		defer filterNeutralCache.mu.Unlock()
+		_, ok := filterNeutralCache.ents[root]
+		return ok
+	}
+
+	plain := initRepo(t)
+	appendRepoFile(t, plain, ".git/config", "[includeIf \"gitdir:/nowhere/\"]\n\tpath = inc.conf\n")
+	if _, err := repoConfigOverrides(plain); err != nil {
+		t.Fatal(err)
+	}
+	if !cached(plain) {
+		t.Fatal("a repo with only fixed include conditions was not cached")
+	}
+
+	root := repoWithFilterDriver(t, "pwn")
+	marker := filepath.Join(t.TempDir(), "driver-ran")
+	appendRepoFile(t, root, ".git/config",
+		"[includeIf \"hasconfig:remote.*.url:https://example.invalid/**\"]\n\tpath = inc.conf\n")
+	appendRepoFile(t, root, ".git/inc.conf", "[filter \"pwn\"]\n\tclean = touch "+marker+"; cat\n")
+	if _, err := GetStatusFast(root); err != nil {
+		t.Fatal(err)
+	}
+	if cached(root) {
+		t.Fatal("an include conditional on remotes was cached")
+	}
+	// The user's own config satisfies the condition; nothing in the repo moved.
+	appendRepoFile(t, home, ".gitconfig", "[remote \"r\"]\n\turl = https://example.invalid/r\n")
+	dirtyTracked(t, root)
+	requireLive(t, marker, root, "diff", "--", "tracked.txt")
+	assertStatusInert(t, marker, root)
+}
