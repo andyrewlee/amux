@@ -3,8 +3,9 @@ package main
 // The agent-facing CLI surface (Phase B): `amux --skill` (one-read docs for
 // a program hosted in an amux pane), `amux agent ls` (the live fleet with
 // reported state), and `amux send` (cli_send.go). Same headless rules as
-// the status verbs: no TTY, no TUI, no logging or config initialization —
-// a pane script must be able to run all of these.
+// the status verbs: no TTY, no TUI, no logging initialization, and the config
+// file is only ever read (cli_options.go) — a pane script must be able to run
+// all of these.
 
 import (
 	"embed"
@@ -63,9 +64,14 @@ func runSkillCommand(args []string) int {
 }
 
 func runAgentCommand(args []string) int {
+	const usage = "usage: amux agent ls [--json] [--workspace NAME] [--project NAME] [--type TYPE]"
 	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "usage: amux agent ls [--json] [--workspace NAME]")
+		fmt.Fprintln(os.Stderr, usage)
 		return 2
+	}
+	if isHelpInvocation(args) {
+		fmt.Println(usage)
+		return 0
 	}
 	if args[0] != "ls" {
 		fmt.Fprintf(os.Stderr, "amux agent: unknown subcommand %q (only 'ls')\n", args[0])
@@ -80,6 +86,7 @@ func runAgentCommand(args []string) int {
 type agentListRow struct {
 	Workspace   string `json:"workspace"`
 	WorkspaceID string `json:"workspace_id"`
+	Project     string `json:"project,omitempty"`
 	Type        string `json:"type"`
 	Assistant   string `json:"assistant,omitempty"`
 	Session     string `json:"session"`
@@ -92,15 +99,6 @@ type agentListRow struct {
 	paneDead bool
 }
 
-// matchesWorkspace is the single workspace-join rule for the agent verbs:
-// the user-facing workspace name, with the workspace ID as the fallback
-// for tag-less comparisons. `agent ls --workspace` filters and
-// `send --workspace` resolution share it so the two verbs can never
-// disagree about what a workspace selector matches.
-func (r agentListRow) matchesWorkspace(workspace string) bool {
-	return r.Workspace == workspace || r.WorkspaceID == workspace
-}
-
 // runAgentListCommand implements `amux agent ls`: every amux-hosted session
 // on the server (agent tabs and run sessions alike) with the strongest
 // state signal available — a Program Status Protocol report first, the
@@ -108,18 +106,19 @@ func (r agentListRow) matchesWorkspace(workspace string) bool {
 // is read-only telemetry; nothing here mutates session or workspace state.
 func runAgentListCommand(args []string) int {
 	fs := flag.NewFlagSet("amux agent ls", flag.ContinueOnError)
-	fs.SetOutput(os.Stderr)
 	asJSON := fs.Bool("json", false, "print one JSON object per session")
-	workspace := fs.String("workspace", "", "only sessions of this workspace name")
-	if err := fs.Parse(args); err != nil {
-		return 2
+	var sel sessionSelector
+	fs.StringVar(&sel.workspace, "workspace", "", "only sessions of this workspace name")
+	fs.StringVar(&sel.project, "project", "", "only sessions of this project name")
+	fs.StringVar(&sel.typ, "type", "", "only sessions of this type (e.g. agent, run)")
+	if code, ok := parseVerbFlags(fs, args); !ok {
+		return code
 	}
 	if fs.NArg() > 0 {
 		fmt.Fprintf(os.Stderr, "amux agent ls: unexpected argument %q\n", fs.Arg(0))
 		return 2
 	}
-	opts := tmux.OptionsFromTMUXEnv()
-	rows, err := hostedAgentRows(opts)
+	rows, err := hostedAgentRows(cliTmuxOptions())
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "amux agent ls: %v\n", err)
 		if *asJSON {
@@ -134,15 +133,7 @@ func runAgentListCommand(args []string) int {
 		}
 		return 1
 	}
-	if *workspace != "" {
-		filtered := rows[:0]
-		for _, row := range rows {
-			if row.matchesWorkspace(*workspace) {
-				filtered = append(filtered, row)
-			}
-		}
-		rows = filtered
-	}
+	rows = sel.filter(rows)
 	if *asJSON {
 		enc := json.NewEncoder(os.Stdout)
 		for _, row := range rows {
@@ -182,6 +173,31 @@ func printJSONErrorEnvelope(code, message string) {
 	_ = json.NewEncoder(os.Stderr).Encode(payload)
 }
 
+// hostedRowTags are the session tags hostedRow reads, plus the scan state
+// hostedAgentRows layers on top.
+var hostedRowTags = []string{
+	"@amux_workspace", "@amux_workspace_name", "@amux_project", "@amux_type",
+	"@amux_assistant", tmux.TagAgentState,
+}
+
+// hostedRow builds the identity half of a row from a session's tags — the one
+// place that decides whether a session is amux-hosted and what its workspace
+// is called. ok=false means the session is not amux's.
+func hostedRow(session tmux.SessionTagValues) (row agentListRow, ok bool) {
+	row = agentListRow{
+		Workspace:   session.Tags["@amux_workspace_name"],
+		WorkspaceID: session.Tags["@amux_workspace"],
+		Project:     session.Tags["@amux_project"],
+		Type:        session.Tags["@amux_type"],
+		Assistant:   session.Tags["@amux_assistant"],
+		Session:     session.Name,
+	}
+	if row.Workspace == "" {
+		row.Workspace = row.WorkspaceID
+	}
+	return row, row.WorkspaceID != "" || row.Type != ""
+}
+
 // hostedAgentRows reads every amux-hosted session (tagged @amux_workspace
 // or @amux_type) and resolves its state, deterministically ordered. Pane
 // liveness is authoritative: row.paneDead is set when the batched
@@ -191,11 +207,7 @@ func printJSONErrorEnvelope(code, message string) {
 // dead; a failed liveness scan degrades to the report-annotated flag
 // rather than failing the whole read.
 func hostedAgentRows(opts tmux.Options) ([]agentListRow, error) {
-	keys := []string{
-		"@amux_workspace", "@amux_workspace_name", "@amux_type",
-		"@amux_assistant", tmux.TagAgentState,
-	}
-	sessions, err := tmux.SessionsWithTags(nil, keys, opts)
+	sessions, err := tmux.SessionsWithTags(nil, hostedRowTags, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -206,20 +218,9 @@ func hostedAgentRows(opts tmux.Options) ([]agentListRow, error) {
 	states, statesErr := tmux.AllSessionStates(opts)
 	rows := make([]agentListRow, 0, len(sessions))
 	for _, session := range sessions {
-		id := session.Tags["@amux_workspace"]
-		typ := session.Tags["@amux_type"]
-		if id == "" && typ == "" {
-			continue // not amux-hosted
-		}
-		row := agentListRow{
-			WorkspaceID: id,
-			Type:        typ,
-			Assistant:   session.Tags["@amux_assistant"],
-			Session:     session.Name,
-		}
-		row.Workspace = session.Tags["@amux_workspace_name"]
-		if row.Workspace == "" {
-			row.Workspace = id
+		row, hosted := hostedRow(session)
+		if !hosted {
+			continue
 		}
 		// Strongest signal first: a protocol report (honoring the
 		// process-exit lifetime — a dead pane's transient working/blocked

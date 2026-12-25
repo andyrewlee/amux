@@ -22,10 +22,7 @@ import (
 )
 
 type Options struct {
-	ServerName string
-	// SocketPath is an absolute tmux server socket (-S). When set it takes
-	// precedence over ServerName — tmux -L cannot address an absolute path.
-	SocketPath      string
+	ServerName      string
 	ConfigPath      string
 	HideStatus      bool
 	DisableMouse    bool
@@ -53,15 +50,21 @@ type SessionTags struct {
 
 const tmuxCommandTimeout = 5 * time.Second
 
+// DefaultOptions resolves the server from the environment alone. The app
+// exports its configured values there at startup, so inside the amux process
+// the environment is already the merged answer.
 func DefaultOptions() Options {
-	server := strings.TrimSpace(os.Getenv("AMUX_TMUX_SERVER"))
-	if server == "" {
-		server = "amux"
-	}
-	config := strings.TrimSpace(os.Getenv("AMUX_TMUX_CONFIG"))
-	if config == "" {
-		config = "/dev/null"
-	}
+	return CLIOptions("", "")
+}
+
+// CLIOptions resolves the tmux server for the headless verbs, which run
+// without the app's startup export: AMUX_TMUX_SERVER / AMUX_TMUX_CONFIG
+// first, then the caller's config-file values, then amux's defaults. $TMUX is
+// deliberately ignored: amux strips it from every pane it hosts, so where it
+// is set it names the user's own server, which holds no amux sessions.
+func CLIOptions(configuredServer, configuredConfigPath string) Options {
+	server := firstNonBlank(os.Getenv("AMUX_TMUX_SERVER"), configuredServer, "amux")
+	config := firstNonBlank(os.Getenv("AMUX_TMUX_CONFIG"), configuredConfigPath, "/dev/null")
 	return Options{
 		ServerName:      server,
 		ConfigPath:      config,
@@ -71,26 +74,13 @@ func DefaultOptions() Options {
 	}
 }
 
-// OptionsFromTMUXEnv derives options for commands run from inside a pane:
-// $TMUX's first comma field is the server's socket path (set by tmux
-// itself, so it survives AMUX_TMUX_SERVER overrides at creation time). An
-// absolute path needs -S, so it lands in SocketPath; anything else is a
-// server name. Outside a pane the default options apply. The pane-side
-// verbs (`amux report`, `amux wait`, the status tap) resolve their server
-// this way so they always speak to the server hosting them.
-func OptionsFromTMUXEnv() Options {
-	opts := DefaultOptions()
-	if tmuxEnv := strings.TrimSpace(os.Getenv("TMUX")); tmuxEnv != "" {
-		if socket, _, ok := strings.Cut(tmuxEnv, ","); ok && socket != "" {
-			if strings.Contains(socket, "/") {
-				opts.SocketPath = socket
-				opts.ServerName = ""
-			} else {
-				opts.ServerName = socket
-			}
+func firstNonBlank(values ...string) string {
+	for _, value := range values {
+		if trimmed := strings.TrimSpace(value); trimmed != "" {
+			return trimmed
 		}
 	}
-	return opts
+	return ""
 }
 
 var ensureAvailability struct {
@@ -228,12 +218,7 @@ func SessionStateFor(sessionName string, opts Options) (SessionState, error) {
 
 func tmuxBase(opts Options) string {
 	base := "tmux"
-	if opts.SocketPath != "" {
-		// An absolute socket path must go through -S: tmux -L treats its
-		// value as a name under the socket dir (an absolute path there
-		// produces socket-dir + path concatenation and a dead connection).
-		base = fmt.Sprintf("%s -S %s", base, shellutil.ShellQuote(opts.SocketPath))
-	} else if opts.ServerName != "" {
+	if opts.ServerName != "" {
 		base = fmt.Sprintf("%s -L %s", base, shellutil.ShellQuote(opts.ServerName))
 	}
 	if opts.ConfigPath != "" {
@@ -244,9 +229,7 @@ func tmuxBase(opts Options) string {
 
 func tmuxArgs(opts Options, args ...string) []string {
 	out := []string{}
-	if opts.SocketPath != "" {
-		out = append(out, "-S", opts.SocketPath)
-	} else if opts.ServerName != "" {
+	if opts.ServerName != "" {
 		out = append(out, "-L", opts.ServerName)
 	}
 	if opts.ConfigPath != "" {
@@ -254,6 +237,20 @@ func tmuxArgs(opts Options, args ...string) []string {
 	}
 	out = append(out, args...)
 	return out
+}
+
+// escapeTrailingSemicolon makes free text safe as a tmux argv element. tmux
+// reads an argument's final ';' as a command separator: it strips the
+// semicolon and ends the command there, so "SELECT 1;" would arrive as
+// "SELECT 1" and a lone ";" as nothing. A backslash directly before that
+// final ';' marks it literal, and tmux removes exactly that one backslash.
+// Only the last byte is special, so text already ending in `\;` needs one more
+// backslash and earlier semicolons need none.
+func escapeTrailingSemicolon(text string) string {
+	if head, ok := strings.CutSuffix(text, ";"); ok {
+		return head + `\;`
+	}
+	return text
 }
 
 func tmuxCommand(opts Options, args ...string) (*exec.Cmd, context.CancelFunc) {

@@ -20,6 +20,9 @@ func TestRunSendCommandFlagRules(t *testing.T) {
 	}{
 		{"no target", []string{"--text", "hi"}, 2},
 		{"both targets", []string{"--workspace", "w", "--session", "s", "--text", "hi"}, 2},
+		{"session with project", []string{"--project", "p", "--session", "s", "--text", "hi"}, 2},
+		{"session with type", []string{"--type", "agent", "--session", "s", "--text", "hi"}, 2},
+		{"type alone", []string{"--type", "agent", "--text", "hi"}, 2},
 		{"no payload", []string{"--session", "s"}, 2},
 		{"both payloads", []string{"--session", "s", "--text", "hi", "--keys", "esc"}, 2},
 		{"enter with keys", []string{"--session", "s", "--keys", "cr", "--enter"}, 2},

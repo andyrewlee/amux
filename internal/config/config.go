@@ -4,14 +4,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 
-	"github.com/andyrewlee/amux/internal/fsatomic"
 	"github.com/andyrewlee/amux/internal/logging"
-
 	"github.com/andyrewlee/amux/internal/validation"
 )
 
@@ -22,6 +21,11 @@ type Config struct {
 	PortRangeSize int
 	Assistants    map[string]AssistantConfig
 	UI            UISettings
+
+	// assistantsBaseline is Assistants as last loaded from or saved to disk.
+	// SaveAssistants diffs against it, so a save writes only what changed in
+	// this process and leaves entries it never saw alone.
+	assistantsBaseline map[string]AssistantConfig
 }
 
 // AssistantConfig defines how to launch an AI assistant
@@ -66,7 +70,9 @@ func DefaultConfigNoFile() (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
-	return newConfigDefaults(paths), nil
+	cfg := newConfigDefaults(paths)
+	cfg.assistantsBaseline = maps.Clone(cfg.Assistants)
+	return cfg, nil
 }
 
 // DefaultConfig returns the default configuration
@@ -85,6 +91,7 @@ func DefaultConfig() (*Config, error) {
 
 	cfg := newConfigDefaults(paths)
 	applyAssistantOverrides(cfg.Assistants, file.Assistants)
+	cfg.assistantsBaseline = maps.Clone(cfg.Assistants)
 	cfg.UI = applyUISettings(cfg.UI, file.UI)
 	return cfg, nil
 }
@@ -296,84 +303,4 @@ func canonicalDefaultAssistant(candidate string, assistants map[string]Assistant
 
 func normalizeAssistantName(name string) string {
 	return strings.ToLower(strings.TrimSpace(name))
-}
-
-// SaveAssistants persists the current in-memory Assistants map to the
-// "assistants" config-file section, so a Settings-dialog edit to an
-// assistant's command survives a restart. It mirrors SaveUISettings (the only
-// existing config-save path before this): read-modify-write via
-// fsatomic.WriteJSON, refusing to touch a malformed existing file rather than
-// silently dropping the unrelated "ui" section a hand-edit may have added.
-func (c *Config) SaveAssistants() error {
-	if c == nil || c.Paths == nil {
-		return nil
-	}
-	return saveAssistants(c.Paths.ConfigPath, c.Assistants)
-}
-
-func saveAssistants(path string, assistants map[string]AssistantConfig) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-
-	// Same contract as saveUISettings: an unreadable or non-object existing
-	// file is refused outright so a save cannot drop sections it does not own
-	// (e.g. "ui"). The sibling flock keeps the read→mutate→write atomic
-	// against another process's save so disjoint section edits cannot be
-	// lost.
-	lockFile, err := fsatomic.LockFile(path+".lock", false)
-	if err != nil {
-		return err
-	}
-	defer fsatomic.UnlockFile(lockFile)
-	payload, err := readConfigForUpdate(path, readConfigPath)
-	if err != nil {
-		return err
-	}
-
-	out := make(map[string]any, len(assistants))
-	builtins := defaultAssistants()
-	for name, cfg := range assistants {
-		builtin, isBuiltin := builtins[normalizeAssistantName(name)]
-		entry := map[string]any{}
-		switch {
-		case !isBuiltin:
-			// No built-in to inherit against — persist the resolved config
-			// in full. Zero interrupt_count stays omitted: the loader
-			// coerces a present-but-zero count to 1, so writing it could not
-			// round-trip. Zero delay IS written — for a custom assistant an
-			// absent delay would still resolve to zero on reload, but the
-			// explicit field keeps the entry self-describing.
-			entry["command"] = cfg.Command
-			entry["interrupt_delay_ms"] = cfg.InterruptDelayMs
-			if cfg.InterruptCount > 0 {
-				entry["interrupt_count"] = cfg.InterruptCount
-			}
-		default:
-			// Persist only fields that differ from the built-in profile: the
-			// loader treats an absent field as "inherit the built-in", so
-			// writing resolved defaults would pin today's values and shut a
-			// future built-in revision out of every saved config. An explicit
-			// zero delay still lands (0 != built-in 200) — the
-			// present-vs-absent distinction the loader relies on. The same
-			// >0 guard on count applies: a resolved zero can't round-trip.
-			if cfg.Command != builtin.Command {
-				entry["command"] = cfg.Command
-			}
-			if cfg.InterruptDelayMs != builtin.InterruptDelayMs {
-				entry["interrupt_delay_ms"] = cfg.InterruptDelayMs
-			}
-			if cfg.InterruptCount != builtin.InterruptCount && cfg.InterruptCount > 0 {
-				entry["interrupt_count"] = cfg.InterruptCount
-			}
-		}
-		if len(entry) == 0 {
-			continue // resolved-equal to the built-in — absent means inherit
-		}
-		out[name] = entry
-	}
-	payload["assistants"] = out
-
-	// Crash-safe write (temp + fsync + atomic rename), matching saveUISettings.
-	return fsatomic.WriteJSON(path, payload)
 }

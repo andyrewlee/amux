@@ -108,7 +108,7 @@ func TestSavePathsRefuseTopLevelNull(t *testing.T) {
 			return saveUISettings(path, UISettings{Theme: "gruvbox"})
 		},
 		"assistants": func(path string) error {
-			return saveAssistants(path, map[string]AssistantConfig{"claude": {Command: "claude"}})
+			return saveAssistants(path, nil, map[string]AssistantConfig{"claude": {Command: "claude"}})
 		},
 	} {
 		path := filepath.Join(t.TempDir(), "config.json")
@@ -137,7 +137,7 @@ func TestSavePathsRefuseUnreadableExistingFile(t *testing.T) {
 			return saveUISettings(path, UISettings{Theme: "gruvbox"})
 		},
 		"assistants": func(path string) error {
-			return saveAssistants(path, map[string]AssistantConfig{"claude": {Command: "claude"}})
+			return saveAssistants(path, nil, map[string]AssistantConfig{"claude": {Command: "claude"}})
 		},
 	} {
 		dir := t.TempDir()
@@ -184,7 +184,7 @@ func TestSavePathsSucceedOnMissingAndBlankFiles(t *testing.T) {
 		if err := saveUISettings(path, UISettings{Theme: "gruvbox"}); err != nil {
 			t.Fatalf("saveUISettings(%q) error = %v, want nil for missing/blank file", path, err)
 		}
-		if err := saveAssistants(path, map[string]AssistantConfig{"claude": {Command: "claude"}}); err != nil {
+		if err := saveAssistants(path, nil, map[string]AssistantConfig{"claude": {Command: "claude"}}); err != nil {
 			t.Fatalf("saveAssistants(%q) error = %v, want nil for missing/blank file", path, err)
 		}
 	}

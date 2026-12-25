@@ -194,7 +194,11 @@ func SetSessionTagValues(sessionName string, tags []OptionValue, opts Options) e
 	}
 
 	target := exactSessionOptionTarget(sessionName)
-	args, added := buildMultiSetOptionArgs([]string{"-t", target}, tags)
+	escaped := make([]OptionValue, len(tags))
+	for i, tag := range tags {
+		escaped[i] = OptionValue{Key: tag.Key, Value: escapeTrailingSemicolon(tag.Value)}
+	}
+	args, added := buildMultiSetOptionArgs([]string{"-t", target}, escaped)
 	if added == 0 {
 		return nil
 	}
@@ -330,7 +334,7 @@ func buildSessionTagBatchArgs(sessionTargets []string, key, value string) ([]str
 		if added > 0 {
 			args = append(args, ";")
 		}
-		args = append(args, "set-option", "-t", target, key, value)
+		args = append(args, "set-option", "-t", target, key, escapeTrailingSemicolon(value))
 		added++
 	}
 	return args, added

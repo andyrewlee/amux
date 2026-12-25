@@ -31,7 +31,7 @@ func EnsureDetachedSession(sessionName, workDir, command string, environment []s
 		opts.ConfigPath = filepath.Join(workDir, opts.ConfigPath)
 	}
 	base := tmuxBase(opts)
-	dir := shellutil.ShellQuote(workDir)
+	dir := shellutil.ShellQuote(escapeTrailingSemicolon(workDir))
 	optionTgt := shellutil.ShellQuote(exactSessionOptionTarget(sessionName))
 
 	launch, err := prepareLaunch(workDir, command, environment)
@@ -101,7 +101,7 @@ func CreateDetachedSession(sessionName, workDir, command string, environment []s
 		opts.ConfigPath = filepath.Join(workDir, opts.ConfigPath)
 	}
 	base := tmuxBase(opts)
-	dir := shellutil.ShellQuote(workDir)
+	dir := shellutil.ShellQuote(escapeTrailingSemicolon(workDir))
 	optionTgt := shellutil.ShellQuote(exactSessionOptionTarget(sessionName))
 
 	launch, err := prepareLaunch(workDir, command, environment)

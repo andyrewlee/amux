@@ -46,11 +46,13 @@ func ExactSessionPaneTarget(sessionName string) string { return "=" + sessionNam
 // terminator matters: tmux's client parses argv itself, so a dash-leading
 // payload ("-R", "--") would otherwise be consumed as a client flag —
 // silently swallowed or, worse, interpreted (-R resets the pane terminal).
+// `--` does not cover a trailing ';', which tmux splits on before any flag
+// parsing — see escapeTrailingSemicolon.
 func SendSessionText(sessionName, text string, opts Options) error {
 	if err := EnsureAvailable(); err != nil {
 		return err
 	}
-	cmd, cancel := tmuxCommand(opts, "send-keys", "-t", ExactSessionPaneTarget(sessionName), "-l", "--", text)
+	cmd, cancel := tmuxCommand(opts, "send-keys", "-t", ExactSessionPaneTarget(sessionName), "-l", "--", escapeTrailingSemicolon(text))
 	defer cancel()
 	if _, err := runTmuxCmd(cmd); err != nil {
 		return fmt.Errorf("tmux: send text to %s: %w", sessionName, err)

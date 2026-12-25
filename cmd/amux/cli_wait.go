@@ -5,8 +5,9 @@ package main
 // reported state), and the hidden `--internal-status-tap` helper that the
 // pipe-pane install runs per hosted pane to harvest OSC 7501 sequences from
 // the raw stream. Everything here runs without a TTY and must never
-// initialize the TUI, logging, or config — a pane has no terminal on stdin,
-// exactly like the panelaunch helper.
+// initialize the TUI or logging — a pane has no terminal on stdin, exactly
+// like the panelaunch helper. The config file is only read, and only to find
+// the tmux server (cli_options.go).
 
 import (
 	"errors"
@@ -52,20 +53,21 @@ import (
 // blocked,error,done — the states a supervising agent waits on.
 func runWaitCommand(args []string) int {
 	fs := flag.NewFlagSet("amux wait", flag.ContinueOnError)
-	fs.SetOutput(os.Stderr)
 	states := fs.String("state", "blocked,error,done", "comma-separated reported states to wait for (idle, working, done, blocked, error, or 'any')")
-	workspace := fs.String("workspace", "", "only wait for panes of this workspace name")
-	session := fs.String("session", "", "only wait for this exact tmux session name")
+	var sel sessionSelector
+	fs.StringVar(&sel.workspace, "workspace", "", "only wait for panes of this workspace name")
+	fs.StringVar(&sel.project, "project", "", "only wait for panes of this project name (combines with --workspace)")
+	fs.StringVar(&sel.session, "session", "", "only wait for this exact tmux session name")
 	timeout := fs.Duration("timeout", 0, "give up after this long (0 = wait forever)")
-	if err := fs.Parse(args); err != nil {
-		return 2
+	if code, ok := parseVerbFlags(fs, args); !ok {
+		return code
 	}
 	if fs.NArg() > 0 {
 		fmt.Fprintf(os.Stderr, "amux wait: unexpected argument %q\n", fs.Arg(0))
 		return 2
 	}
-	if *workspace != "" && *session != "" {
-		fmt.Fprintln(os.Stderr, "amux wait: --workspace and --session are mutually exclusive")
+	if sel.session != "" && sel.scoped() {
+		fmt.Fprintln(os.Stderr, "amux wait: --session cannot be combined with --workspace or --project")
 		return 2
 	}
 	want, err := parseWaitStates(*states)
@@ -74,10 +76,9 @@ func runWaitCommand(args []string) int {
 		return 2
 	}
 	w := &waitWatcher{
-		opts:      tmux.OptionsFromTMUXEnv(),
-		want:      want,
-		workspace: *workspace,
-		session:   *session,
+		opts: cliTmuxOptions(),
+		want: want,
+		sel:  sel,
 	}
 	var deadline time.Time
 	if *timeout > 0 {
@@ -100,11 +101,10 @@ func runWaitCommand(args []string) int {
 // the report state set, and the baseline of sessions already dead when
 // observation started (which never fire — see runWaitCommand).
 type waitWatcher struct {
-	opts      tmux.Options
-	want      map[string]bool
-	workspace string
-	session   string
-	baseline  map[string]bool
+	opts     tmux.Options
+	want     map[string]bool
+	sel      sessionSelector
+	baseline map[string]bool
 }
 
 // poll runs one scan. It returns done=true with the exit code to exit
@@ -151,46 +151,34 @@ func (w *waitWatcher) poll() (int, bool) {
 		// The event evaporated between scans (session or pane gone) —
 		// not an observable exit. Fall through and keep waiting.
 	}
-	if m, err := w.findMatch(reports); err == nil {
+	if m, err := w.findMatch(u, reports); err == nil {
 		printReportMatch(m)
 		return 0, true
 	}
 	return 0, false
 }
 
-// universe is the set of session names exit observation applies to: the
-// exact --session, the workspace's hosted sessions, or (unfiltered)
-// every amux-hosted session plus every pane carrying a stored report.
-// Workspace filtering joins through matchesWorkspace — the single
-// workspace-join predicate the agent verbs share — so `wait
-// --workspace` cannot disagree with `agent ls`/`send` about what a
-// selector matches.
+// universe is the set of session names this wait watches, for exits and
+// reports alike: the exact --session, the hosted sessions a --workspace or
+// --project filter selects, or (unfiltered) every amux-hosted session plus
+// every pane carrying a stored report. Filtering goes through
+// sessionSelector so `wait` cannot disagree with `agent ls`/`send` about
+// what a selector matches.
 func (w *waitWatcher) universe(reports map[string]agentstatus.Report) map[string]bool {
-	if w.session != "" {
-		return map[string]bool{w.session: true}
+	if w.sel.session != "" {
+		return map[string]bool{w.sel.session: true}
 	}
-	rows, err := tmux.SessionsWithTags(nil, []string{"@amux_workspace", "@amux_workspace_name", "@amux_type"}, w.opts)
+	sessions, err := tmux.SessionsWithTags(nil, hostedRowTags, w.opts)
 	if err != nil {
-		rows = nil // no server or transient: hosted universe is empty this poll
+		sessions = nil // no server or transient: hosted universe is empty this poll
 	}
-	out := make(map[string]bool, len(rows)+len(reports))
-	for _, row := range rows {
-		id, typ := row.Tags["@amux_workspace"], row.Tags["@amux_type"]
-		if id == "" && typ == "" {
-			continue // not amux-hosted
+	out := make(map[string]bool, len(sessions)+len(reports))
+	for _, session := range sessions {
+		if row, hosted := hostedRow(session); hosted && w.sel.matches(row) {
+			out[row.Session] = true
 		}
-		if w.workspace != "" {
-			name := row.Tags["@amux_workspace_name"]
-			if name == "" {
-				name = id
-			}
-			if !(agentListRow{Workspace: name, WorkspaceID: id}).matchesWorkspace(w.workspace) {
-				continue
-			}
-		}
-		out[row.Name] = true
 	}
-	if w.workspace == "" {
+	if !w.sel.scoped() {
 		for name := range reports {
 			out[name] = true
 		}
@@ -310,18 +298,16 @@ type waitMatch struct {
 var errNoMatch = errors.New("no matching report yet")
 
 // findMatch reads the already-fetched pane reports and returns the first
-// match under the filters, deterministically ordered by session name, or
-// errNoMatch. Workspace filtering joins the display tag
-// @amux_workspace_name (and the id tag @amux_workspace) the same way the
-// activity scan does.
-func (w *waitWatcher) findMatch(reports map[string]agentstatus.Report) (waitMatch, error) {
+// match inside the universe, deterministically ordered by session name, or
+// errNoMatch.
+func (w *waitWatcher) findMatch(u map[string]bool, reports map[string]agentstatus.Report) (waitMatch, error) {
 	names := make([]string, 0, len(reports))
 	for name := range reports {
 		names = append(names, name)
 	}
 	sort.Strings(names)
 	for _, name := range names {
-		if w.session != "" && name != w.session {
+		if !u[name] {
 			continue
 		}
 		r := reports[name]
@@ -335,29 +321,9 @@ func (w *waitWatcher) findMatch(reports map[string]agentstatus.Report) (waitMatc
 		if !w.want["any"] && !w.want[r.State] {
 			continue
 		}
-		if w.workspace != "" && !sessionWorkspaceMatches(w.opts, name, w.workspace) {
-			continue
-		}
 		return waitMatch{Session: name, Report: r}, nil
 	}
 	return waitMatch{}, errNoMatch
-}
-
-// sessionWorkspaceMatches resolves a session's workspace through its
-// @amux_workspace_name / @amux_workspace tags, matching the user-facing
-// workspace name (the id tag is the fallback for tag-less comparisons).
-func sessionWorkspaceMatches(opts tmux.Options, sessionName, workspace string) bool {
-	rows, err := tmux.SessionsWithTags(map[string]string{}, []string{"@amux_workspace_name", "@amux_workspace"}, opts)
-	if err != nil {
-		return false
-	}
-	for _, row := range rows {
-		if row.Name != sessionName {
-			continue
-		}
-		return row.Tags["@amux_workspace_name"] == workspace || row.Tags["@amux_workspace"] == workspace
-	}
-	return false
 }
 
 // printExitMatch prints an observed process exit: the session, the

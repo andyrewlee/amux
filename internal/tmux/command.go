@@ -38,7 +38,8 @@ func NewClientCommand(sessionName string, p ClientCommandParams) (*PreparedComma
 	base := tmuxBase(opts)
 	optionTgt := shellutil.ShellQuote(exactSessionOptionTarget(sessionName))
 	sessionTgt := shellutil.ShellQuote(sessionTarget(sessionName))
-	dir := shellutil.ShellQuote(p.WorkDir)
+	// A project directory may end in ';', which would cut new-session in two.
+	dir := shellutil.ShellQuote(escapeTrailingSemicolon(p.WorkDir))
 
 	launch, err := prepareLaunch(p.WorkDir, p.Command, p.Environment)
 	if err != nil {
@@ -240,7 +241,10 @@ func sessionTagArgs(session string, tags SessionTags) [][]string {
 	for _, p := range pairs {
 		value := p.Value
 		if p.Key != "@amux" {
-			value = shellutil.ShellQuote(value)
+			// Escape for tmux before quoting for the shell: sh removes its
+			// quotes first, and tmux must then still see the backslash. Both
+			// halves of settingsScript render these same arguments.
+			value = shellutil.ShellQuote(escapeTrailingSemicolon(value))
 		}
 		args = append(args, []string{"-t", session, p.Key, value})
 	}

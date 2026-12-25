@@ -57,21 +57,40 @@ func TestStatusProtocolRealBinary(t *testing.T) {
 		t.Fatalf("tap install: %v\n%s", err, out)
 	}
 
-	// The pane's report must surface through the wait CLI. wait derives
-	// its server from $TMUX's socket field, exactly as it does inside a
-	// real pane; point it at this test server's socket path.
-	socket := tmuxSocketPath(server)
-	wait := exec.Command(bin, "wait", "--state", "blocked", "--session", "e2e-status", "--timeout", "10s")
-	wait.Env = append(os.Environ(), "TMUX="+socket+",0,0")
-	out, err := wait.CombinedOutput()
-	if err != nil {
-		t.Fatalf("amux wait: %v\n%s", err, out)
+	// The pane's report must surface through the wait CLI however the server
+	// name reaches it. A foreign $TMUX is what a user's own tmux pane sets:
+	// following it would find no report there and time out.
+	foreign := "TMUX=" + tmuxSocketPath(server+"-foreign") + ",0,0"
+	configHome := t.TempDir()
+	if err := os.Mkdir(filepath.Join(configHome, ".amux"), 0o700); err != nil {
+		t.Fatalf("create config dir: %v", err)
 	}
-	got := string(out)
-	for _, want := range []string{"session=e2e-status", "state=blocked", "kind=question", "app=e2e-report", "message=needs review"} {
-		if !strings.Contains(got, want) {
-			t.Fatalf("wait output missing %q:\n%s", want, got)
-		}
+	config := fmt.Sprintf(`{"ui": {"tmux_server": %q}}`, server)
+	if err := os.WriteFile(filepath.Join(configHome, ".amux", "config.json"), []byte(config), 0o600); err != nil {
+		t.Fatalf("write config: %v", err)
+	}
+	for _, tc := range []struct {
+		name string
+		env  []string
+	}{
+		{"environment", []string{"HOME=" + t.TempDir(), "AMUX_TMUX_SERVER=" + server, "TMUX="}},
+		{"environment with foreign TMUX", []string{"HOME=" + t.TempDir(), "AMUX_TMUX_SERVER=" + server, foreign}},
+		{"config file with foreign TMUX", []string{"HOME=" + configHome, "AMUX_TMUX_SERVER=", foreign}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			wait := exec.Command(bin, "wait", "--state", "blocked", "--session", "e2e-status", "--timeout", "10s")
+			wait.Env = append(os.Environ(), tc.env...)
+			out, err := wait.CombinedOutput()
+			if err != nil {
+				t.Fatalf("amux wait: %v\n%s", err, out)
+			}
+			got := string(out)
+			for _, want := range []string{"session=e2e-status", "state=blocked", "kind=question", "app=e2e-report", "message=needs review"} {
+				if !strings.Contains(got, want) {
+					t.Fatalf("wait output missing %q:\n%s", want, got)
+				}
+			}
+		})
 	}
 
 	// The helper argv must not leak into normal startup: a malformed tap

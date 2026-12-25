@@ -68,7 +68,7 @@ func TestDeadSessionsFold(t *testing.T) {
 }
 
 func TestWaitWatcherSessionUniverseIsExact(t *testing.T) {
-	w := &waitWatcher{session: "only-this"}
+	w := &waitWatcher{sel: sessionSelector{session: "only-this"}}
 	u := w.universe(map[string]agentstatus.Report{})
 	if len(u) != 1 || !u["only-this"] {
 		t.Fatalf("--session universe = %#v, want exactly the named session", u)
@@ -79,16 +79,17 @@ func TestWaitWatcherSessionUniverseIsExact(t *testing.T) {
 // transient report on a dead pane is stale, never a match; a surviving
 // one matches.
 func TestWaitWatcherFindMatchLifetime(t *testing.T) {
-	w := &waitWatcher{want: map[string]bool{agentstatus.StateDone: true}, session: "the-tab"}
+	w := &waitWatcher{want: map[string]bool{agentstatus.StateDone: true}}
+	u := map[string]bool{"the-tab": true}
 	reports := map[string]agentstatus.Report{
 		"the-tab": {State: agentstatus.StateWorking, PaneDead: true},
 		"other":   {State: agentstatus.StateDone},
 	}
-	if _, err := w.findMatch(reports); err == nil {
+	if _, err := w.findMatch(u, reports); err == nil {
 		t.Fatal("a transient report on a dead pane must never match")
 	}
 	reports["the-tab"] = agentstatus.Report{State: agentstatus.StateDone, PaneDead: true}
-	m, err := w.findMatch(reports)
+	m, err := w.findMatch(u, reports)
 	if err != nil || m.Session != "the-tab" {
 		t.Fatalf("findMatch = (%#v, %v), want the-tab's surviving done report", m, err)
 	}

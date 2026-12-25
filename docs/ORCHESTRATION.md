@@ -23,12 +23,25 @@ send:
   status" section below).
 - `amux wait` — block until a pane reports a matching state, or a watched
   pane's process exits; the consumer for supervising scripts and agents.
-- `amux agent ls` — list the hosted fleet (`--json` for scripts), state
-  being the strongest signal available (a protocol report, else the
-  scan's `@amux_agent_state`, else `-`).
+- `amux agent ls` — list the hosted fleet (`--json` for scripts; filter with
+  `--workspace`, `--project`, `--type`), state being the strongest signal
+  available (a protocol report, else the scan's `@amux_agent_state`, else
+  `-`).
 - `amux send` — deliver literal text (`--text`, submit with `--enter`) or
   named keys (`--keys`) to exactly one hosted session, encoding the
-  "Sending input" rules below so callers cannot get them wrong.
+  "Sending input" rules below so callers cannot get them wrong. The target is
+  `--session`, or `--workspace` and/or `--project`, narrowed by `--type`.
+
+Selectors mean the same thing in every verb, and combined filters must all
+match. `--project` and the `project` field of `agent ls --json` read the
+`@amux_project` tag, so they carry the project's name as of the session's last
+attach; the field is absent when the session has no such tag. For `send`, a
+session whose pane process has exited does not count as a match while a live
+one matches. An ambiguous target lists each candidate's session, type, and
+state.
+
+`amux --help` lists the verbs and `amux <verb> --help` its flags; both print to
+stdout and exit 0.
 
 One project-level verb pair manages the registry rather than sessions:
 
@@ -121,6 +134,9 @@ do the same — read-modify-write of only the field it owns.
 back to defaults on malformed content, but amux's own saves refuse an
 unreadable or non-object document rather than rewriting a partial view (a
 missing or empty file is treated as an empty config and written normally).
+The `assistants` section is saved as a merge: only the assistants and fields
+changed in this process since it loaded or last saved the file are applied, so
+entries and keys added to the file by hand survive a Settings save.
 When a Settings save fails, the confirmed values remain live for the session
 and the failed section stays pending — the next Settings confirmation retries
 it without needing new edits (UI sections together, assistants separately,
@@ -129,8 +145,12 @@ edits). There is no background retry; the next confirmation is the retry.
 The project-level registries (`project-env.json`, `project-scripts.json`,
 `trusted-scripts.json`) share the preserve-on-unreadable half: an existing
 file that cannot be read refuses the save/approval and keeps its bytes, a
-missing file initializes, and corrupt JSON is still replaced by the
-authoritative write — the recovery config.json deliberately rejects.
+missing file initializes. Corrupt JSON differs by file. `project-env.json` and
+`project-scripts.json` hold what you wrote, so the save moves the corrupt file
+to `.bak` and is refused; the retry starts clean. An existing `.bak` is never
+overwritten — the save is then refused with both files left alone. Only
+`trusted-scripts.json` is replaced, when you approve a repo's scripts.
+[STORAGE.md](STORAGE.md) has the full table.
 (`project-scripts.json` is a live read layer — the per-project script
 defaults the runner consults after repo config and the workspace record both
 miss. Nothing in the UI writes it yet; edit the file by hand. User-authored,
@@ -260,7 +280,12 @@ Resolve the server name the way amux does (`tmux.DefaultOptions`,
 amux itself sets these env vars from config
 (`UI.TmuxServer` / `UI.TmuxConfigPath`, `internal/app/app_init.go`), so an
 orchestrator launched in the same environment as amux should honor whatever is
-already set and only fall back to the defaults above. (`AMUX_SKIP_LINT` /
+already set and only fall back to the defaults above. The headless verbs run
+outside that process, so they add one step (`tmux.CLIOptions`): environment,
+then `ui.tmux_server` / `ui.tmux_config` in `~/.amux/config.json`, then the
+defaults. They only read the file, and treat a missing or malformed one as
+unset. They ignore `$TMUX`: amux strips it from the panes it hosts, so it can
+only name someone else's server. (`AMUX_SKIP_LINT` /
 `AMUX_SKIP_HARNESS` are contributor git-hook escapes documented in
 CONTRIBUTING.md — the app ignores them.)
 
@@ -318,6 +343,11 @@ attached, drives a session with `tmux send-keys` against the same server:
 # rejects ("can't find pane").
 tmux -L "${AMUX_TMUX_SERVER:-amux}" send-keys -t '=amux-<ws>-<tabPart>:' -l 'your text here'
 ```
+
+tmux reads a `;` at the very end of an argument as a command separator, even
+after `-l`: `'SELECT 1;'` arrives as `SELECT 1`. Put a backslash before that
+last semicolon (`'SELECT 1\;'`); tmux removes it again. `amux send` does this
+for you.
 
 The `=` exact-match prefix on the target is not optional: amux uses it for every
 session-scoped `has-session`/`kill-session` (`sessionTarget` in
@@ -714,6 +744,7 @@ an explicit call:
 
 ```sh
 amux report --state blocked --kind question --app my-tool --message "needs a decision"
+amux report --state working --progress 40 --message "running tests"
 amux report --state done --message "finished"
 amux report --clear        # removes every reported record for this program
 ```
@@ -724,6 +755,8 @@ State vocabulary and semantics follow the published spec (revision 0.4):
   ignored whole (never rendered as idle);
 - `msg` is base64 of UTF-8 text (single line, hard size caps);
 - `kind` (`permission`/`question`/`auth`) qualifies `blocked`;
+- `progress` (0–100) qualifies `working` and `blocked`; any other state or
+  value is refused by `amux report`;
 - `app` identifies the reporter; reports may address sub-records with `id`
   (a blocked worker under a working root is the canonical case) and remove
   them with `state=clear`;
@@ -738,9 +771,11 @@ The consumer for supervising scripts and agents is `amux wait`:
 ```sh
 # Block until any pane reports blocked, error, or done (10s timeout):
 amux wait --state blocked,error,done --timeout 10s
-# Scoped to one workspace or session, matching on any state:
+# Scoped to one workspace, project, or session, matching on any state:
 amux wait --state any --workspace my-feature
-amux wait --state done --session amux-my-feature-1
+amux wait --state any --project my-repo --workspace my-feature
+# --session takes the exact name from `amux agent ls`:
+amux wait --state done --session amux-9f8e7d6c5b4a3210-tab-1a2b3c4d-5
 ```
 
 It exits 0 on the first match (printing `session=… state=… kind=… app=…
@@ -767,8 +802,8 @@ unavailability are transient: they surface on stderr and wait keeps
 going, ending at the timeout's 2. A stored `working`/`blocked` report on
 a pane whose process has exited never matches — transient states die
 with their process, and a supervising script must not act on a pane that
-can no longer respond. Inside a pane it derives the tmux server from
-`$TMUX` automatically.
+can no longer respond. Like every verb it finds amux's tmux server from the
+environment and config file, never from `$TMUX` (see "Discovering sessions").
 
 Design notes for external tooling: reports live and die with their pane —
 the tap holds no state on disk, and killing a session clears its reports.

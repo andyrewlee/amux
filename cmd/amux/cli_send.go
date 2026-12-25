@@ -26,21 +26,29 @@ const sendTextSubmitDelay = 150 * time.Millisecond
 
 func runSendCommand(args []string) int {
 	fs := flag.NewFlagSet("amux send", flag.ContinueOnError)
-	fs.SetOutput(os.Stderr)
-	workspace := fs.String("workspace", "", "target the single session of this workspace name")
-	session := fs.String("session", "", "target this exact session name")
+	var sel sessionSelector
+	fs.StringVar(&sel.workspace, "workspace", "", "target the single live session of this workspace name")
+	fs.StringVar(&sel.project, "project", "", "target the single live session of this project name (combines with --workspace)")
+	fs.StringVar(&sel.typ, "type", "", "with --workspace/--project: only sessions of this type (e.g. agent, run)")
+	fs.StringVar(&sel.session, "session", "", "target this exact session name")
 	text := fs.String("text", "", "literal text to send (bytes verbatim, no submit)")
 	enter := fs.Bool("enter", false, "with --text: submit with a literal carriage return after a short delay")
-	keys := fs.String("keys", "", "comma-separated named keys (cr escape space tab up down left right home end pgup pgdn bspace delete insert f1..f12 c-x s-x m-x)")
-	if err := fs.Parse(args); err != nil {
-		return 2
+	keys := fs.String("keys", "", "comma-separated named keys (cr escape space tab btab up down left right home end pgup pgdn bspace delete insert f1..f12 c-x s-x m-x)")
+	if code, ok := parseVerbFlags(fs, args); !ok {
+		return code
 	}
 	if fs.NArg() > 0 {
 		fmt.Fprintf(os.Stderr, "amux send: unexpected argument %q\n", fs.Arg(0))
 		return 2
 	}
-	if (*workspace == "") == (*session == "") {
-		fmt.Fprintln(os.Stderr, "amux send: exactly one of --workspace or --session is required")
+	if sel.session != "" && sel.scoped() {
+		fmt.Fprintln(os.Stderr, "amux send: --session names one session; it cannot be combined with --workspace, --project, or --type")
+		return 2
+	}
+	if sel.session == "" && sel.workspace == "" && sel.project == "" {
+		// --type alone would address the whole server by kind — too broad a
+		// selector for injected input.
+		fmt.Fprintln(os.Stderr, "amux send: a target is required: --session, or --workspace and/or --project")
 		return 2
 	}
 	hasText, hasKeys := *text != "", *keys != ""
@@ -64,8 +72,8 @@ func runSendCommand(args []string) int {
 		}
 	}
 
-	opts := tmux.OptionsFromTMUXEnv()
-	target, err := resolveSendTarget(opts, *workspace, *session)
+	opts := cliTmuxOptions()
+	target, err := resolveSendTarget(opts, sel)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "amux send: %v\n", err)
 		var se *sendExitError
@@ -138,19 +146,12 @@ func parseSendKeys(raw string) []string {
 }
 
 // resolveSendTarget resolves the destination to exactly one LIVE hosted
-// session. Ambiguity is an error that lists the candidates — guessing a
-// target for injected input is the one place amux must never guess. Only
-// amux-hosted sessions are addressable: a bare tmux session on the server
-// is not amux's to type into. A session whose pane process has exited
-// (remain-on-exit) is refused when its death is observable — a stored
-// report annotated pane-dead — because send-keys would otherwise succeed
-// against the dead pane with nothing to read it, reporting delivery that
-// never happened. Failures are sendExitError-typed so `amux send` can
-// report the stable exit codes: 3 for a selector that does not resolve
-// to exactly one hosted session (not found, ambiguous), 4 for an
-// unreachable destination (no tmux server, or the pane's process has
-// exited).
-func resolveSendTarget(opts tmux.Options, workspace, session string) (string, error) {
+// session. Only amux-hosted sessions are addressable: a bare tmux session on
+// the server is not amux's to type into. Failures are sendExitError-typed so
+// `amux send` can report the stable exit codes: 3 for a selector that does
+// not resolve to exactly one hosted session (not found, ambiguous), 4 for an
+// unreachable destination (no tmux server, or the pane's process has exited).
+func resolveSendTarget(opts tmux.Options, sel sessionSelector) (string, error) {
 	rows, err := hostedAgentRows(opts)
 	if err != nil {
 		if tmux.IsUnavailableError(err) {
@@ -165,33 +166,58 @@ func resolveSendTarget(opts tmux.Options, workspace, session string) (string, er
 		// transport is unreachable.
 		return "", sendErrorf(4, "no amux-hosted sessions (no tmux server running)")
 	}
-	matches := make([]string, 0, 2)
-	for _, row := range rows {
-		if session != "" {
-			if row.Session == session {
-				matches = append(matches, row.Session)
-			}
-			continue
-		}
-		if row.matchesWorkspace(workspace) {
-			matches = append(matches, row.Session)
+	return pickSendTarget(rows, sel)
+}
+
+// pickSendTarget is the pure decision half of resolveSendTarget. Ambiguity is
+// an error that lists the candidates — guessing a target for injected input
+// is the one place amux must never guess. A session whose pane process has
+// exited (remain-on-exit) can read nothing, so it never competes with a live
+// match: a finished run session must not make its workspace unaddressable.
+// When only dead sessions match, a lone one is refused as unreachable rather
+// than typed into, because send-keys against a dead pane succeeds and would
+// report a delivery that never happened.
+func pickSendTarget(rows []agentListRow, sel sessionSelector) (string, error) {
+	matches := sel.filter(rows)
+	live := make([]agentListRow, 0, len(matches))
+	for _, row := range matches {
+		if !row.paneDead {
+			live = append(live, row)
 		}
 	}
-	switch len(matches) {
-	case 1:
-		for _, row := range rows {
-			if row.Session == matches[0] && row.paneDead {
-				return "", sendErrorf(4, "session %s: pane process has exited; nothing can read the input", matches[0])
-			}
+	if len(live) > 0 {
+		matches = live
+	}
+	switch {
+	case len(matches) == 0:
+		return "", sendErrorf(3, "no hosted session matches %s", sel)
+	case len(matches) > 1:
+		candidates := make([]string, 0, len(matches))
+		for _, row := range matches {
+			candidates = append(candidates, describeCandidate(row))
 		}
-		return matches[0], nil
-	case 0:
-		if session != "" {
-			return "", sendErrorf(3, "no hosted session named %q", session)
-		}
-		return "", sendErrorf(3, "no hosted sessions for workspace %q", workspace)
+		return "", sendErrorf(3, "%d sessions match %s; pass --session with one of:\n  %s",
+			len(matches), sel, strings.Join(candidates, "\n  "))
+	case matches[0].paneDead:
+		return "", sendErrorf(4, "session %s: pane process has exited; nothing can read the input", matches[0].Session)
 	default:
-		return "", sendErrorf(3, "%d sessions match; pass --session with one of: %s",
-			len(matches), strings.Join(matches, ", "))
+		return matches[0].Session, nil
 	}
+}
+
+// describeCandidate renders one ambiguous match with what tells it apart from
+// its siblings: names carry a random tab ID, so the name alone does not say
+// which one is the agent.
+func describeCandidate(row agentListRow) string {
+	typ, state := row.Type, row.State
+	if typ == "" {
+		typ = "-"
+	}
+	switch {
+	case row.paneDead:
+		state = "exited"
+	case state == "":
+		state = "-"
+	}
+	return fmt.Sprintf("%s  type=%s  state=%s", row.Session, typ, state)
 }
