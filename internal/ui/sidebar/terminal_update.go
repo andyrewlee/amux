@@ -122,7 +122,9 @@ func (m *TerminalModel) Update(msg tea.Msg) (*TerminalModel, tea.Cmd) {
 		m.drainSidebarClipboard(msg.clip)
 
 	case SidebarInputFailed:
-		m.handleSidebarInputFailed(msg)
+		if cmd := m.handleSidebarInputFailed(msg); cmd != nil {
+			cmds = append(cmds, cmd)
+		}
 
 	case SidebarTerminalCreated:
 		if cmd := m.handleTerminalCreated(msg); cmd != nil {
@@ -208,9 +210,7 @@ func (m *TerminalModel) handlePaste(msg tea.PasteMsg) (*TerminalModel, tea.Cmd) 
 	if tab != nil {
 		tabID = tab.ID
 	}
-	if res := m.admitSidebarInput(ts, tabID, bracketedText, "paste"); res == sidebarInputRejectedFull {
-		m.surfaceSidebarInputRejection("input queue full")
-	} else if res == sidebarInputAdmitted {
+	if m.sendSidebarInput(ts, tabID, bracketedText, "paste") {
 		logging.Debug("Sidebar terminal pasted %d bytes via bracketed paste", len(text))
 	}
 	return m, nil
@@ -280,9 +280,7 @@ func (m *TerminalModel) handleKeyPress(msg tea.KeyPressMsg) (*TerminalModel, tea
 		if tab != nil {
 			tabID = tab.ID
 		}
-		if res := m.admitSidebarInput(ts, tabID, string(input), "key"); res == sidebarInputRejectedFull {
-			m.surfaceSidebarInputRejection("input queue full")
-		}
+		m.sendSidebarInput(ts, tabID, string(input), "key")
 	}
 	return m, nil
 }
