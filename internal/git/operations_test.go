@@ -12,31 +12,6 @@ import (
 	"time"
 )
 
-func TestIsGitRepository(t *testing.T) {
-	t.Parallel()
-	skipIfNoGit(t)
-
-	t.Run("valid repo", func(t *testing.T) {
-		repo := initRepo(t)
-		if !IsGitRepository(repo) {
-			t.Fatalf("IsGitRepository() should return true for repo")
-		}
-	})
-
-	t.Run("non-repo directory", func(t *testing.T) {
-		nonRepo := t.TempDir()
-		if IsGitRepository(nonRepo) {
-			t.Fatalf("IsGitRepository() should return false for non-repo")
-		}
-	})
-
-	t.Run("non-existent path", func(t *testing.T) {
-		if IsGitRepository("/nonexistent/path/to/repo") {
-			t.Fatalf("IsGitRepository() should return false for non-existent path")
-		}
-	})
-}
-
 func TestGetCurrentBranch(t *testing.T) {
 	t.Parallel()
 	skipIfNoGit(t)

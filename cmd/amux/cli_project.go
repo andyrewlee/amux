@@ -25,6 +25,10 @@ import (
 	"github.com/andyrewlee/amux/internal/validation"
 )
 
+// probeGitRepository is the repository-probe seam; tests replace it to
+// simulate a git that cannot answer.
+var probeGitRepository = git.ProbeRepository
+
 // HandleProjectCLI dispatches the project subcommands. It returns handled=false
 // for any argv it does not own, so it composes with the other pre-TTY
 // dispatchers in main.
@@ -135,7 +139,12 @@ func runProjectRenameCommand(args []string) int {
 		fmt.Fprintf(os.Stderr, "amux project rename: %v\n", err)
 		return 2
 	}
-	if !git.IsGitRepository(expanded) {
+	isRepo, err := probeGitRepository(expanded)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "amux project rename: could not check whether %s is a git repository: %v\n", expanded, err)
+		return 1
+	}
+	if !isRepo {
 		fmt.Fprintf(os.Stderr, "amux project rename: %s is not a git repository\n", expanded)
 		return 3
 	}

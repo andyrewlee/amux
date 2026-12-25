@@ -123,16 +123,17 @@ func TestDeliveredCommondir_Refused(t *testing.T) {
 	} else if !strings.Contains(err.Error(), "commondir") {
 		t.Fatalf("error should name the commondir refusal, got: %v", err)
 	}
-	if IsGitRepository(repo) {
-		t.Fatal("IsGitRepository must refuse a forged-commondir repo")
+	// The refusal is amux's own verdict, so it is a definite no, not an error.
+	if isRepo, err := ProbeRepository(repo); isRepo || err != nil {
+		t.Fatalf("ProbeRepository(forged commondir) = %v, %v; want false, nil", isRepo, err)
 	}
 
 	// Removing the forged file restores normal operation.
 	if err := os.Remove(filepath.Join(repo, ".git", "commondir")); err != nil {
 		t.Fatal(err)
 	}
-	if !IsGitRepository(repo) {
-		t.Fatal("repo should be usable again once the forged commondir is gone")
+	if isRepo, err := ProbeRepository(repo); !isRepo || err != nil {
+		t.Fatalf("repo should be usable again once the forged commondir is gone: %v, %v", isRepo, err)
 	}
 }
 

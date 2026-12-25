@@ -11,7 +11,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/andyrewlee/amux/internal/data"
-	"github.com/andyrewlee/amux/internal/git"
 	"github.com/andyrewlee/amux/internal/logging"
 	"github.com/andyrewlee/amux/internal/messages"
 	"github.com/andyrewlee/amux/internal/validation"
@@ -46,7 +45,15 @@ func (s *Service) AddProject(path string) tea.Cmd {
 		}
 
 		// Verify it's a real git repo (not just a .git directory)
-		if !git.IsGitRepository(path) {
+		isRepo, err := probeGitRepository(path)
+		if err != nil {
+			logging.Error("Could not check whether %s is a git repository: %v", path, err)
+			return messages.Error{
+				Err:     fmt.Errorf("could not check whether %s is a git repository: %w", path, err),
+				Context: workspaceErrContext("adding project"),
+			}
+		}
+		if !isRepo {
 			logging.Warn("Path failed git repository validation: %s", path)
 			return messages.Error{
 				Err: &validation.ValidationError{

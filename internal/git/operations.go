@@ -148,10 +148,50 @@ func RunGitCtx(ctx context.Context, dir string, args ...string) (string, error) 
 	return strings.TrimSpace(stdout.String()), nil
 }
 
-// IsGitRepository checks if the given path is a git repository
-func IsGitRepository(path string) bool {
-	_, err := RunGitCtx(context.Background(), path, "rev-parse", "--git-dir")
-	return err == nil
+// ProbeRepository reports whether path is a git repository, keeping "no"
+// apart from "could not tell". (false, nil) is a proven no: the path does not
+// exist, git itself said it is not a repository, or amux refuses the checkout
+// for its forged commondir. Everything else — a timeout, a failure to launch
+// git, dubious ownership, an error this function does not recognize — comes
+// back as an error, because callers drop projects and records on a "no" and a
+// slow or broken git must never look like one.
+func ProbeRepository(path string) (bool, error) {
+	_, err := ops.runGitCtx(context.Background(), path, "rev-parse", "--git-dir")
+	if err == nil {
+		return true, nil
+	}
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+		return false, err
+	}
+	if isNotRepositoryError(err) {
+		return false, nil
+	}
+	// The refusal only stands while amux enforces it; under the repo-hooks
+	// opt-in the failure came from somewhere else.
+	if !ops.allowRepoGitHooks && forgedCommondirError(path) != nil {
+		return false, nil
+	}
+	// A missing directory fails at launch (chdir), so git never got to say so.
+	// Stat the path itself: a missing git binary is also "not found".
+	if _, statErr := os.Stat(path); errors.Is(statErr, os.ErrNotExist) {
+		return false, nil
+	}
+	return false, err
+}
+
+// isNotRepositoryError reports whether git ran and said the directory is not a
+// repository. The second phrasing comes from the filter-driver enumeration
+// (`git config --local`), which runs ahead of the real command and is what
+// fails first on a hollow .git directory. Matching is restricted to stderr so
+// a path in argv cannot false-match.
+func isNotRepositoryError(err error) bool {
+	var gitErr *Error
+	if !errors.As(err, &gitErr) || gitErr.ExitCode != 128 {
+		return false
+	}
+	msg := strings.ToLower(gitErr.Stderr)
+	return strings.Contains(msg, "not a git repository") ||
+		strings.Contains(msg, "can only be used inside a git repository")
 }
 
 // GetCurrentBranch returns the current branch name

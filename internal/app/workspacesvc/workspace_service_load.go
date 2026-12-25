@@ -21,6 +21,10 @@ func workspaceLookupKey(repo, root string) string {
 	return data.NormalizePath(strings.TrimSpace(repo)) + "\n" + data.NormalizePath(strings.TrimSpace(root))
 }
 
+// probeGitRepository is the repository-probe seam; tests replace it to
+// simulate a git that cannot answer.
+var probeGitRepository = git.ProbeRepository
+
 // recordSetLister is the snapshot capability a real WorkspaceStore provides:
 // one List+Load round shared across every project's ByRepo filter, instead of
 // a full metadata re-read per project per reload. Fake stores that only
@@ -88,7 +92,12 @@ func (s *Service) LoadProjects(loadToken int) tea.Cmd {
 		var projects []data.Project
 		for _, entry := range entries {
 			path := entry.Path
-			if !git.IsGitRepository(path) {
+			isRepo, probeErr := probeGitRepository(path)
+			if probeErr != nil {
+				// Not knowing is not a reason to drop the project: show it
+				// from its stored records and let a later load check again.
+				logging.Warn("Could not check whether %s is a git repository; showing its stored workspaces: %v", path, probeErr)
+			} else if !isRepo {
 				continue
 			}
 
@@ -110,7 +119,8 @@ func (s *Service) LoadProjects(loadToken int) tea.Cmd {
 			for _, ws := range storedWorkspaces {
 				// Finish any delete that was tombstoned but interrupted before the
 				// metadata was removed, instead of surfacing a dir-less ghost.
-				if s.finishInterruptedDelete(ws) {
+				// It deletes a branch, so it waits for a repo git can read.
+				if probeErr == nil && s.finishInterruptedDelete(ws) {
 					continue
 				}
 				if !s.shouldSurfaceWorkspace(project, ws) {
@@ -132,7 +142,11 @@ func (s *Service) LoadProjects(loadToken int) tea.Cmd {
 				}
 			}
 
-			if !hasPrimary {
+			switch {
+			case hasPrimary:
+			case probeErr != nil:
+				workspaces = s.prependPersistedPrimary(project, workspaces)
+			default:
 				workspaces = s.prependPrimaryCheckout(project, workspaces)
 			}
 
@@ -169,7 +183,15 @@ func (s *Service) registeredEntries() ([]data.RegistryEntry, error) {
 // removeProjectMetadata → restoreMetadataIfProjectReadded), and Go's
 // RWMutex does not admit recursive read locks.
 func (s *Service) importManagedWorkspaces(project *data.Project) {
-	if s == nil || s.store == nil || s.gitOps == nil || project == nil || !git.IsGitRepository(project.Path) {
+	if s == nil || s.store == nil || s.gitOps == nil || project == nil {
+		return
+	}
+	isRepo, err := probeGitRepository(project.Path)
+	if err != nil {
+		logging.Warn("Could not check whether %s is a git repository; skipping workspace import: %v", project.Path, err)
+		return
+	}
+	if !isRepo {
 		return
 	}
 	discovered, err := s.gitOps.DiscoverWorkspaces(project)
@@ -215,15 +237,16 @@ func (s *Service) projectForPath(path string) *data.Project {
 }
 
 // prependPrimaryCheckout inserts the repo's primary checkout as a transient
-// workspace at the front of workspaces, loading any persisted UI state. It
-// returns workspaces unchanged when the repo's branch can't be read — the
-// repo may be in a bad state or no longer a valid git repo.
+// workspace at the front of workspaces, loading any persisted UI state. When
+// the repo's branch can't be read it falls back to the persisted record and
+// writes nothing: a failed read says nothing about the branch, so there is no
+// value worth storing.
 func (s *Service) prependPrimaryCheckout(project *data.Project, workspaces []data.Workspace) []data.Workspace {
 	path := project.Path
 	branch, err := git.GetCurrentBranch(path)
 	if err != nil {
 		logging.Warn("Failed to get current branch for %s: %v", path, err)
-		return workspaces
+		return s.prependPersistedPrimary(project, workspaces)
 	}
 	primaryWs := data.NewWorkspace(
 		filepath.Base(path), // name
@@ -251,6 +274,30 @@ func (s *Service) prependPrimaryCheckout(project *data.Project, workspaces []dat
 	return append([]data.Workspace{*primaryWs}, workspaces...)
 }
 
+// prependPersistedPrimary inserts the primary checkout exactly as its stored
+// record describes it, for when git cannot be asked. It returns workspaces
+// unchanged when there is no such record: without a branch from git or from
+// the store, a row would have to invent one.
+func (s *Service) prependPersistedPrimary(project *data.Project, workspaces []data.Workspace) []data.Workspace {
+	if s.store == nil {
+		return workspaces
+	}
+	stored, err := s.store.ListByRepoIncludingArchived(project.Path)
+	if err != nil {
+		logging.Warn("Failed to look up the stored primary checkout for %s: %v", project.Path, err)
+		return workspaces
+	}
+	for _, ws := range stored {
+		if ws == nil || !ws.IsPrimaryCheckout() {
+			continue
+		}
+		primary := *ws
+		primary.ProjectName = project.Name
+		return append([]data.Workspace{primary}, workspaces...)
+	}
+	return workspaces
+}
+
 // RescanWorkspaces discovers git worktrees and updates the workspace store.
 func (s *Service) RescanWorkspaces() tea.Cmd {
 	return func() tea.Msg {
@@ -273,7 +320,14 @@ func (s *Service) RescanWorkspaces() tea.Cmd {
 
 		for _, entry := range entries {
 			path := entry.Path
-			if !git.IsGitRepository(path) {
+			isRepo, err := probeGitRepository(path)
+			if err != nil {
+				// Nothing below may run on a guess: an empty discovery would
+				// archive every stored workspace of this project.
+				logging.Warn("Could not check whether %s is a git repository; skipping its rescan: %v", path, err)
+				continue
+			}
+			if !isRepo {
 				continue
 			}
 
