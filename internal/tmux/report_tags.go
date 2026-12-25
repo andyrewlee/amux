@@ -138,7 +138,7 @@ func WritePaneReport(target string, r agentstatus.Report, opts Options) error {
 	// unset read identically (PaneReports skips empty-state rows; empty
 	// app/message parse to ""). The chain runs as one tmux command, so the
 	// options land atomically for concurrent list-panes readers.
-	chain := []string{"set-option", "-p", "-t", target, TagReportedState, state}
+	chain := []string{"set-option", "-p", "-t", target, TagReportedState, escapeTrailingSemicolon(state)}
 	chain = appendChainOption(chain, target, TagReportedKind, kind)
 	chain = appendChainOption(chain, target, TagReportedApp, app)
 	chain = appendChainOption(chain, target, TagReportedMessage, message)
@@ -177,10 +177,11 @@ func ClearPaneReport(target string, opts Options) error {
 // appendChainOption appends one chained set-option to a tmux command argv,
 // with the bare ";" argv separator in front — exec passes each element
 // verbatim, so unlike the shell-text builders elsewhere in this package the
-// separator must not be quoted. Empty values are written as empty strings
-// (never -u) — see WritePaneReport.
+// separator must not be quoted. The value is program-supplied text, so its own
+// trailing ';' is escaped to keep it from acting as another separator. Empty
+// values are written as empty strings (never -u) — see WritePaneReport.
 func appendChainOption(chain []string, target, key, value string) []string {
-	return append(chain, ";", "set-option", "-p", "-t", target, key, value)
+	return append(chain, ";", "set-option", "-p", "-t", target, key, escapeTrailingSemicolon(value))
 }
 
 // StatusTapCommand renders the pipe-pane installer for a hosted session:

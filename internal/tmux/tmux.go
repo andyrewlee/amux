@@ -256,6 +256,20 @@ func tmuxArgs(opts Options, args ...string) []string {
 	return out
 }
 
+// escapeTrailingSemicolon makes free text safe as a tmux argv element. tmux
+// reads an argument's final ';' as a command separator: it strips the
+// semicolon and ends the command there, so "SELECT 1;" would arrive as
+// "SELECT 1" and a lone ";" as nothing. A backslash directly before that
+// final ';' marks it literal, and tmux removes exactly that one backslash.
+// Only the last byte is special, so text already ending in `\;` needs one more
+// backslash and earlier semicolons need none.
+func escapeTrailingSemicolon(text string) string {
+	if head, ok := strings.CutSuffix(text, ";"); ok {
+		return head + `\;`
+	}
+	return text
+}
+
 func tmuxCommand(opts Options, args ...string) (*exec.Cmd, context.CancelFunc) {
 	timeout := tmuxCommandTimeout
 	if opts.CommandTimeout > 0 {
