@@ -18,7 +18,7 @@ func TestSaveUISettings_BlocksWhileLockHeld(t *testing.T) {
 
 	// Seed a section the UI save does not own; a lost-update write would
 	// drop it because the save started from a pre-seed read.
-	if err := saveAssistants(path, map[string]AssistantConfig{
+	if err := saveAssistants(path, nil, map[string]AssistantConfig{
 		"claude": {Command: "claude"},
 	}); err != nil {
 		t.Fatalf("seed saveAssistants error = %v", err)
@@ -77,7 +77,7 @@ func TestSaveAssistants_BlocksWhileLockHeld(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		if err := saveAssistants(path, map[string]AssistantConfig{
+		if err := saveAssistants(path, nil, map[string]AssistantConfig{
 			"codex": {Command: "codex"},
 		}); err != nil {
 			t.Errorf("saveAssistants error = %v", err)

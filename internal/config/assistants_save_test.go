@@ -34,7 +34,7 @@ func TestSaveAssistantsWritesCommand(t *testing.T) {
 		"mytool": {Command: "mytool --serve"},
 	}
 
-	if err := saveAssistants(path, assistants); err != nil {
+	if err := saveAssistants(path, nil, assistants); err != nil {
 		t.Fatalf("saveAssistants() error = %v", err)
 	}
 
@@ -124,7 +124,7 @@ func TestSaveAssistantsPreservesExplicitZeroDelay(t *testing.T) {
 		cfg.Command = "claude --resume"
 		assistants["claude"] = cfg
 
-		if err := saveAssistants(path, assistants); err != nil {
+		if err := saveAssistants(path, nil, assistants); err != nil {
 			t.Fatalf("saveAssistants() error = %v", err)
 		}
 
@@ -150,7 +150,7 @@ func TestSaveAssistantsPreservesExplicitZeroDelay(t *testing.T) {
 		want := AssistantConfig{Command: "claude --verbose", InterruptCount: 3, InterruptDelayMs: 350}
 		assistants["claude"] = want
 
-		if err := saveAssistants(path, assistants); err != nil {
+		if err := saveAssistants(path, nil, assistants); err != nil {
 			t.Fatalf("saveAssistants() error = %v", err)
 		}
 		if got := loadEffective(t, path)["claude"]; got != want {
@@ -161,7 +161,7 @@ func TestSaveAssistantsPreservesExplicitZeroDelay(t *testing.T) {
 	t.Run("custom assistant zero delay is written explicitly", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "config.json")
 		want := AssistantConfig{Command: "mytool --serve", InterruptCount: 1, InterruptDelayMs: 0}
-		if err := saveAssistants(path, map[string]AssistantConfig{"mytool": want}); err != nil {
+		if err := saveAssistants(path, nil, map[string]AssistantConfig{"mytool": want}); err != nil {
 			t.Fatalf("saveAssistants() error = %v", err)
 		}
 
@@ -196,7 +196,7 @@ func TestSaveAssistantsPreservesExplicitZeroDelay(t *testing.T) {
 func TestSaveAssistantsCreatesParentDirectories(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "a", "b", "c", "config.json")
 
-	if err := saveAssistants(path, map[string]AssistantConfig{"claude": {Command: "claude"}}); err != nil {
+	if err := saveAssistants(path, nil, map[string]AssistantConfig{"claude": {Command: "claude"}}); err != nil {
 		t.Fatalf("saveAssistants() error = %v", err)
 	}
 	if _, err := os.Stat(path); err != nil {
@@ -216,7 +216,7 @@ func TestSaveAssistantsPreservesUnrelatedSections(t *testing.T) {
 		t.Fatalf("WriteFile() error = %v", err)
 	}
 
-	if err := saveAssistants(path, map[string]AssistantConfig{"claude": {Command: "claude --new"}}); err != nil {
+	if err := saveAssistants(path, nil, map[string]AssistantConfig{"claude": {Command: "claude --new"}}); err != nil {
 		t.Fatalf("saveAssistants() error = %v", err)
 	}
 
@@ -238,33 +238,6 @@ func TestSaveAssistantsPreservesUnrelatedSections(t *testing.T) {
 	}
 }
 
-func TestSaveAssistantsOverwritesExistingAssistantsSection(t *testing.T) {
-	// Unlike the "ui" section (merged key-by-key), the caller's map is always
-	// the complete current roster, so the whole "assistants" object is
-	// replaced rather than merged with what's on disk.
-	path := filepath.Join(t.TempDir(), "config.json")
-	existing := `{
-  "assistants": {
-    "stale": {"command": "stale-cmd"}
-  }
-}`
-	if err := os.WriteFile(path, []byte(existing), 0o644); err != nil {
-		t.Fatalf("WriteFile() error = %v", err)
-	}
-
-	if err := saveAssistants(path, map[string]AssistantConfig{"claude": {Command: "claude"}}); err != nil {
-		t.Fatalf("saveAssistants() error = %v", err)
-	}
-
-	section := readAssistantsSection(t, path)
-	if _, present := section["stale"]; present {
-		t.Errorf("expected stale assistant entry to be replaced, got %#v", section["stale"])
-	}
-	if _, present := section["claude"]; !present {
-		t.Errorf("expected claude assistant entry to be written, got %#v", section)
-	}
-}
-
 func TestSaveAssistantsRefusesMalformedExistingFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
 	original := []byte("}{ not json at all")
@@ -272,7 +245,7 @@ func TestSaveAssistantsRefusesMalformedExistingFile(t *testing.T) {
 		t.Fatalf("WriteFile() error = %v", err)
 	}
 
-	if err := saveAssistants(path, map[string]AssistantConfig{"claude": {Command: "claude"}}); err == nil {
+	if err := saveAssistants(path, nil, map[string]AssistantConfig{"claude": {Command: "claude"}}); err == nil {
 		t.Fatal("saveAssistants() error = nil, want non-nil for malformed existing config")
 	}
 
@@ -293,7 +266,7 @@ func TestSaveAssistantsReturnsErrorWhenPathParentIsFile(t *testing.T) {
 	}
 	path := filepath.Join(blocker, "config.json")
 
-	if err := saveAssistants(path, map[string]AssistantConfig{"claude": {Command: "claude"}}); err == nil {
+	if err := saveAssistants(path, nil, map[string]AssistantConfig{"claude": {Command: "claude"}}); err == nil {
 		t.Fatal("saveAssistants() error = nil, want non-nil when parent is a file")
 	}
 }
@@ -360,7 +333,7 @@ func TestSaveAssistantsOmitsBuiltInDefaults(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
 	builtin := defaultAssistants()["claude"]
 
-	if err := saveAssistants(path, map[string]AssistantConfig{"claude": builtin}); err != nil {
+	if err := saveAssistants(path, nil, map[string]AssistantConfig{"claude": builtin}); err != nil {
 		t.Fatalf("saveAssistants() error = %v", err)
 	}
 
@@ -383,7 +356,7 @@ func TestSaveAssistantsOmitsBuiltInDefaults(t *testing.T) {
 	// And a single-field customization persists only that field.
 	custom := builtin
 	custom.InterruptDelayMs = 0
-	if err := saveAssistants(path, map[string]AssistantConfig{"claude": custom}); err != nil {
+	if err := saveAssistants(path, nil, map[string]AssistantConfig{"claude": custom}); err != nil {
 		t.Fatalf("saveAssistants(custom) error = %v", err)
 	}
 	section = readAssistantsSection(t, path)
