@@ -218,3 +218,24 @@ func TestWorkspaceStore_UpsertFromDiscovery_LegacyKeySurvivesRebind(t *testing.T
 		t.Errorf("Branch = %q, want new-branch", loaded.Branch)
 	}
 }
+
+// TestWorkspaceStore_UpsertFromDiscovery_KeepsBranchWhenDetached: a rebase or
+// bisect detaches the worktree and git reports no branch for it. The stored
+// name is the only record of which branch the workspace is on.
+func TestWorkspaceStore_UpsertFromDiscovery_KeepsBranchWhenDetached(t *testing.T) {
+	store := NewWorkspaceStore(t.TempDir())
+	stored := &Workspace{Name: "feat", Branch: "feat", Repo: "/repo", Root: "/root"}
+	if err := store.Save(stored); err != nil {
+		t.Fatalf("Save() error = %v", err)
+	}
+	if err := store.UpsertFromDiscovery(&Workspace{Name: "feat", Repo: "/repo", Root: "/root"}); err != nil {
+		t.Fatalf("UpsertFromDiscovery() error = %v", err)
+	}
+	loaded, err := store.Load(stored.ID())
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if loaded.Branch != "feat" {
+		t.Fatalf("Branch = %q, want the stored feat", loaded.Branch)
+	}
+}

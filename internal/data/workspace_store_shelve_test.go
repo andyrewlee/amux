@@ -30,6 +30,7 @@ func TestWorkspaceStore_PruneSkipsShelved(t *testing.T) {
 	store := NewWorkspaceStore(t.TempDir())
 	repo := t.TempDir()
 	managed := t.TempDir()
+	populateManagedRoot(t, managed)
 
 	// A shelved record: archived, missing root, inside the managed root —
 	// it must survive BOTH the archived-retention and missing-root reasons.

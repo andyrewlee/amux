@@ -324,6 +324,10 @@ func TestLoadProjectsReconciliationKillsSessionsForMissingManagedRoot(t *testing
 	if err := os.Chtimes(metadataPath, old, old); err != nil {
 		t.Fatal(err)
 	}
+	// An empty managed root reads as an unmounted volume and reaps nothing.
+	if err := os.MkdirAll(filepath.Join(managedRoot, "another-project"), 0o700); err != nil {
+		t.Fatal(err)
+	}
 
 	svc := New(registry, store, nil, managedRoot)
 	var killed []string

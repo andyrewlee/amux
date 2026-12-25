@@ -186,7 +186,9 @@ pre-existing one, and a failed create removes its worktree under the
 per-repo git lock while deleting the branch **only** when that call created
 it. Attaching an existing branch gives the create ownership of the worktree
 cleanup, never of the ref — a pre-existing branch survives a rolled-back
-create untouched.
+create untouched. A name that belongs to a shelved workspace is refused before
+any git command runs, because attaching to the kept branch would replace the
+shelved record: restore or delete the shelf first.
 
 A delete interrupted mid-flight (crash, kill) leaves a durable `.deleting`
 tombstone in the workspace's metadata dir. Startup recovery retries the
@@ -195,7 +197,10 @@ surfaces the state read-only in the meantime — a `cleanup` section reports
 `interrupted` (worktree still present, workspace usable) or `pending`
 (worktree gone, retry on next load) and points at the warn-level
 `workspace delete` / `startup recovery` log lines for detail. The tombstone
-is a boolean, so the section never reports a stage.
+is a boolean, so the section never reports a stage. A tombstone more than an
+hour old whose worktree is still present belongs to a delete that failed, not
+one that is running; the next load clears it, so it cannot later authorize
+deleting the branch.
 
 Worked example — workspace ID `9f8e7d6c5b4a3210`, tab ID `tab-1a2b3c4d-5`:
 

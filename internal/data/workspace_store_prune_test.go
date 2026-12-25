@@ -127,6 +127,7 @@ func TestWorkspaceStorePruneStaleRetainsMissingRootWhenCleanupFails(t *testing.T
 	if err := os.MkdirAll(repo, 0o700); err != nil {
 		t.Fatal(err)
 	}
+	populateManagedRoot(t, managedRoot)
 	store := NewWorkspaceStore(filepath.Join(root, "metadata"))
 	ws := NewWorkspace("missing", "missing", "main", repo, filepath.Join(managedRoot, "repo", "missing"))
 	if err := store.Save(ws); err != nil {
@@ -171,6 +172,8 @@ func TestWorkspaceStorePruneStaleCleanupIncludesComputedAlias(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+
+	populateManagedRoot(t, managedRoot)
 
 	ws := NewWorkspace("missing", "missing", "main", repo, filepath.Join(managedRoot, "repo", "missing"))
 	if err := store.Save(ws); err != nil {

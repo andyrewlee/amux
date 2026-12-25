@@ -7,7 +7,8 @@ import (
 )
 
 // UpsertFromDiscovery merges a discovered workspace into the store.
-// Store metadata wins; discovery updates Repo/Root/Branch (and Name if empty).
+// Store metadata wins; discovery updates Repo/Root, Branch when it found one,
+// and Name if empty.
 // Archived state is cleared on discovery.
 //
 // The merge runs as an atomic read-modify-write: the discovered fields are
@@ -93,7 +94,12 @@ func (s *WorkspaceStore) mergeDiscoveryLocked(discovered *Workspace, storedID Wo
 	merged := *stored
 	merged.Repo = discovered.Repo
 	merged.Root = discovered.Root
-	merged.Branch = discovered.Branch
+	if discovered.Branch != "" {
+		// A detached worktree (a rebase, a bisect) reports no branch. That is
+		// not a new branch name, and the stored one is all that remembers
+		// which branch the workspace belongs to.
+		merged.Branch = discovered.Branch
+	}
 	if merged.Name == "" {
 		merged.Name = discovered.Name
 	}

@@ -77,7 +77,9 @@ the usual trust gating applies), and it's best-effort like delete: a failed
 archive never strands the shelve. Shelved workspaces list in their own
 dashboard section — `Enter` on a shelved row restores it (recreates the
 worktree and re-runs `setup-workspace`), and `D` purges it for good (deletes
-the branch and the record behind a confirmation).
+the branch and the record behind a confirmation). Until then its name stays
+taken: creating a workspace with it is refused. A workspace with no recorded
+branch cannot be shelved, since there would be nothing to restore.
 
 Delete and shelve share one teardown order: any in-flight `setup-workspace`
 sequence and detached `on-done` hooks are canceled and drained first, the `run`
