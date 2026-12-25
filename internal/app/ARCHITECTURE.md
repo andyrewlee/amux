@@ -24,7 +24,7 @@ keep Bubble Tea, tmux, and PTY state consistent.
 - `App.View` composes dashboard + center + sidebar layers using layout
   measurements and compositor caches.
 - `App.View` reuses the complete prior frame for render-neutral PTY buffering
-  messages. The frame key covers everything those messages can change behind
+  messages and sidebar write completions. The frame key covers everything those messages can change behind
   `App.Update`'s back: the active center/sidebar vterm content versions, the
   active tab's OSC title version (title updates never move the content version),
   and center tab activity - the tab bar's working highlights, which the actor
