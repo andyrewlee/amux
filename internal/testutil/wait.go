@@ -16,7 +16,13 @@ package testutil
 import (
 	"cmp"
 	"time"
+
+	"github.com/andyrewlee/amux/internal/testutil/testwait"
 )
+
+// FinishTimeout is testwait.FinishTimeout, the shared bound for a wait whose
+// expiry fails the test.
+const FinishTimeout = testwait.FinishTimeout
 
 // fataler is the minimal subset of *testing.T the polling helpers need.
 // Splitting it out (instead of taking a concrete *testing.T) lets the
