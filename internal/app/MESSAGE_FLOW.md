@@ -205,6 +205,23 @@ spinner labels.
    same `persistWorkspaceTabs` re-dirty compensation as shelve failure, and
    reports the error.
 
+## Project Rename Exclusion
+
+A rename (`app_project_rename.go`) moves worktrees and rebinds records, so it
+never overlaps a create, restore, shelve, or delete in the same project;
+whichever starts first wins and the other is refused with a toast.
+
+- `renameProject` is refused while any workspace of the project is `creating`
+  or `mutating` (`lifecycle.repoOperationInFlight`), or while a bulk batch
+  containing one of its workspaces is still draining — queued members hold no
+  phase mark yet, so `startBulk` records the batch's targets.
+- `handleCreateWorkspace` and the restore/shelve/delete handlers are refused
+  while `lifecycle.isProjectRenaming`. The bulk seams check the same mark first
+  and return no cmds, because the driver would take the toast for an accepted
+  operation and wait on it.
+- The mark is released on Update by `handleProjectRenamed`, or by
+  `handleProjectRenameFailed` for every other outcome, panics included.
+
 ## Bulk Operations Flow
 
 All four marked-set operations — shelve, restore, purge, delete — share one

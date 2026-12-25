@@ -123,6 +123,7 @@ var rearmChainClassification = []struct {
 	{"messages.WorkspaceDeleted", zeroMsg[messages.WorkspaceDeleted](), false},
 	{"messages.ProjectRemoved", zeroMsg[messages.ProjectRemoved](), false},
 	{"messages.ProjectRenamed", zeroMsg[messages.ProjectRenamed](), false},
+	{"app.projectRenameFailedMsg", zeroMsg[projectRenameFailedMsg](), false},
 	{"messages.WorkspaceDeleteFailed", zeroMsg[messages.WorkspaceDeleteFailed](), false},
 	{"messages.ShelveWorkspace", zeroMsg[messages.ShelveWorkspace](), false},
 	{"messages.WorkspaceShelved", zeroMsg[messages.WorkspaceShelved](), false},

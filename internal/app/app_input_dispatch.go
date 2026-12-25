@@ -200,6 +200,8 @@ func (a *App) updateWorkspaceLifecycleMsg(msg tea.Msg, cmds *[]tea.Cmd) bool {
 		*cmds = append(*cmds, a.handleProjectRemoved(msg)...)
 	case messages.ProjectRenamed:
 		*cmds = append(*cmds, a.handleProjectRenamed(msg)...)
+	case projectRenameFailedMsg:
+		appendCmd(cmds, a.handleProjectRenameFailed(msg))
 	case messages.WorkspaceDeleteFailed:
 		appendCmd(cmds, a.handleWorkspaceDeleteFailed(msg))
 	case messages.ShelveWorkspace:
