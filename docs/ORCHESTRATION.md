@@ -597,8 +597,9 @@ writeback, merges, and `merge --abort`, naming the driver in the refusal —
 `check-attr --source` reads the attribute stack of the tree a `worktree
 add` or merge actually writes, so a branch can not hide a binding behind a
 clean-looking current tree. Filter drivers are also neutralized on every git invocation —
-empty `-c filter.<name>.*=` overrides suppress any driver configured in
-repo-local config, its include chain, or `config.worktree` — because read
+empty command-scope overrides (`GIT_CONFIG_COUNT`) suppress any driver
+configured in repo-local config, its include chain, or `config.worktree`, and
+hooks declared there (`hook.<name>.command`) are disabled the same way — because read
 paths like `git status`/`git diff` execute clean filters on stat-dirty
 files and cannot be refused without breaking the app. Merge drivers
 enumerate all config scopes (a repo's attributes can name a global driver);

@@ -179,17 +179,18 @@ func TestAbortMergeRestoresPreMergeState(t *testing.T) {
 
 // TestMergeWorkspaceBranchReportsAnInterruptedMerge covers the gap between
 // "has unmerged files" and "has a merge to clean up". A merge that git left
-// half-done — MERGE_HEAD written, nothing yet marked unmerged — still needs the
-// abort the conflict dialog offers, so it must be reported as a conflict rather
-// than as an opaque failure the user cannot act on.
+// half-done — MERGE_HEAD written, nothing yet marked unmerged — still needs an
+// abort, so the next merge must be reported as blocked by it rather than as an
+// opaque failure the user cannot act on. It is not a conflict of the merge just
+// requested: that one never ran.
 func TestMergeWorkspaceBranchReportsAnInterruptedMerge(t *testing.T) {
 	t.Parallel()
 	skipIfNoGit(t)
 	root := repoWithFeatureBranch(t)
 
 	// Stage the shape an interrupted merge leaves behind: MERGE_HEAD present,
-	// index clean. A second merge attempt then fails with a merge already in
-	// progress, which is the failure path under test.
+	// index clean. A second merge attempt then finds a merge already in
+	// progress, which is the path under test.
 	featureSHA := runGit(t, root, "rev-parse", "feature")
 	if err := os.WriteFile(filepath.Join(root, ".git", "MERGE_HEAD"), []byte(featureSHA+"\n"), 0o600); err != nil {
 		t.Fatalf("write MERGE_HEAD: %v", err)
@@ -199,8 +200,11 @@ func TestMergeWorkspaceBranchReportsAnInterruptedMerge(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected an error: a merge is already in progress")
 	}
-	if !errors.Is(err, ErrMergeConflict) {
-		t.Fatalf("an interrupted merge reported %v; want ErrMergeConflict so the user is offered Abort", err)
+	if !errors.Is(err, ErrMergeInProgress) {
+		t.Fatalf("an interrupted merge reported %v; want ErrMergeInProgress so the user is offered Abort", err)
+	}
+	if errors.Is(err, ErrMergeConflict) {
+		t.Fatalf("a merge that never ran was reported as conflicting: %v", err)
 	}
 
 	// And the abort has to actually clear it.

@@ -127,7 +127,7 @@ func TestUpgradeCmd_PanicClearsRunning(t *testing.T) {
 func TestTmuxActivityScan_PanicClearsScanInFlight(t *testing.T) {
 	a := &App{tmuxAvailable: true, tmuxService: panicTmuxOps{}}
 
-	cmds := a.handleTmuxActivityTick(tmuxActivityTick{Token: a.tmuxActivity.token})
+	cmds := a.handleTmuxActivityTick(tmuxActivityTick{Token: a.tmuxActivity.tickerToken})
 	if len(cmds) != 2 {
 		t.Fatalf("expected tick re-arm + scan cmd, got %d", len(cmds))
 	}

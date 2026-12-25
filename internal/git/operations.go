@@ -60,6 +60,9 @@ const noHooksPath = "/dev/null"
 // enumeration+refusal treatment at every mutation-capable call site —
 // worktree add, add -A, merge (see filter_drivers.go); only repo-LOCAL
 // config is enumerated, so the user's own global lfs install is unaffected.
+// Hooks declared in config (hook.<name>.command) are likewise named by the
+// repo, and core.hooksPath does not cover them, so newNeutralizedGitCmd
+// disables each repo-configured one by name.
 // NOT neutralized: diff textconv/external-diff drivers named in-tree —
 // diff/browse read paths pass --no-ext-diff/--no-textconv per call site
 // instead (see diff.go). core.worktree is pinned separately by newGitCmd
@@ -85,6 +88,30 @@ func hardenedGitArgs(args []string) []string {
 	return append(prefix, args...)
 }
 
+// noLazyFetchVerbs are the read-only commands that must not fetch. In a repo
+// marked as a partial clone, git downloads a missing object the moment it needs
+// one, through whatever transport command the repo configures
+// (remote.<name>.uploadpack, core.sshCommand) — so without this a status or
+// diff could run it. Older gits ignore the variable.
+//
+// Mutating verbs are absent because a real partial clone has to download what
+// `worktree add` checks out. check-attr and ls-tree are absent too, although
+// they only read: they feed the driver gates in front of those verbs, and
+// with fetching off `check-attr --source` reports the attributes of a missing
+// .gitattributes blob as unspecified and exits 0. The gate would pass a driver
+// that the merge right behind it downloads and runs.
+var noLazyFetchVerbs = map[string]bool{
+	"status":       true,
+	"diff":         true,
+	"ls-files":     true,
+	"rev-parse":    true,
+	"show-ref":     true,
+	"config":       true,
+	"for-each-ref": true,
+	"rev-list":     true,
+	"log":          true,
+}
+
 // newGitCmd builds a hardened git command rooted at dir. The child runs in
 // its own process group so cancellation can reach descendants, not just the
 // leader (a no-op on Windows), and WaitDelay keeps an orphaned pipe writer
@@ -103,7 +130,10 @@ func hardenedGitArgs(args []string) []string {
 // opt-in, where the user has chosen to trust the repo's config wholesale.
 // Callers must pass the repo/worktree ROOT as dir — every amux call site
 // does; a subdirectory dir lacks a .git entry and runs unpinned.
+//
+// Read-only verbs also get GIT_NO_LAZY_FETCH (see noLazyFetchVerbs).
 func newGitCmd(dir string, args ...string) *exec.Cmd {
+	noLazyFetch := !ops.allowRepoGitHooks && noLazyFetchVerbs[gitVerb(args)]
 	args = hardenedGitArgs(args)
 	if !ops.allowRepoGitHooks {
 		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
@@ -115,6 +145,9 @@ func newGitCmd(dir string, args ...string) *exec.Cmd {
 	cmd := exec.Command("git", args...)
 	cmd.Dir = dir
 	cmd.Env = filteredGitEnv()
+	if noLazyFetch {
+		cmd.Env = append(cmd.Env, "GIT_NO_LAZY_FETCH=1")
+	}
 	process.SetProcessGroup(cmd)
 	cmd.WaitDelay = gitOutputDrainDelay
 	return cmd
@@ -125,11 +158,10 @@ func RunGitCtx(ctx context.Context, dir string, args ...string) (string, error) 
 	ctx, cancel := ensureGitTimeout(ctx)
 	defer cancel()
 
-	args, err := neutralizeGitArgs(ctx, dir, args)
+	cmd, err := newNeutralizedGitCmd(dir, args)
 	if err != nil {
 		return "", err
 	}
-	cmd := newGitCmd(dir, args...)
 
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
@@ -180,18 +212,12 @@ func ProbeRepository(path string) (bool, error) {
 }
 
 // isNotRepositoryError reports whether git ran and said the directory is not a
-// repository. The second phrasing comes from the filter-driver enumeration
-// (`git config --local`), which runs ahead of the real command and is what
-// fails first on a hollow .git directory. Matching is restricted to stderr so
-// a path in argv cannot false-match.
+// repository. Matching is restricted to stderr so a path in argv cannot
+// false-match.
 func isNotRepositoryError(err error) bool {
 	var gitErr *Error
-	if !errors.As(err, &gitErr) || gitErr.ExitCode != 128 {
-		return false
-	}
-	msg := strings.ToLower(gitErr.Stderr)
-	return strings.Contains(msg, "not a git repository") ||
-		strings.Contains(msg, "can only be used inside a git repository")
+	return errors.As(err, &gitErr) && gitErr.ExitCode == 128 &&
+		strings.Contains(strings.ToLower(gitErr.Stderr), "not a git repository")
 }
 
 // GetCurrentBranch returns the current branch name
@@ -209,11 +235,10 @@ func RunGitAllowFailureCtx(ctx context.Context, dir string, args ...string) (str
 	ctx, cancel := ensureGitTimeout(ctx)
 	defer cancel()
 
-	args, err := neutralizeGitArgs(ctx, dir, args)
+	cmd, err := newNeutralizedGitCmd(dir, args)
 	if err != nil {
 		return "", err
 	}
-	cmd := newGitCmd(dir, args...)
 
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
@@ -258,11 +283,10 @@ func RunGitRawStdinCtx(ctx context.Context, dir string, stdin []byte, args ...st
 	ctx, cancel := ensureGitTimeout(ctx)
 	defer cancel()
 
-	args, err := neutralizeGitArgs(ctx, dir, args)
+	cmd, err := newNeutralizedGitCmd(dir, args)
 	if err != nil {
 		return nil, err
 	}
-	cmd := newGitCmd(dir, args...)
 	if stdin != nil {
 		cmd.Stdin = bytes.NewReader(stdin)
 	}

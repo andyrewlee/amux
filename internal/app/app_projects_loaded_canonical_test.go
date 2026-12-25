@@ -122,9 +122,15 @@ func TestHandleProjectsLoadedCanonicalRebindMigratesDirtyWorkspaceID(t *testing.
 		t.Fatalf("expected old/new workspace IDs to differ, both %q", oldID)
 	}
 
+	// Tab state is what makes a workspace dirty; without any, the debounce has
+	// nothing to save.
+	centerPane := center.New(nil)
+	centerPane.SetWorkspace(activeOld)
+	centerPane.AddTab(&center.Tab{Name: "agent", Assistant: "claude", Workspace: activeOld})
+
 	app := &App{
 		dashboard:        dashboard.New(),
-		center:           center.New(nil),
+		center:           centerPane,
 		sidebar:          sidebar.NewTabbedSidebar(),
 		sidebarTerminal:  sidebar.NewTerminalModel(),
 		workspaceService: workspacesvc.New(nil, nil, nil, ""),

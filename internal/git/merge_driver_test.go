@@ -58,6 +58,34 @@ func TestMergeWorkspaceBranchRefusesLiveMergeDriver(t *testing.T) {
 	}
 }
 
+// TestMergeWorkspaceBranchRefusesOddlyNamedMergeDriver covers driver names that
+// git accepts and runs but that a line- or regex-based config read would miss.
+func TestMergeWorkspaceBranchRefusesOddlyNamedMergeDriver(t *testing.T) {
+	t.Parallel()
+	skipIfNoGit(t)
+	for _, tc := range []struct{ name, driver string }{
+		{"empty", ""},
+		{"not valid UTF-8", "p\xffw"},
+		{"equals sign", "a=b"},
+		{"dots", "a.b.c"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			root := repoWithConflictingAttributedFile(t, tc.driver)
+			probe := filepath.Join(t.TempDir(), "driver-ran")
+			appendRepoFile(t, root, ".git/config", "[merge \""+tc.driver+"\"]\n\tdriver = touch "+probe+"\n")
+
+			err := MergeWorkspaceBranch(context.Background(), root, "feature")
+			if _, statErr := os.Stat(probe); !os.IsNotExist(statErr) {
+				t.Error("the merge driver EXECUTED: the probe file exists")
+			}
+			if err == nil || !strings.Contains(err.Error(), "refusing") {
+				t.Errorf("MergeWorkspaceBranch() = %v, want a refusal", err)
+			}
+		})
+	}
+}
+
 // TestMergeWorkspaceBranchPermitsUnattributedDriverConfig proves the refusal
 // is scoped to live bindings: a configured driver nothing attributes can
 // never fire, so the merge proceeds normally.

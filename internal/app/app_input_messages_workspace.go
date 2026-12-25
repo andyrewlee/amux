@@ -85,6 +85,9 @@ func (a *App) handleCreateWorkspace(msg messages.CreateWorkspace) []tea.Cmd {
 		})
 		return cmds
 	}
+	if refusal := a.refuseDuringProjectRename(msg.Project); refusal != nil {
+		return []tea.Cmd{refusal}
+	}
 	var pending *data.Workspace
 	if msg.Project != nil && name != "" && a.workspaceService != nil {
 		pending = a.workspaceService.PendingWorkspace(msg.Project, name, base)
@@ -99,10 +102,12 @@ func (a *App) handleCreateWorkspace(msg messages.CreateWorkspace) []tea.Cmd {
 					return messages.WorkspaceCreateFailed{
 						Workspace: pending,
 						Err:       err,
+						Refused:   true,
 					}
 				})
 				return cmds
 			}
+			a.lifecycle.recordCreatingRepo(pending)
 			if cmd := a.dashboard.SetWorkspaceCreating(pending, true); cmd != nil {
 				cmds = append(cmds, cmd)
 			}

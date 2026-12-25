@@ -5,7 +5,13 @@ package app
 // activity-scan token against a persist token). Each token increments when a
 // new generation is issued; handlers drop messages carrying a stale token.
 
-// activityScanToken identifies a tmux activity ticker/scan generation.
+// activityTickerToken identifies a tmux activity ticker generation. It is
+// separate from activityScanToken so a scan cannot make its own ticker's next
+// tick stale.
+type activityTickerToken int
+
+// activityScanToken identifies a tmux activity scan generation; only starting
+// a scan advances it.
 type activityScanToken int
 
 // projectsLoadToken identifies a projects-load generation; out-of-order

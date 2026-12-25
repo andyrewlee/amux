@@ -80,7 +80,7 @@ func TestCreateWorkspace_FilterDriverRefused_IncludedConfig(t *testing.T) {
 // TestNeutralize_StatusDoesNotExecute — the read path: an attributed
 // repo-local clean filter would execute during `git status`'s index
 // refresh (the delivered index's stat data never matches). The neutralizing
-// -c overrides must suppress it.
+// overrides must suppress it.
 func TestNeutralize_StatusDoesNotExecute(t *testing.T) {
 	t.Parallel()
 	skipIfNoGit(t)
@@ -158,12 +158,12 @@ func TestNeutralize_GlobalFilterNotNeutralized(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	args, err := neutralizingFilterArgs(root)
+	overrides, err := repoConfigOverrides(root)
 	if err != nil {
-		t.Fatalf("neutralizingFilterArgs: %v", err)
+		t.Fatalf("repoConfigOverrides: %v", err)
 	}
-	if len(args) != 0 {
-		t.Fatalf("global driver produced neutralizer args: %v", args)
+	if len(overrides) != 0 {
+		t.Fatalf("global driver produced neutralizing overrides: %v", overrides)
 	}
 }
 

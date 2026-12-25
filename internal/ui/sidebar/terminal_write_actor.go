@@ -103,6 +103,14 @@ type SidebarTabWritten struct {
 	epoch       uint64
 }
 
+// RequestsRedraw reports whether msg was posted only to have the frame redrawn
+// (see probePaneState) rather than by the writer. Everything a writer pass
+// makes visible moves VisibleTerminalVersion, so its completion needs no redraw
+// of its own, and output in a tab nobody is looking at costs none.
+func (msg SidebarTabWritten) RequestsRedraw() bool {
+	return msg.epoch == 0
+}
+
 // enqueueSidebarWriteLocked hands a flush chunk to the tab's writer goroutine.
 // Returns false when the queue is full — callers then drain-apply
 // synchronously. Caller holds ts.mu (the flush handler's single hold). Lazily
@@ -337,5 +345,10 @@ func applySidebarWriteLocked(ts *TerminalState, req sidebarWriteReq, more bool) 
 			ts.State.FlushNoiseTrailingLocked(ts.VTerm.Write)
 		}
 	}
+	// Publish the new version with the write itself. The View that follows may
+	// find ts.mu held, by the writer loop's next queue check for one, and fall
+	// back to the published version. A pre-write one would match the cached
+	// frame, and no later message need come to redraw it.
+	ts.frameVerProbe.Store(ts.VTerm.Version())
 	return ts.VTerm.TakePendingClipboard(), true
 }

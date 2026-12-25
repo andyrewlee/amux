@@ -25,6 +25,9 @@ func (a *App) handleShelveWorkspace(msg messages.ShelveWorkspace) []tea.Cmd {
 		logging.Warn("ShelveWorkspace received with nil project or workspace")
 		return nil
 	}
+	if refusal := a.refuseDuringProjectRename(msg.Project); refusal != nil {
+		return []tea.Cmd{refusal}
+	}
 	msg.Workspace = cloneForCmd(msg.Workspace)
 	if !a.markWorkspaceMutationInFlight(msg.Workspace, true) {
 		logging.Warn("ShelveWorkspace rejected while workspace %s is in another lifecycle phase", msg.Workspace.ID())
@@ -160,6 +163,9 @@ func (a *App) handleRestoreWorkspace(msg messages.RestoreWorkspace) []tea.Cmd {
 	if msg.Project == nil || msg.Workspace == nil {
 		logging.Warn("RestoreWorkspace received with nil project or workspace")
 		return nil
+	}
+	if refusal := a.refuseDuringProjectRename(msg.Project); refusal != nil {
+		return []tea.Cmd{refusal}
 	}
 	msg.Workspace = cloneForCmd(msg.Workspace)
 	if !a.markWorkspaceMutationInFlight(msg.Workspace, true) {

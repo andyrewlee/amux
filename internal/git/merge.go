@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -12,8 +14,12 @@ import (
 // single-file reads; a merge can touch the whole tree and invoke merge drivers,
 // so it gets the ops.worktreeTimeout-style override. Abort and the read-only
 // precondition/conflict queries are fast.
+//
+// mergeTimeout is a var only so a test can interrupt a real merge without
+// waiting out the production budget.
+var mergeTimeout = 30 * time.Second
+
 const (
-	mergeTimeout        = 30 * time.Second
 	mergeAbortTimeout   = 10 * time.Second
 	mergeInspectTimeout = 10 * time.Second
 )
@@ -36,6 +42,24 @@ func (e *MergeConflictError) Error() string {
 }
 
 func (e *MergeConflictError) Unwrap() error { return ErrMergeConflict }
+
+// ErrMergeInProgress is returned by MergeWorkspaceBranch when the repository
+// was already mid-merge, so the requested merge did not run. It is separate
+// from ErrMergeConflict because the merge waiting there belongs to someone
+// else: blaming the requested branch would offer an abort that throws away a
+// resolution the user never connected with this request.
+var ErrMergeInProgress = errors.New("a merge is already in progress")
+
+// MergeInProgressError names the branch whose merge was not started.
+type MergeInProgressError struct {
+	Branch string
+}
+
+func (e *MergeInProgressError) Error() string {
+	return fmt.Sprintf("merging %s: not started: %v", e.Branch, ErrMergeInProgress)
+}
+
+func (e *MergeInProgressError) Unwrap() error { return ErrMergeInProgress }
 
 // CheckedOutBranch returns the branch checked out in repoPath, or an error when
 // HEAD is detached.
@@ -118,6 +142,8 @@ func localBranchExists(repoPath, branch string) bool {
 //
 // A conflicting merge returns a *MergeConflictError listing the conflicted
 // paths, leaving the merge in progress for the user to resolve or AbortMerge.
+// A repository that is already mid-merge returns a *MergeInProgressError and is
+// left exactly as it was.
 // Every other failure returns the structured *Error from RunGitCtx.
 func MergeWorkspaceBranch(ctx context.Context, repoPath, branch string) error {
 	if strings.TrimSpace(branch) == "" {
@@ -128,6 +154,15 @@ func MergeWorkspaceBranch(ctx context.Context, repoPath, branch string) error {
 	}
 	mergeCtx, cancel := context.WithTimeout(ctx, mergeTimeout)
 	defer cancel()
+
+	// Checked before anything runs: once git has refused a second merge, the
+	// MERGE_HEAD it leaves behind looks just like one this call created. A
+	// check that cannot answer stops the merge for the same reason.
+	if inProgress, err := mergeInProgress(mergeCtx, repoPath); err != nil {
+		return fmt.Errorf("merging %s: checking for a merge in progress: %w", branch, err)
+	} else if inProgress {
+		return &MergeInProgressError{Branch: branch}
+	}
 
 	// Resolve the exact local branch under the merge timeout budget. Merging
 	// the verified object ID removes every ambiguity a short or full-looking
@@ -182,7 +217,12 @@ func MergeWorkspaceBranch(ctx context.Context, repoPath, branch string) error {
 		//
 		// The inspect queries deliberately use the caller's ctx, not mergeCtx,
 		// which is already expired on exactly the timeout path that needs them.
-		if mergeInProgress(ctx, repoPath) {
+		if inProgress, _ := mergeInProgress(ctx, repoPath); inProgress {
+			// Another process can start its own merge after the check above;
+			// a MERGE_HEAD naming a different commit is that one, not ours.
+			if !mergeHeadMayBe(ctx, repoPath, oid) {
+				return &MergeInProgressError{Branch: branch}
+			}
 			files, _ := conflictedFiles(ctx, repoPath)
 			return &MergeConflictError{Branch: branch, Files: files}
 		}
@@ -202,28 +242,21 @@ type mergeDriverAttribution struct {
 // merge.<name>.driver) that at least one tracked path — in the current
 // index or in any of refs' trees — attributes via `merge=<name>` — the
 // pairs a merge could actually execute.
-// Two enumerations bound the answer exactly: `git config --includes
-// --get-regexp` reads the merged config view across all scopes (including
-// include.path/includeIf chains) — wider than the filter gate's local-only
-// scope on purpose: a repo's .gitattributes can name a globally configured
-// driver, and a false refusal only costs a manual merge — and
-// `git check-attr` applies the real attribute
-// stack (.gitattributes at every tree level plus info/attributes), so
-// unattributed driver names and unconfigured merge= values are correctly
-// ignored.
+// Two enumerations bound the answer exactly: listConfig reads the merged config
+// view across all scopes, wider than the filter gate's repo-only scope on
+// purpose (a repo's .gitattributes can name a globally configured driver, and a
+// false refusal only costs a manual merge), and `git check-attr` applies the
+// real attribute stack (.gitattributes at every tree level plus
+// info/attributes), so unattributed driver names and unconfigured merge= values
+// are correctly ignored.
 func liveMergeDrivers(ctx context.Context, repoPath string, refs ...string) ([]mergeDriverAttribution, error) {
-	out, err := RunGitAllowFailureCtx(ctx, repoPath, "config", "--includes", "--get-regexp", `^merge\..*\.driver$`)
+	entries, err := listConfig(ctx, repoPath)
 	if err != nil {
 		return nil, err
 	}
 	configured := make(map[string]struct{})
-	for _, line := range strings.Split(out, "\n") {
-		key, _, _ := strings.Cut(line, " ")
-		name, ok := strings.CutPrefix(key, "merge.")
-		if !ok {
-			continue
-		}
-		if name, ok = strings.CutSuffix(name, ".driver"); ok && name != "" {
+	for _, e := range entries {
+		if section, name, variable, named := splitConfigKey(e.key); named && section == "merge" && variable == "driver" {
 			configured[name] = struct{}{}
 		}
 	}
@@ -250,16 +283,44 @@ func liveMergeDrivers(ctx context.Context, repoPath string, refs ...string) ([]m
 }
 
 // mergeInProgress reports whether repoPath has a merge waiting to be completed
-// or aborted, i.e. whether MERGE_HEAD resolves.
-func mergeInProgress(ctx context.Context, repoPath string) bool {
+// or aborted, i.e. whether its MERGE_HEAD file exists.
+//
+// It tests for the file, as `git merge` itself does, rather than resolving the
+// name: rev-parse falls back to a branch or tag called MERGE_HEAD, which would
+// make a repository holding one look mid-merge forever.
+func mergeInProgress(ctx context.Context, repoPath string) (bool, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
 	ctx, cancel := context.WithTimeout(ctx, mergeInspectTimeout)
 	defer cancel()
 
-	_, err := RunGitCtx(ctx, repoPath, "rev-parse", "--verify", "--quiet", "MERGE_HEAD")
-	return err == nil
+	// --git-path, because a linked worktree keeps its own MERGE_HEAD.
+	path, err := RunGitCtx(ctx, repoPath, "rev-parse", "--git-path", "MERGE_HEAD")
+	if err != nil {
+		return false, err
+	}
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(repoPath, path)
+	}
+	if _, err := os.Lstat(path); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return false, nil
+		}
+		return false, err
+	}
+	return true, nil
+}
+
+// mergeHeadMayBe reports whether the merge in progress could be the one merging
+// oid. Only a MERGE_HEAD that resolves to another commit rules it out; one that
+// cannot be read (a merge killed while writing it) is still ours to report.
+func mergeHeadMayBe(ctx context.Context, repoPath, oid string) bool {
+	ctx, cancel := context.WithTimeout(ctx, mergeInspectTimeout)
+	defer cancel()
+
+	head, err := RunGitCtx(ctx, repoPath, "rev-parse", "--verify", "--quiet", "MERGE_HEAD")
+	return err != nil || head == oid
 }
 
 // AbortMerge abandons an in-progress merge in repoPath, restoring the

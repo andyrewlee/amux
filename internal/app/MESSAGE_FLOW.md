@@ -75,9 +75,10 @@ guard in the typed-result handler) must NOT rely on SafeCmd alone: a panic
 becomes `messages.Error`, which never reaches the typed handler, so the guard
 stays set and the feature silently dies for the session. Wrap those producers
 with `panicAsMsg` (`app_panic_results.go`) so a panic emits the feature's own
-failure result instead — git status, run-script status, upgrade, and the tmux
-activity scan all use it; `wrapLifecycleCmd` does the same for workspace
-lifecycle ops.
+failure result instead — run-script status, upgrade, and the tmux activity scan
+all use it. `refreshGitStatus` does the same per root, so one panicking
+worktree costs a batch only its own result, and `wrapLifecycleCmd` does it for
+workspace lifecycle ops.
 
 The Update side has the same freeze risk: a handler that panics mid-body
 discards every cmd it built — including the tail-position re-arm that keeps a
@@ -123,7 +124,9 @@ with persistence and rescan suppressed while it is set.
 
 While `creating`, a projects reload that does not yet contain the workspace
 must not clear the phase — only `WorkspaceCreated`/`WorkspaceCreateFailed`
-settle it (see `TestLifecycleCreateWhileProjectsLoading`).
+settle it (see `TestLifecycleCreateWhileProjectsLoading`). A failure marked
+`Refused` settles nothing: it answers a duplicate create, and the phase belongs
+to the first one, which is still running.
 
 ## Workspace Delete Flow
 
@@ -204,6 +207,23 @@ spinner labels.
    releases the guard and spinner so the shelved row can be retried, runs the
    same `persistWorkspaceTabs` re-dirty compensation as shelve failure, and
    reports the error.
+
+## Project Rename Exclusion
+
+A rename (`app_project_rename.go`) moves worktrees and rebinds records, so it
+never overlaps a create, restore, shelve, or delete in the same project;
+whichever starts first wins and the other is refused with a toast.
+
+- `renameProject` is refused while any workspace of the project is `creating`
+  or `mutating` (`lifecycle.repoOperationInFlight`), or while a bulk batch
+  containing one of its workspaces is still draining — queued members hold no
+  phase mark yet, so `startBulk` records the batch's targets.
+- `handleCreateWorkspace` and the restore/shelve/delete handlers are refused
+  while `lifecycle.isProjectRenaming`. The bulk seams check the same mark first
+  and return no cmds, because the driver would take the toast for an accepted
+  operation and wait on it.
+- The mark is released on Update by `handleProjectRenamed`, or by
+  `handleProjectRenameFailed` for every other outcome, panics included.
 
 ## Bulk Operations Flow
 

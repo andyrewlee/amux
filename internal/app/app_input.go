@@ -52,9 +52,13 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 // cursor-trust window) are part of that key, so its expiry drifts the key
 // exactly like a flush does. Keeping these high-frequency messages
 // render-neutral prevents inactive tabs and flush scheduling from rebuilding
-// an unchanged screen.
+// an unchanged screen. A sidebar write completion only drains a clipboard
+// payload; what it wrote is covered by the sidebar version in that key. The
+// same type doubles as an explicit redraw request, which must invalidate.
 func frameInvalidatedBy(msg tea.Msg) bool {
-	switch msg.(type) {
+	switch msg := msg.(type) {
+	case sidebar.SidebarTabWritten:
+		return msg.RequestsRedraw()
 	case center.PTYOutput, center.PTYFlush, center.PTYCursorRefresh,
 		center.ActivityTagFlushDue,
 		messages.SidebarPTYOutput, messages.SidebarPTYFlush:

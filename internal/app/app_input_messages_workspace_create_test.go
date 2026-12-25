@@ -221,3 +221,40 @@ func TestHandleCreateWorkspaceRejectsDuplicateAdmission(t *testing.T) {
 		t.Fatal("refused duplicate entered the creating phase")
 	}
 }
+
+// TestRefusedDuplicateCreateLeavesFirstCreateAlone: the refusal of a second
+// create names the same workspace as the first, so handling it must not settle
+// the first one's in-flight mark or take down its dashboard row.
+func TestRefusedDuplicateCreateLeavesFirstCreateAlone(t *testing.T) {
+	project := data.NewProject("/tmp/repo")
+	app := &App{
+		dashboard:        dashboard.New(),
+		lifecycle:        newWorkspaceLifecycleState(),
+		workspaceService: workspacesvc.New(nil, data.NewWorkspaceStore(t.TempDir()), nil, "/tmp/workspaces"),
+	}
+	app.dashboard.SetSize(60, 20)
+	app.dashboard.SetProjects([]data.Project{*project})
+	create := messages.CreateWorkspace{Project: project, Name: "inflightrow", Base: "main", Assistant: "claude"}
+
+	app.handleCreateWorkspace(create) // admitted; its cmd is never run, so it stays in flight
+	if view := app.dashboard.View(); !strings.Contains(view, "inflightrow") {
+		t.Fatalf("creating row missing before the duplicate:\n%s", view)
+	}
+
+	refused := false
+	for _, cmd := range app.handleCreateWorkspace(create) {
+		if failed, ok := cmd().(messages.WorkspaceCreateFailed); ok {
+			refused = true
+			app.handleWorkspaceCreateFailed(failed)
+		}
+	}
+	if !refused {
+		t.Fatal("expected WorkspaceCreateFailed for the duplicate dispatch")
+	}
+	if got := len(app.lifecycle.snapshotCreating()); got != 1 {
+		t.Fatalf("creates in flight after the refusal = %d, want the first one still marked", got)
+	}
+	if view := app.dashboard.View(); !strings.Contains(view, "inflightrow") {
+		t.Fatalf("the refusal removed the first create's row:\n%s", view)
+	}
+}

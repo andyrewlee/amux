@@ -22,14 +22,23 @@ import (
 func (a *App) initBulkDriver() {
 	a.bulk = bulkops.New(bulkops.Seams{
 		Shelve: func(p *data.Project, ws *data.Workspace) []tea.Cmd {
+			if a.skipDuringProjectRename(p) {
+				return nil
+			}
 			return a.handleShelveWorkspace(messages.ShelveWorkspace{Project: p, Workspace: ws})
 		},
 		Restore: func(p *data.Project, ws *data.Workspace) []tea.Cmd {
+			if a.skipDuringProjectRename(p) {
+				return nil
+			}
 			return a.handleRestoreWorkspace(messages.RestoreWorkspace{Project: p, Workspace: ws})
 		},
 		// Live and shelved rows share the delete flow — the per-row
 		// handler already tolerates the absent worktree on purge.
 		Delete: func(p *data.Project, ws *data.Workspace) []tea.Cmd {
+			if a.skipDuringProjectRename(p) {
+				return nil
+			}
 			return a.handleDeleteWorkspace(messages.DeleteWorkspace{Project: p, Workspace: ws})
 		},
 		ClearMarks: func(ids []string) {
@@ -236,7 +245,7 @@ func dialogResultBulkShelveWorkspace(a *App, _ common.DialogResult, dlg dialogCo
 	if len(dlg.bulkTargets) == 0 {
 		return nil
 	}
-	return a.bulk.Start(bulkops.Shelve, dlg.bulkTargets)
+	return a.startBulk(bulkops.Shelve, dlg.bulkTargets)
 }
 
 // dialogResultBulkRestoreWorkspace starts the restore drain on confirm.
@@ -244,7 +253,7 @@ func dialogResultBulkRestoreWorkspace(a *App, _ common.DialogResult, dlg dialogC
 	if len(dlg.bulkTargets) == 0 {
 		return nil
 	}
-	return a.bulk.Start(bulkops.Restore, dlg.bulkTargets)
+	return a.startBulk(bulkops.Restore, dlg.bulkTargets)
 }
 
 // dialogResultBulkPurgeWorkspace re-verifies the typed count before the
@@ -257,7 +266,7 @@ func dialogResultBulkPurgeWorkspace(a *App, result common.DialogResult, dlg dial
 	if strings.TrimSpace(result.Value) != strconv.Itoa(len(dlg.bulkTargets)) {
 		return a.toast.ShowWarning("Purge canceled — the count did not match")
 	}
-	return a.bulk.Start(bulkops.Purge, dlg.bulkTargets)
+	return a.startBulk(bulkops.Purge, dlg.bulkTargets)
 }
 
 // dialogResultBulkDeleteWorkspace re-verifies the typed count before the
@@ -269,5 +278,5 @@ func dialogResultBulkDeleteWorkspace(a *App, result common.DialogResult, dlg dia
 	if strings.TrimSpace(result.Value) != strconv.Itoa(len(dlg.bulkTargets)) {
 		return a.toast.ShowWarning("Delete canceled — the count did not match")
 	}
-	return a.bulk.Start(bulkops.Delete, dlg.bulkTargets)
+	return a.startBulk(bulkops.Delete, dlg.bulkTargets)
 }

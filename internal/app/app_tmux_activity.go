@@ -14,7 +14,16 @@ import (
 	"github.com/andyrewlee/amux/internal/ui/common"
 )
 
+// tmuxActivityTick is the periodic scan trigger. Handling one always schedules
+// the next, so exactly one may be outstanding; immediate scans use
+// tmuxActivityScanRequest instead.
 type tmuxActivityTick struct {
+	Token activityTickerToken
+}
+
+// tmuxActivityScanRequest asks for one immediate scan. Token is the scan
+// generation at request time: a scan started since then already satisfied it.
+type tmuxActivityScanRequest struct {
 	Token activityScanToken
 }
 
@@ -55,22 +64,26 @@ func (a *App) snapshotActivityStates() map[string]*activity.SessionState {
 	return snapshot
 }
 
+// startTmuxActivityTicker starts the self-re-arming tick chain. Call it once:
+// stale ticks also reschedule, so a second call would leave two chains running.
 func (a *App) startTmuxActivityTicker() tea.Cmd {
-	a.tmuxActivity.token++
+	a.tmuxActivity.tickerToken++
 	return a.scheduleTmuxActivityTick()
 }
 
 func (a *App) scheduleTmuxActivityTick() tea.Cmd {
-	token := a.tmuxActivity.token
+	token := a.tmuxActivity.tickerToken
 	return common.SafeTick(tmuxActivityInterval, func(time.Time) tea.Msg {
 		return tmuxActivityTick{Token: token}
 	})
 }
 
+// triggerTmuxActivityScan requests one immediate scan without touching the
+// ticker.
 func (a *App) triggerTmuxActivityScan() tea.Cmd {
 	token := a.tmuxActivity.token
 	return func() tea.Msg {
-		return tmuxActivityTick{Token: token}
+		return tmuxActivityScanRequest{Token: token}
 	}
 }
 
@@ -131,7 +144,7 @@ func (a *App) tmuxActivityScanCmd(
 
 func (a *App) handleTmuxActivityTick(msg tmuxActivityTick) []tea.Cmd {
 	tick := a.scheduleTmuxActivityTick()
-	if msg.Token != a.tmuxActivity.token || !a.tmuxAvailable {
+	if msg.Token != a.tmuxActivity.tickerToken || !a.tmuxAvailable {
 		return []tea.Cmd{tick}
 	}
 	// beginTmuxActivityScan re-arms rescanPending itself when a scan is
@@ -140,6 +153,15 @@ func (a *App) handleTmuxActivityTick(msg tmuxActivityTick) []tea.Cmd {
 		return []tea.Cmd{tick, scan}
 	}
 	return []tea.Cmd{tick}
+}
+
+// handleTmuxActivityScanRequest runs the one scan a request asks for. It never
+// schedules a tick: the ticker already owns the only periodic chain.
+func (a *App) handleTmuxActivityScanRequest(msg tmuxActivityScanRequest) tea.Cmd {
+	if msg.Token != a.tmuxActivity.token || !a.tmuxAvailable {
+		return nil
+	}
+	return a.beginTmuxActivityScan()
 }
 
 func (a *App) runTmuxActivityScan(

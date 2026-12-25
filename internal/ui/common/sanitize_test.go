@@ -98,3 +98,46 @@ func TestSanitizeStripsBidiControls(t *testing.T) {
 		})
 	}
 }
+
+func TestSanitizeExpandTabs(t *testing.T) {
+	tests := []struct {
+		name     string
+		in       string
+		maxRunes int
+		want     string
+	}{
+		{"no tab", "a\x1b[31mb", 100, "ab"},
+		{"leading", "\tx", 100, "        x"},
+		{"to next stop", "abc\tx", 100, "abc     x"},
+		{"on a stop", "12345678\tx", 100, "12345678        x"},
+		{"wide runes count cells", "日本\tx", 100, "日本    x"},
+		{"escapes take no column", "\x1b[31mab\x1b[0m\tx", 100, "ab      x"},
+		{"dropped runes take no column", "a\u202eb\r\tx", 100, "ab      x"},
+		{"tab inside osc stays hidden", "a\x1b]0;t\tu\ab", 100, "ab"},
+		{"cap inside a tab", "ab\tx", 4, "ab  "},
+		{"cap after a tab", "ab\txyz", 9, "ab      x"},
+		{"zero cap", "\tx", 0, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := SanitizeExpandTabs(tt.in, tt.maxRunes); got != tt.want {
+				t.Fatalf("SanitizeExpandTabs(%q, %d) = %q, want %q", tt.in, tt.maxRunes, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestRevealInvisibleDropsNothing(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		"":                 "",
+		"plain ünï 世":      "plain ünï 世",
+		"a\nb\tc":          "a⏎b c",
+		"\x1b[31mred\x7f":  "<U+001B>[31mred<U+007F>",
+		"\xff\u0085\u200b": "<0xFF><U+0085><U+200B>",
+	} {
+		if got := RevealInvisible(in); got != want {
+			t.Errorf("RevealInvisible(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
