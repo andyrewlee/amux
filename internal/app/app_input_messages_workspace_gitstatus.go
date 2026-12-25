@@ -17,10 +17,28 @@ func (a *App) handleGitStatusResult(msg messages.GitStatusResult) tea.Cmd {
 		a.dashboard = newDashboard
 		cmd = c
 	}
-	if a.activeWorkspace != nil && rootsReferToSameWorkspace(msg.Root, a.activeWorkspace.Root) {
-		a.sidebar.SetGitStatus(msg.Status)
-	}
+	a.applySidebarGitStatus(msg)
 	return cmd
+}
+
+// applySidebarGitStatus shows the active workspace's refresh result in the
+// sidebar. A failed refresh keeps the last status it had: a passing git error,
+// such as a held index lock, is no reason to blank the change list. The sidebar
+// does not drop the previous workspace's status when the user switches, so a
+// failure may only keep a status that was recorded for this workspace.
+func (a *App) applySidebarGitStatus(msg messages.GitStatusResult) {
+	if a.activeWorkspace == nil || !rootsReferToSameWorkspace(msg.Root, a.activeWorkspace.Root) {
+		return
+	}
+	status := msg.Status
+	if msg.Err != nil {
+		if a.sidebarGitStatusRoot == a.activeWorkspace.Root {
+			return
+		}
+		status = nil
+	}
+	a.sidebar.SetGitStatus(status)
+	a.sidebarGitStatusRoot = a.activeWorkspace.Root
 }
 
 // handleGitStatusBatchResult applies a reload's batched status results: the
@@ -39,9 +57,7 @@ func (a *App) handleGitStatusBatchResult(msg messages.GitStatusBatchResult) tea.
 		if cmd != nil {
 			cmds = append(cmds, cmd)
 		}
-		if a.activeWorkspace != nil && rootsReferToSameWorkspace(result.Root, a.activeWorkspace.Root) {
-			a.sidebar.SetGitStatus(result.Status)
-		}
+		a.applySidebarGitStatus(result)
 		if cmd := a.gitStatusFollowUp(result.Root); cmd != nil {
 			cmds = append(cmds, cmd)
 		}

@@ -114,6 +114,9 @@ type App struct {
 	// follow-up (the formally verified internal/coalesce machine). Touched
 	// only on the Update goroutine — the worker Cmds never read it.
 	gitStatusCoalesce map[string]*coalesce.Entry[gitStatusWant]
+	// sidebarGitStatusRoot is the workspace root the sidebar's current git
+	// status was recorded for; see applySidebarGitStatus.
+	sidebarGitStatusRoot string
 
 	// Limits
 	maxAttachedAgentTabs    int

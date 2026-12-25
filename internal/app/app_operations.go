@@ -377,6 +377,7 @@ func (a *App) goHome() {
 	if a.sidebar != nil {
 		a.sidebar.SetWorkspace(nil)
 		a.sidebar.SetGitStatus(nil)
+		a.sidebarGitStatusRoot = ""
 	}
 	if a.sidebarTerminal != nil {
 		_ = a.sidebarTerminal.SetWorkspace(nil)
