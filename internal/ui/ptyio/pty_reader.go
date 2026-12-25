@@ -239,10 +239,17 @@ func isReadTimeout(err error) bool {
 	return errors.As(err, &timeout) && timeout.Timeout()
 }
 
-// SendPTYMsg sends msg on msgCh, returning false if cancel fires first.
+// SendPTYMsg sends msg on msgCh, returning false if cancel fires first. An
+// already-canceled reader never sends: select picks at random when both are
+// ready, which could report Stopped for a reader its owner had stopped.
 func SendPTYMsg(msgCh chan tea.Msg, cancel <-chan struct{}, msg tea.Msg) bool {
 	if msgCh == nil {
 		return false
+	}
+	select {
+	case <-cancel:
+		return false
+	default:
 	}
 	select {
 	case <-cancel:
