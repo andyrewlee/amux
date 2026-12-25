@@ -37,6 +37,13 @@ func dialogInnerWidth(width int) int {
 	return max(1, width-frameX)
 }
 
+// DialogTextWidth returns the cells available to text in a rendered dialog
+// view, for callers that must lay out rows the dialog will not re-wrap.
+func DialogTextWidth(view string) int {
+	width, _ := viewDimensions(view)
+	return dialogInnerWidth(width)
+}
+
 // fitDialogRows truncates every row (ANSI-aware, with a visible ellipsis) to
 // the inner width, so one entry in lines is always exactly one rendered row —
 // the property hit regions and centerDialogBounds rely on.
