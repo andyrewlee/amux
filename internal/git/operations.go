@@ -125,11 +125,10 @@ func RunGitCtx(ctx context.Context, dir string, args ...string) (string, error) 
 	ctx, cancel := ensureGitTimeout(ctx)
 	defer cancel()
 
-	args, err := neutralizeGitArgs(ctx, dir, args)
+	cmd, err := newNeutralizedGitCmd(dir, args)
 	if err != nil {
 		return "", err
 	}
-	cmd := newGitCmd(dir, args...)
 
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
@@ -209,11 +208,10 @@ func RunGitAllowFailureCtx(ctx context.Context, dir string, args ...string) (str
 	ctx, cancel := ensureGitTimeout(ctx)
 	defer cancel()
 
-	args, err := neutralizeGitArgs(ctx, dir, args)
+	cmd, err := newNeutralizedGitCmd(dir, args)
 	if err != nil {
 		return "", err
 	}
-	cmd := newGitCmd(dir, args...)
 
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
@@ -258,11 +256,10 @@ func RunGitRawStdinCtx(ctx context.Context, dir string, stdin []byte, args ...st
 	ctx, cancel := ensureGitTimeout(ctx)
 	defer cancel()
 
-	args, err := neutralizeGitArgs(ctx, dir, args)
+	cmd, err := newNeutralizedGitCmd(dir, args)
 	if err != nil {
 		return nil, err
 	}
-	cmd := newGitCmd(dir, args...)
 	if stdin != nil {
 		cmd.Stdin = bytes.NewReader(stdin)
 	}

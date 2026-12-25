@@ -10,7 +10,7 @@ import (
 )
 
 // These tests cover the delivered-.git worktree redirects closed by
-// newGitCmd's --work-tree pin and neutralizeGitArgs's commondir refusal:
+// newGitCmd's --work-tree pin and newNeutralizedGitCmd's commondir refusal:
 // a repo shipped with a hostile .git/config (core.worktree) or a forged
 // .git/commondir must not relocate git's working tree or common dir.
 

@@ -4,8 +4,10 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -19,10 +21,13 @@ import (
 // filter_drivers.go cannot help here: status runs on a timer before any
 // trust prompt, and refusing reads would break the product. So every git
 // invocation on a repo with configured local/worktree filter drivers
-// carries `-c filter.<n>.clean= -c filter.<n>.smudge= -c filter.<n>.process=
-// -c filter.<n>.command= -c filter.<n>.required=false` overrides — an
-// empty command disables the driver (the documented LFS-disable recipe),
-// and required=false keeps a surviving-but-disabled driver non-fatal.
+// overrides filter.<n>.clean, .smudge, .process and .command with an empty
+// value and .required with false — an empty command disables the driver
+// (the documented LFS-disable recipe), and required=false keeps a
+// surviving-but-disabled driver non-fatal. The overrides travel in the
+// GIT_CONFIG_COUNT environment, not as `-c`: git splits a `-c` argument at
+// its first '=', so for a driver named "a=b" it would set some other key
+// and leave the driver live. The key of an environment pair is never split.
 // Globally configured drivers (a real `git lfs install`) are untouched —
 // only repo-local, included, and worktree-scope config is enumerated.
 
@@ -35,11 +40,33 @@ type fileStamp struct {
 	exists bool
 }
 
-// neutralCacheEntry records the neutralizer argv for one repo, keyed by the
-// stamps of every file that contributed to the enumeration.
+// configOverride is one config value amux forces on a git invocation.
+type configOverride struct {
+	key, value string
+}
+
+// configOverrideEnv renders overrides as the GIT_CONFIG_COUNT environment.
+// Git reads these pairs at command scope, after every config file. They must
+// be appended after filteredGitEnv has dropped the inherited family, or the
+// two sets would mix.
+func configOverrideEnv(overrides []configOverride) []string {
+	if len(overrides) == 0 {
+		return nil
+	}
+	env := make([]string, 0, 1+2*len(overrides))
+	env = append(env, "GIT_CONFIG_COUNT="+strconv.Itoa(len(overrides)))
+	for i, o := range overrides {
+		n := strconv.Itoa(i)
+		env = append(env, "GIT_CONFIG_KEY_"+n+"="+o.key, "GIT_CONFIG_VALUE_"+n+"="+o.value)
+	}
+	return env
+}
+
+// neutralCacheEntry records the overrides for one repo, keyed by the stamps
+// of every file that contributed to the enumeration.
 type neutralCacheEntry struct {
-	key  []fileStamp
-	args []string
+	key       []fileStamp
+	overrides []configOverride
 }
 
 var filterNeutralCache = struct {
@@ -47,38 +74,51 @@ var filterNeutralCache = struct {
 	ents map[string]neutralCacheEntry
 }{ents: make(map[string]neutralCacheEntry)}
 
-// neutralizeGitArgs returns args with neutralizing `-c filter.<n>.*=`
-// overrides prepended when dir's repo config carries filter drivers. It
+// newNeutralizedGitCmd is newGitCmd plus the overrides that disable whatever
+// commands dir's own config defines. Every runner builds its command here. It
 // fails closed: an enumeration error is returned rather than silently
 // running the operation unprotected. `config` subcommands are never
 // neutralized — config reads execute no filters, and the enumeration below
 // goes through the same runners (the skip is the recursion guard).
-func neutralizeGitArgs(ctx context.Context, dir string, args []string) ([]string, error) {
+func newNeutralizedGitCmd(dir string, args []string) (*exec.Cmd, error) {
 	if ops.allowRepoGitHooks {
-		return args, nil
+		return newGitCmd(dir, args...), nil
 	}
 	if err := forgedCommondirError(dir); err != nil {
 		return nil, err
 	}
-	if len(args) == 0 || args[0] == "config" {
-		return args, nil
+	cmd := newGitCmd(dir, args...)
+	if verb := gitVerb(args); verb == "" || verb == "config" {
+		return cmd, nil
 	}
-	overrides, err := neutralizingFilterArgs(dir)
+	overrides, err := repoConfigOverrides(dir)
 	if err != nil {
 		return nil, err
 	}
-	if len(overrides) == 0 {
-		return args, nil
-	}
-	return append(overrides, args...), nil
+	cmd.Env = append(cmd.Env, configOverrideEnv(overrides)...)
+	return cmd, nil
 }
 
-// neutralizingFilterArgs enumerates dir's configured local/worktree filter
-// driver names (with mtime-keyed caching) and returns the `-c` argv pairs
-// that disable each one. The enumeration runs on its own bounded context —
+// gitVerb returns the subcommand in args, past leading global options such as
+// --no-optional-locks; "" when there is none.
+func gitVerb(args []string) string {
+	for i := 0; i < len(args); i++ {
+		switch {
+		case args[i] == "-c" || args[i] == "-C":
+			i++ // the option's value is a separate argument
+		case !strings.HasPrefix(args[i], "-"):
+			return args[i]
+		}
+	}
+	return ""
+}
+
+// repoConfigOverrides enumerates dir's configured local/worktree filter
+// driver names (with mtime-keyed caching) and returns the overrides that
+// disable each one. The enumeration runs on its own bounded context —
 // a caller ctx about to expire must not mislabel the real command's error
 // (and a 5s local config read can't hold a canceled caller hostage).
-func neutralizingFilterArgs(dir string) ([]string, error) {
+func repoConfigOverrides(dir string) ([]configOverride, error) {
 	gitdir, commondir := repoGitDirs(dir)
 	if gitdir == "" {
 		return nil, nil // not a repository — nothing repo-configured exists
@@ -89,7 +129,7 @@ func neutralizingFilterArgs(dir string) ([]string, error) {
 	entry, ok := filterNeutralCache.ents[dir]
 	filterNeutralCache.mu.Unlock()
 	if ok && stampsMatch(entry.key, base) {
-		return entry.args, nil
+		return entry.overrides, nil
 	}
 
 	enumCtx, cancel := context.WithTimeout(context.Background(), filterEnumTimeout)
@@ -124,19 +164,19 @@ func neutralizingFilterArgs(dir string) ([]string, error) {
 		}
 	}
 
-	var overrides []string
+	var overrides []configOverride
 	for _, n := range sortedKeys(names) {
 		overrides = append(overrides,
-			"-c", "filter."+n+".clean=",
-			"-c", "filter."+n+".smudge=",
-			"-c", "filter."+n+".process=",
-			"-c", "filter."+n+".command=",
-			"-c", "filter."+n+".required=false",
+			configOverride{"filter." + n + ".clean", ""},
+			configOverride{"filter." + n + ".smudge", ""},
+			configOverride{"filter." + n + ".process", ""},
+			configOverride{"filter." + n + ".command", ""},
+			configOverride{"filter." + n + ".required", "false"},
 		)
 	}
 
 	filterNeutralCache.mu.Lock()
-	filterNeutralCache.ents[dir] = neutralCacheEntry{key: stampFiles(append(base, allPaths...)), args: overrides}
+	filterNeutralCache.ents[dir] = neutralCacheEntry{key: stampFiles(append(base, allPaths...)), overrides: overrides}
 	filterNeutralCache.mu.Unlock()
 	return overrides, nil
 }
