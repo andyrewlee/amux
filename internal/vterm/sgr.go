@@ -61,6 +61,12 @@ func (p *Parser) executeSGR() {
 			i = p.parseExtendedColor(i, &p.vt.CurrentStyle.Bg)
 		case 49: // Default BG
 			p.vt.CurrentStyle.Bg = Color{Type: ColorDefault}
+		case 58: // Underline color: consumed and discarded, like the colon form.
+			// Left unhandled, its arguments would run as styles of their own
+			// (the 5 of "58;5;N" is blink).
+			var discarded Color
+			i = p.parseExtendedColor(i, &discarded)
+		case 59: // Default underline color: nothing is stored, so nothing to reset.
 		case 90, 91, 92, 93, 94, 95, 96, 97: // Bright FG
 			p.vt.CurrentStyle.Fg = Color{Type: ColorIndexed, Value: uint32(param - 90 + 8)}
 		case 100, 101, 102, 103, 104, 105, 106, 107: // Bright BG

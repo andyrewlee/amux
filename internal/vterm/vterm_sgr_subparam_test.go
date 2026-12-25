@@ -100,3 +100,37 @@ func TestSGRColonBackgroundRGB(t *testing.T) {
 		t.Errorf("Expected BG RGB %d, got %d", expected, vt.CurrentStyle.Bg.Value)
 	}
 }
+
+// TestSGRSemicolonUnderlineColorDiscarded is the semicolon counterpart: 58 owns
+// the parameters that follow it. Run on their own, the 5 of "58;5;N" is blink,
+// the 2 of "58;2;R;G;B" is dim, and the color values select further styles.
+func TestSGRSemicolonUnderlineColorDiscarded(t *testing.T) {
+	t.Parallel()
+
+	for _, tt := range []struct {
+		name, seq string
+	}{
+		{"indexed", "\x1b[58;5;1m"},
+		{"indexed zero is not a reset", "\x1b[58;5;0m"},
+		{"rgb", "\x1b[58;2;1;7;9m"},
+		{"default", "\x1b[59m"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			vt := New(80, 24)
+			vt.Write([]byte("\x1b[4;31m"))
+			before := vt.CurrentStyle
+			vt.Write([]byte(tt.seq))
+			if vt.CurrentStyle != before {
+				t.Errorf("%q changed the style from %+v to %+v", tt.seq, before, vt.CurrentStyle)
+			}
+		})
+	}
+
+	// Parameters after the color still apply.
+	vt := New(80, 24)
+	vt.Write([]byte("\x1b[58;2;1;7;9;3m"))
+	if want := (Style{Italic: true}); vt.CurrentStyle != want {
+		t.Errorf("style after a trailing italic = %+v, want %+v", vt.CurrentStyle, want)
+	}
+}
