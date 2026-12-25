@@ -222,9 +222,6 @@ type ShowWelcome struct{}
 // ShowCommandsPalette requests opening the bottom command palette.
 type ShowCommandsPalette struct{}
 
-// ShowQuitDialog requests showing the quit confirmation dialog
-type ShowQuitDialog struct{}
-
 // PTYWatchdogTick triggers a periodic check for stalled PTY readers.
 type PTYWatchdogTick struct{}
 

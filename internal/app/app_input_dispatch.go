@@ -165,8 +165,6 @@ func (a *App) updateWorkspaceLifecycleMsg(msg tea.Msg, cmds *[]tea.Cmd) bool {
 		*cmds = append(*cmds, a.loadProjects())
 	case messages.RescanWorkspaces:
 		*cmds = append(*cmds, a.rescanWorkspaces())
-	case messages.WorkspaceCreatedWithWarning:
-		*cmds = append(*cmds, a.handleWorkspaceCreatedWithWarning(msg)...)
 	case messages.WorkspaceCreated:
 		*cmds = append(*cmds, a.handleWorkspaceCreated(msg)...)
 	case messages.WorkspaceSetupComplete:
@@ -253,8 +251,6 @@ func (a *App) updateDialogShowMsg(msg tea.Msg, cmds *[]tea.Cmd) bool {
 		a.goHome()
 	case messages.ShowCommandsPalette:
 		appendCmd(cmds, a.openCommandsPalette())
-	case messages.ShowQuitDialog:
-		a.showQuitDialog()
 	case messages.ShowAddProjectDialog:
 		appendCmd(cmds, a.handleShowAddProjectDialog())
 	case messages.ShowCreateWorkspaceDialog:

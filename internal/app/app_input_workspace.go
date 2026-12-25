@@ -67,20 +67,6 @@ func (a *App) handleRenameWorkspace(msg messages.RenameWorkspace) []tea.Cmd {
 	return []tea.Cmd{a.renameWorkspaceAsync(msg.Workspace, msg.NewName)}
 }
 
-// handleWorkspaceCreatedWithWarning handles the WorkspaceCreatedWithWarning message.
-func (a *App) handleWorkspaceCreatedWithWarning(msg messages.WorkspaceCreatedWithWarning) []tea.Cmd {
-	var cmds []tea.Cmd
-	a.err = fmt.Errorf("workspace created with warning: %s", msg.Warning)
-	if msg.Workspace != nil {
-		a.lifecycle.clearCreatingWorkspace(msg.Workspace)
-		if cmd := a.dashboard.SetWorkspaceCreating(msg.Workspace, false); cmd != nil {
-			cmds = append(cmds, cmd)
-		}
-	}
-	cmds = append(cmds, a.loadProjectsAfterCreate(msg.Workspace))
-	return cmds
-}
-
 func (a *App) loadProjectsAfterCreate(ws *data.Workspace) tea.Cmd {
 	cmd := a.loadProjects()
 	if cmd != nil && ws != nil {

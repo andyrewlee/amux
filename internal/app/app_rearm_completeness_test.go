@@ -107,7 +107,6 @@ var rearmChainClassification = []struct {
 	{"messages.WorkspaceActivated", zeroMsg[messages.WorkspaceActivated](), false},
 	{"messages.RefreshDashboard", zeroMsg[messages.RefreshDashboard](), false},
 	{"messages.RescanWorkspaces", zeroMsg[messages.RescanWorkspaces](), false},
-	{"messages.WorkspaceCreatedWithWarning", zeroMsg[messages.WorkspaceCreatedWithWarning](), false},
 	{"messages.WorkspaceCreated", zeroMsg[messages.WorkspaceCreated](), false},
 	{"messages.WorkspaceSetupComplete", zeroMsg[messages.WorkspaceSetupComplete](), false},
 	{"messages.WorkspaceCreateFailed", zeroMsg[messages.WorkspaceCreateFailed](), false},
@@ -147,7 +146,6 @@ var rearmChainClassification = []struct {
 	// updateDialogShowMsg (app_input_dispatch.go)
 	{"messages.ShowWelcome", zeroMsg[messages.ShowWelcome](), false},
 	{"messages.ShowCommandsPalette", zeroMsg[messages.ShowCommandsPalette](), false},
-	{"messages.ShowQuitDialog", zeroMsg[messages.ShowQuitDialog](), false},
 	{"messages.ShowAddProjectDialog", zeroMsg[messages.ShowAddProjectDialog](), false},
 	{"messages.ShowCreateWorkspaceDialog", zeroMsg[messages.ShowCreateWorkspaceDialog](), false},
 	{"messages.ShowDeleteWorkspaceDialog", zeroMsg[messages.ShowDeleteWorkspaceDialog](), false},
