@@ -67,7 +67,9 @@ func (m *TerminalModel) handlePTYOutput(msg messages.SidebarPTYOutput) tea.Cmd {
 	now := time.Now()
 	var quiet time.Duration
 	scheduled := false
+	altPane := false
 	withMu(&ts.mu, func() {
+		altPane = ts.VTerm != nil && ts.VTerm.PaneAlternateScreen
 		ts.LastOutputAt = now
 		// Exact count after append/trim — the reservation above was conservative.
 		ts.pendingBufferedBytes = len(ts.PendingOutput)
@@ -78,12 +80,18 @@ func (m *TerminalModel) handlePTYOutput(msg messages.SidebarPTYOutput) tea.Cmd {
 			scheduled = true
 		}
 	})
-	if !scheduled {
-		return nil
+	var flush, refresh tea.Cmd
+	if scheduled {
+		flush = common.SafeTick(quiet, func(t time.Time) tea.Msg {
+			return messages.SidebarPTYFlush{WorkspaceID: wsID, TabID: msg.TabID}
+		})
 	}
-	return common.SafeTick(quiet, func(t time.Time) tea.Msg {
-		return messages.SidebarPTYFlush{WorkspaceID: wsID, TabID: msg.TabID}
-	})
+	if altPane {
+		// Nothing is recorded while the flag is set, and the stream never says
+		// when the app leaves: output is the only sign that it might have.
+		refresh = m.refreshPaneStateOnOutput(ts, wsID, tabID)
+	}
+	return common.SafeBatch(flush, refresh)
 }
 
 // handlePTYFlush writes buffered PTY data to the vterm when the quiet period expires.
