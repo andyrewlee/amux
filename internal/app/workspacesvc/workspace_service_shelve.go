@@ -14,6 +14,11 @@ import (
 	"github.com/andyrewlee/amux/internal/messages"
 )
 
+// errShelveWithoutBranch refuses a shelve that could never be undone: restore
+// is attach-only, so a record with no branch has nothing to come back from
+// once the worktree is gone.
+var errShelveWithoutBranch = errors.New("workspace has no branch to restore from; check out a branch in it before shelving")
+
 // ShelveWorkspace removes a workspace's worktree while keeping its branch and
 // metadata, so the workspace can be restored later. It is the delete flow
 // minus branch deletion and metadata removal, and it borrows delete's safety
@@ -85,6 +90,9 @@ func (s *Service) ShelveWorkspace(project *data.Project, ws *data.Workspace) tea
 		if ws.Archived {
 			return fail("validate_archived", errors.New("workspace is already archived"))
 		}
+		if ws.Branch == "" {
+			return fail("validate_branch", errShelveWithoutBranch)
+		}
 		projectPath := data.NormalizePath(project.Path)
 		if projectPath == "" || data.NormalizePath(ws.Repo) != projectPath {
 			return fail("validate_repo_match", fmt.Errorf("workspace repo %s does not match project path %s", ws.Repo, project.Path))
@@ -103,6 +111,11 @@ func (s *Service) ShelveWorkspace(project *data.Project, ws *data.Workspace) tea
 		if s.store != nil {
 			intentAt := time.Now()
 			err := s.store.Update(ws.MetadataID(), func(fresh *data.Workspace) (bool, error) {
+				// The stored branch is what a restore will use, and it can
+				// differ from the caller's snapshot.
+				if fresh.Branch == "" {
+					return false, errShelveWithoutBranch
+				}
 				fresh.Shelved = true
 				fresh.Archived = true
 				fresh.ArchivedAt = intentAt

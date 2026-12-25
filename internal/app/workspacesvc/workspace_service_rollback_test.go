@@ -120,7 +120,7 @@ func TestRollbackWorkspaceCreationSerializesAgainstSameRepoGitMutation(t *testin
 	go func() {
 		defer close(createDone)
 		// Holds lockRepoGit(repoPath) for the whole call (blocks until released).
-		_, _ = svc.createWorkspaceLocked(repoPath, workspacePath, "feature", "main")
+		_, _ = svc.createWorkspaceLocked(repoPath, data.NewWorkspace("feature", "feature", "main", repoPath, workspacePath), "feature", "main")
 	}()
 
 	// Wait until the create is confirmed holding the lock.

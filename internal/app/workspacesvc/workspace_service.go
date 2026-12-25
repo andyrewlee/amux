@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -107,7 +108,6 @@ func (s *Service) CreateWorkspace(project *data.Project, name, base string, assi
 				Err: errors.New("missing project or workspace name"),
 			}
 		}
-		base = ResolveBase(project.Path, base)
 		ws = s.PendingWorkspace(project, name, base)
 		if ws == nil {
 			return messages.WorkspaceCreateFailed{
@@ -115,15 +115,8 @@ func (s *Service) CreateWorkspace(project *data.Project, name, base string, assi
 			}
 		}
 		name = ws.Name
-		base = ws.Base
 
 		if err := validation.ValidateWorkspaceName(name); err != nil {
-			return messages.WorkspaceCreateFailed{
-				Workspace: ws,
-				Err:       err,
-			}
-		}
-		if err := validation.ValidateBaseRef(base); err != nil {
 			return messages.WorkspaceCreateFailed{
 				Workspace: ws,
 				Err:       err,
@@ -157,7 +150,7 @@ func (s *Service) CreateWorkspace(project *data.Project, name, base string, assi
 			}
 		}
 
-		branchCreated, err := s.createWorkspaceLocked(project.Path, workspacePath, branch, base)
+		branchCreated, err := s.createWorkspaceLocked(project.Path, ws, branch, base)
 		if err != nil {
 			return messages.WorkspaceCreateFailed{
 				Workspace: ws,
@@ -194,11 +187,52 @@ func (s *Service) CreateWorkspace(project *data.Project, name, base string, assi
 // createWorkspaceLocked runs the git create under the per-repo lock and
 // reports whether that call created the branch (vs attaching to a
 // pre-existing one) — the ownership provenance rollback needs.
-func (s *Service) createWorkspaceLocked(repoPath, workspacePath, branch, base string) (bool, error) {
+//
+// The shelf check comes first, before any git command, and shares the lock
+// with the create so a shelve finishing in between cannot slip past it. The
+// base is resolved after it, and stamped onto ws, because resolving runs git.
+func (s *Service) createWorkspaceLocked(repoPath string, ws *data.Workspace, branch, base string) (bool, error) {
 	unlock := s.lockRepoGit(repoPath)
 	defer unlock()
 
-	return s.gitOps.CreateWorkspace(repoPath, workspacePath, branch, base)
+	if err := s.refuseShelvedCollision(repoPath, ws); err != nil {
+		return false, err
+	}
+	ws.Base = ResolveBase(repoPath, base)
+	if err := validation.ValidateBaseRef(ws.Base); err != nil {
+		return false, err
+	}
+	return s.gitOps.CreateWorkspace(repoPath, ws.Root, branch, ws.Base)
+}
+
+// refuseShelvedCollision rejects a create whose root belongs to a shelved
+// workspace. The new workspace would attach to the shelf's kept branch and its
+// first Save would replace the shelved record, so the shelf would be lost
+// without anyone deleting it. Roots are compared across their symlink aliases:
+// a shelved root is missing on disk, so the stored spelling (possibly the one
+// git resolved) and the freshly built one cannot be normalized to match.
+// Accidental archives and other leftovers are not shelves; creating over them
+// still works.
+func (s *Service) refuseShelvedCollision(repoPath string, ws *data.Workspace) error {
+	shelved, err := s.listShelvedWorkspaces(nil, repoPath)
+	if err != nil {
+		return fmt.Errorf("could not check whether %q belongs to a shelved workspace: %w", ws.Name, err)
+	}
+	roots := workspacePathAliases(ws.Root)
+	for i := range shelved {
+		for _, alias := range workspacePathAliases(shelved[i].Root) {
+			if !slices.Contains(roots, alias) {
+				continue
+			}
+			if shelved[i].Name != ws.Name {
+				// A rename changes only the label, so the shelf row the user
+				// has to find may carry another name.
+				return fmt.Errorf("the name %q belongs to a shelved workspace (now called %q); restore or delete it first", ws.Name, shelved[i].Name)
+			}
+			return fmt.Errorf("the name %q belongs to a shelved workspace; restore or delete it first", ws.Name)
+		}
+	}
+	return nil
 }
 
 // DeleteWorkspace deletes a workspace.
