@@ -127,6 +127,8 @@ func (a *App) updateTmuxMsg(msg tea.Msg, cmds *[]tea.Cmd) bool {
 		*cmds = append(*cmds, a.handlePTYWatchdogTick()...)
 	case tmuxActivityTick:
 		*cmds = append(*cmds, a.handleTmuxActivityTick(msg)...)
+	case tmuxActivityScanRequest:
+		appendCmd(cmds, a.handleTmuxActivityScanRequest(msg))
 	case tmuxActivityResult:
 		*cmds = append(*cmds, a.handleTmuxActivityResult(msg)...)
 	case tmuxAvailableResult:

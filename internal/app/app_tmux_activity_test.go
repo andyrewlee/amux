@@ -28,10 +28,10 @@ func TestScanTmuxActivityNow_QueuesWhenInFlight(t *testing.T) {
 
 func TestHandleTmuxActivityTick_QueuesWhenInFlight(t *testing.T) {
 	app := &App{
-		tmuxActivity:  tmuxActivityState{token: 7, scan: scanInFlightState()},
+		tmuxActivity:  tmuxActivityState{tickerToken: 3, token: 7, scan: scanInFlightState()},
 		tmuxAvailable: true,
 	}
-	cmds := app.handleTmuxActivityTick(tmuxActivityTick{Token: 7})
+	cmds := app.handleTmuxActivityTick(tmuxActivityTick{Token: 3})
 	if len(cmds) != 1 {
 		t.Fatalf("expected only ticker reschedule while in flight, got %d cmds", len(cmds))
 	}

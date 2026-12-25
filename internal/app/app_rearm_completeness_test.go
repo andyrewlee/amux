@@ -91,6 +91,7 @@ var rearmChainClassification = []struct {
 	{"messages.OrphanGCTick", zeroMsg[messages.OrphanGCTick](), true},
 	{"messages.PTYWatchdogTick", zeroMsg[messages.PTYWatchdogTick](), true},
 	{"app.tmuxActivityTick", zeroMsg[tmuxActivityTick](), true},
+	{"app.tmuxActivityScanRequest", zeroMsg[tmuxActivityScanRequest](), false},
 	{"app.tmuxActivityResult", zeroMsg[tmuxActivityResult](), false},
 	{"app.tmuxAvailableResult", zeroMsg[tmuxAvailableResult](), false},
 	{"messages.TmuxSyncTick", zeroMsg[messages.TmuxSyncTick](), true},
