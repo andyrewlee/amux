@@ -342,3 +342,37 @@ func TestHandleWorkspaceOnDoneResult_UntrustedOffersTrustDialog(t *testing.T) {
 		t.Fatal("expected a ShowTrustScriptsDialog message")
 	}
 }
+
+// TestOnDoneHookCmd_SnapshotsWorkspace: the hook runs off the Update loop, so
+// it must not see edits made to the live record after dispatch.
+func TestOnDoneHookCmd_SnapshotsWorkspace(t *testing.T) {
+	ws := &data.Workspace{Name: "ws", Repo: "/repo", Root: "/repo/ws", Env: map[string]string{"K": "dispatched"}}
+	app := onDoneTestApp(ws)
+	live := &app.projects[0].Workspaces[0]
+
+	var got *data.Workspace
+	orig := runOnDoneHook
+	runOnDoneHook = func(ws *data.Workspace, _ string, _ *workspacesvc.Service) error {
+		got = ws
+		return nil
+	}
+	t.Cleanup(func() { runOnDoneHook = orig })
+
+	cmd := app.onDoneHookCmd([]agentStateTagChange{{
+		sessionName: "amux-" + string(ws.ID()) + "-tab-1",
+		state:       activity.StateDone,
+		prev:        activity.StateWorking,
+	}})
+	if cmd == nil {
+		t.Fatal("expected a hook cmd for a working→done edge")
+	}
+	live.Env["K"] = "edited"
+	cmd()
+
+	if got == nil || got == live {
+		t.Fatalf("hook got %p, want a snapshot of the live record %p", got, live)
+	}
+	if got.Env["K"] != "dispatched" {
+		t.Fatalf("hook saw Env[K] = %q, want the value at dispatch", got.Env["K"])
+	}
+}
