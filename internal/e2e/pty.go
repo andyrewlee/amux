@@ -179,6 +179,8 @@ func reportRaces(t sessionTB, home string) {
 			continue
 		}
 		t.Errorf("amux stopped on a data race:\n%s", report)
+		// Sessions can share a home; the next cleanup must not repeat this one.
+		_ = os.Remove(path)
 	}
 }
 
