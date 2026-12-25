@@ -121,13 +121,6 @@ func GetUntrackedFileContent(repoPath, path string) (*DiffResult, error) {
 		}, nil
 	}
 
-	if strings.Contains(output, "Binary files") {
-		return &DiffResult{
-			Path:   path,
-			Binary: true,
-		}, nil
-	}
-
 	return parseDiff(path, output), nil
 }
 
@@ -145,77 +138,187 @@ func parseDiff(path, content string) *DiffResult {
 		return result
 	}
 
-	// Check for binary file indicator
-	if strings.Contains(content, "Binary files") {
-		result.Binary = true
-		return result
-	}
-
 	// Check for large file
 	if len(content) > LargeFileSizeThreshold {
 		result.Large = true
 		return result
 	}
 
-	lines := strings.Split(content, "\n")
-	lineIdx := 0
-
-	for _, line := range lines {
-		diffLine := DiffLine{Content: line}
-
-		// Determine line type
-		if strings.HasPrefix(line, "@@") {
-			diffLine.Kind = DiffLineHeader
-
-			// Parse hunk header
-			if matches := hunkPattern.FindStringSubmatch(line); matches != nil {
-				hunk := Hunk{
-					Header:    line,
-					StartLine: lineIdx,
-				}
-
-				hunk.OldStart, _ = strconv.Atoi(matches[1])
-				if matches[2] != "" {
-					hunk.OldCount, _ = strconv.Atoi(matches[2])
-				} else {
-					hunk.OldCount = 1
-				}
-				hunk.NewStart, _ = strconv.Atoi(matches[3])
-				if matches[4] != "" {
-					hunk.NewCount, _ = strconv.Atoi(matches[4])
-				} else {
-					hunk.NewCount = 1
-				}
-
-				result.Hunks = append(result.Hunks, hunk)
-			}
-		} else if strings.HasPrefix(line, "+") && !strings.HasPrefix(line, "+++") {
-			diffLine.Kind = DiffLineAdd
-		} else if strings.HasPrefix(line, "-") && !strings.HasPrefix(line, "---") {
-			diffLine.Kind = DiffLineDelete
-		} else if strings.HasPrefix(line, "diff ") ||
-			strings.HasPrefix(line, "index ") ||
-			strings.HasPrefix(line, "---") ||
-			strings.HasPrefix(line, "+++") ||
-			strings.HasPrefix(line, "new file") ||
-			strings.HasPrefix(line, "deleted file") ||
-			strings.HasPrefix(line, "old mode") ||
-			strings.HasPrefix(line, "new mode") ||
-			strings.HasPrefix(line, "similarity index") ||
-			strings.HasPrefix(line, "rename from") ||
-			strings.HasPrefix(line, "rename to") ||
-			strings.HasPrefix(line, "copy from") ||
-			strings.HasPrefix(line, "copy to") {
-			diffLine.Kind = DiffLineHeader
-		} else {
-			diffLine.Kind = DiffLineContext
+	var body hunkBody
+	for lineIdx, line := range strings.Split(content, "\n") {
+		// The hunk body is asked first: its lines are file content, and content
+		// can look like anything, including a file header or a binary notice.
+		if kind, ok := body.next(line); ok {
+			result.Lines = append(result.Lines, DiffLine{Kind: kind, Content: line})
+			continue
 		}
 
+		if isBinaryNotice(line) {
+			result.Binary = true
+			result.Hunks = []Hunk{}
+			result.Lines = []DiffLine{}
+			return result
+		}
+
+		diffLine := DiffLine{Kind: DiffLineContext, Content: line}
+		if strings.HasPrefix(line, "@@") {
+			diffLine.Kind = DiffLineHeader
+			body = newHunkBody(line)
+			if hunk, ok := parseHunkHeader(line); ok {
+				hunk.StartLine = lineIdx
+				result.Hunks = append(result.Hunks, hunk)
+			}
+		} else if isFileHeader(line) {
+			diffLine.Kind = DiffLineHeader
+		}
 		result.Lines = append(result.Lines, diffLine)
-		lineIdx++
 	}
 
 	return result
+}
+
+// parseHunkHeader parses a two-way hunk header. Combined diff headers (`@@@`)
+// have several old ranges, which Hunk cannot represent, so they do not match.
+func parseHunkHeader(line string) (Hunk, bool) {
+	matches := hunkPattern.FindStringSubmatch(line)
+	if matches == nil {
+		return Hunk{}, false
+	}
+	hunk := Hunk{Header: line, OldCount: 1, NewCount: 1}
+	hunk.OldStart, _ = strconv.Atoi(matches[1])
+	if matches[2] != "" {
+		hunk.OldCount, _ = strconv.Atoi(matches[2])
+	}
+	hunk.NewStart, _ = strconv.Atoi(matches[3])
+	if matches[4] != "" {
+		hunk.NewCount, _ = strconv.Atoi(matches[4])
+	}
+	return hunk, true
+}
+
+// isBinaryNotice reports whether a line outside any hunk is git's stand-in for
+// a binary file's diff: "Binary files a/x and b/x differ", or just "Binary
+// files differ" in a combined diff.
+func isBinaryNotice(line string) bool {
+	return strings.HasPrefix(line, "Binary files ") && strings.HasSuffix(line, " differ")
+}
+
+// fileHeaderPrefixes start the lines git prints before a file's first hunk.
+var fileHeaderPrefixes = []string{
+	"diff ", "index ", "---", "+++",
+	"new file", "deleted file", "old mode", "new mode",
+	"similarity index", "rename from", "rename to", "copy from", "copy to",
+}
+
+// isFileHeader reports whether a line outside any hunk is a file header.
+func isFileHeader(line string) bool {
+	for _, prefix := range fileHeaderPrefixes {
+		if strings.HasPrefix(line, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+// hunkBody counts down the lines a hunk header announced, which is the only way
+// to tell a hunk's content from the headers that follow it: a deleted "-- x"
+// and an added "++ x" are spelled exactly like file headers.
+//
+// The zero value is "not in a hunk". old has one entry per parent, because the
+// combined diff git prints for an unmerged file starts every line with one
+// marker column per parent instead of a single one.
+type hunkBody struct {
+	old []int
+	new int
+}
+
+// newHunkBody reads the counts from a hunk header: `@@ -1,3 +1,4 @@`, or with N
+// parents N+1 at-signs and N old ranges, `@@@ -1,3 -1,2 +1,4 @@@`. A header it
+// cannot read opens no hunk.
+func newHunkBody(header string) hunkBody {
+	rest := strings.TrimLeft(header, "@")
+	parents := len(header) - len(rest) - 1
+	ranges := strings.Fields(rest)
+	if parents < 1 || len(ranges) <= parents {
+		return hunkBody{}
+	}
+	body := hunkBody{old: make([]int, parents)}
+	for i, r := range ranges[:parents] {
+		body.old[i] = rangeCount(r)
+	}
+	body.new = rangeCount(ranges[parents])
+	return body
+}
+
+// rangeCount returns the line count of a hunk range such as "-1,3"; git omits a
+// count of one.
+func rangeCount(r string) int {
+	_, count, found := strings.Cut(r, ",")
+	if !found {
+		return 1
+	}
+	n, _ := strconv.Atoi(count)
+	return n
+}
+
+// next classifies line as the next one of the hunk. It returns false once the
+// hunk is complete, or at a line that cannot belong to one, so a header whose
+// counts are wrong costs the rest of that hunk and not the rest of the diff.
+func (h *hunkBody) next(line string) (DiffLineKind, bool) {
+	if !h.open() {
+		return DiffLineContext, false
+	}
+	// "\ No newline at end of file" annotates the line above it and is not
+	// counted. After a hunk's last line it falls outside, as context as well.
+	if strings.HasPrefix(line, `\`) {
+		return DiffLineContext, true
+	}
+
+	// diff.suppressBlankEmpty prints a blank context line with no marker at
+	// all, so columns missing from a short line read as spaces.
+	columns := line[:min(len(line), len(h.old))]
+	if strings.Trim(columns, " +-") != "" {
+		*h = hunkBody{}
+		return DiffLineContext, false
+	}
+	marker := func(parent int) byte {
+		if parent < len(columns) {
+			return columns[parent]
+		}
+		return ' '
+	}
+
+	// A deleted line exists only in the parents marked '-'. Any other line is
+	// in the result, and in every parent not marked '+'.
+	inParent, kind := byte(' '), DiffLineContext
+	switch {
+	case strings.Contains(columns, "-"):
+		inParent, kind = '-', DiffLineDelete
+	case strings.Contains(columns, "+"):
+		kind = DiffLineAdd
+	}
+	if kind != DiffLineDelete {
+		h.new--
+	}
+	for i := range h.old {
+		if marker(i) == inParent {
+			h.old[i]--
+		}
+	}
+	return kind, true
+}
+
+// open reports whether the header announced lines that have not been seen yet.
+func (h *hunkBody) open() bool {
+	if h.new > 0 {
+		return true
+	}
+	for _, n := range h.old {
+		if n > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // HunkCount returns the number of hunks in the diff
