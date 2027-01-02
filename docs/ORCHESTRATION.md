@@ -6,6 +6,11 @@ conventions described here are what external orchestrators may rely on, and the
 pinning test in `internal/tmux/session_contract_test.go` exists to force a
 conversation (doc + release notes) whenever any of it changes.
 
+Use the same [`AMUX_DATA_DIR`](CONFIG.md#data-directory) for the TUI and
+external commands so they read the same config, registry, and workspace
+metadata. Paths below use the default `~/.amux`. The tmux server is selected
+independently. Set `AMUX_TMUX_SERVER` as well to isolate sessions.
+
 ## Status of this contract
 
 The workspace-management CLI was removed on purpose in PR #204 (commit

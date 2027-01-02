@@ -133,11 +133,16 @@ func TestHandlePrefixCopyTranscript_CopyFailureToastsError(t *testing.T) {
 
 // TestHandlePrefixSaveTranscript_OpensPrefilledDialog proves the 't f'
 // sequence opens the save-transcript input dialog prefilled with a
-// ~/.amux/transcripts/<ws>-<ts>.txt default, and that the transcript was
+// <data-dir>/transcripts/<ws>-<ts>.txt default, and that the transcript was
 // snapshotted at open time (dlg.transcript) — not re-read on confirm.
 func TestHandlePrefixSaveTranscript_OpensPrefilledDialog(t *testing.T) {
 	app, ws, centerModel := newPrefixTestApp(t)
-	app.config = &config.Config{}
+	// Exercise a full path longer than the usual 100-character input limit.
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	subdir := strings.Repeat("a", 100)
+	dir := filepath.Join(home, subdir)
+	app.config = &config.Config{Paths: &config.Paths{Home: dir}}
 	app.activeWorkspace = ws
 	app.toast = common.NewToastModel()
 
@@ -169,8 +174,14 @@ func TestHandlePrefixSaveTranscript_OpensPrefilledDialog(t *testing.T) {
 	if !strings.Contains(view, "Save Transcript") {
 		t.Fatalf("dialog view = %q, want the Save Transcript title", view)
 	}
-	if !strings.Contains(view, "transcripts/") || !strings.Contains(view, "ws-") {
-		t.Fatalf("prefill = %q, want ~/.amux/transcripts/ws-<ts>.txt", view)
+	_, submit := app.dialog.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if submit == nil {
+		t.Fatal("expected the prefilled path to be accepted")
+	}
+	result, ok := submit().(common.DialogResult)
+	if !ok || !result.Confirmed || !strings.HasPrefix(result.Value, filepath.Join("~", subdir, "transcripts", "ws-")) ||
+		!strings.HasSuffix(result.Value, ".txt") {
+		t.Fatalf("expected the full default transcript path, got %+v", result)
 	}
 }
 

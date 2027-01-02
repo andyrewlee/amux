@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/andyrewlee/amux/internal/config"
 	"github.com/andyrewlee/amux/internal/panelaunch"
 )
 
@@ -20,6 +21,8 @@ func TestMain(m *testing.M) {
 	if handled, code := panelaunch.HandleInvocation(os.Args[1:]); handled {
 		os.Exit(code)
 	}
+	// CLI fixtures use a temporary HOME.
+	_ = os.Unsetenv(config.DataDirEnvVar)
 	os.Exit(m.Run())
 }
 

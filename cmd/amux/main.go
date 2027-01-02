@@ -19,6 +19,7 @@ import (
 	"github.com/charmbracelet/x/term"
 
 	"github.com/andyrewlee/amux/internal/app"
+	"github.com/andyrewlee/amux/internal/config"
 	"github.com/andyrewlee/amux/internal/logging"
 	"github.com/andyrewlee/amux/internal/panelaunch"
 	"github.com/andyrewlee/amux/internal/pprofhttp"
@@ -135,9 +136,14 @@ func nonInteractiveMessage() string {
 }
 
 func runTUI() {
+	dataDir, err := config.DataDir()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "amux: %v\n", err)
+		os.Exit(1)
+	}
+
 	// Initialize logging
-	home, _ := os.UserHomeDir()
-	logDir := filepath.Join(home, ".amux", "logs")
+	logDir := filepath.Join(dataDir, "logs")
 	logLevel := logging.LevelInfo
 	if raw := strings.TrimSpace(os.Getenv("AMUX_LOG_LEVEL")); raw != "" {
 		if lvl, ok := logging.ParseLevel(raw); ok {
@@ -156,7 +162,7 @@ func runTUI() {
 	// afterwards would otherwise die before its first attach, surfacing only
 	// as tmux's "can't find session". Best effort — on failure pane launches
 	// keep the old single-path behavior.
-	if err := panelaunch.EnsureStableLauncher(filepath.Join(home, ".amux", "var")); err != nil {
+	if err := panelaunch.EnsureStableLauncher(filepath.Join(dataDir, "var")); err != nil {
 		logging.Warn("stable pane launcher not installed: %v", err)
 	}
 

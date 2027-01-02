@@ -119,7 +119,8 @@ or the target's pane process has exited — 1 anything else.
 
 Every hosted session carries `@amux_*` tags and lives on the amux tmux
 server (`$AMUX_TMUX_SERVER`, else `ui.tmux_server` in
-`~/.amux/config.json`, else `amux`; the verbs ignore `$TMUX`). The full
+`config.json` under `$AMUX_DATA_DIR` (default `~/.amux`), else `amux`).
+The verbs ignore `$TMUX`. The full
 external contract — session-name grammar, tag keys,
 input delivery rules, lifetimes — is `docs/ORCHESTRATION.md` in the amux
 repository. Prefer the verbs above; they encode the contract's rules for

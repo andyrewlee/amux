@@ -6,6 +6,12 @@ import (
 	"testing"
 )
 
+// Tests using a temporary HOME must never read or write the caller's data.
+func TestMain(m *testing.M) {
+	_ = os.Unsetenv(DataDirEnvVar)
+	os.Exit(m.Run())
+}
+
 func TestDefaultConfig(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)

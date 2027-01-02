@@ -1,34 +1,64 @@
 package config
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/andyrewlee/amux/internal/data"
 )
 
-// WorkspacesRootEnvVar relocates the workspace worktree root. It is the only
-// knob for this: there is no config-file key for workspaces_root. At startup
+// DataDirEnvVar selects the directory for per-user state, including config.json.
+const DataDirEnvVar = "AMUX_DATA_DIR"
+
+// WorkspacesRootEnvVar overrides the worktree root under the data directory.
+// There is no config-file key for workspaces_root. At startup
 // amux re-exports the resolved root under the same name so leaf packages
 // (e.g. internal/git) receive the effective value through the environment.
 const WorkspacesRootEnvVar = "AMUX_WORKSPACES_ROOT"
 
-// Paths holds all the file system paths used by the application
+// Paths holds the application's per-user paths.
 type Paths struct {
-	Home           string // ~/.amux
-	WorkspacesRoot string // ~/.amux/workspaces
-	RegistryPath   string // ~/.amux/projects.json
-	MetadataRoot   string // ~/.amux/workspaces-metadata
-	ConfigPath     string // ~/.amux/config.json
+	Home           string // Data directory, default ~/.amux
+	WorkspacesRoot string
+	RegistryPath   string
+	MetadataRoot   string
+	ConfigPath     string
 }
 
-// DefaultPaths returns the default paths configuration
+// DataDir resolves the data directory before logging or config loading.
+// Relative paths would give the TUI and commands run from a workspace
+// different config files and project registries.
+func DataDir() (string, error) {
+	raw := strings.TrimSpace(os.Getenv(DataDirEnvVar))
+	if raw == "" {
+		return ExpandHomePath("~/.amux")
+	}
+	dir, err := ExpandHomePath(raw)
+	if err != nil {
+		return "", fmt.Errorf("%s: %w", DataDirEnvVar, err)
+	}
+	if !filepath.IsAbs(dir) {
+		return "", fmt.Errorf("%s must be an absolute path or start with ~/", DataDirEnvVar)
+	}
+	// A linked parent must work even on first launch. The lock files use
+	// os.Root, which refuses to traverse absolute symlinks.
+	dir = data.ResolveExistingAncestor(dir)
+	// EnsureDirectories makes the entire directory private.
+	home, _ := os.UserHomeDir()
+	if filepath.Dir(dir) == dir || dir == data.NormalizePath(home) {
+		return "", fmt.Errorf("%s must name a dedicated directory", DataDirEnvVar)
+	}
+	return dir, nil
+}
+
+// DefaultPaths derives all per-user paths from the data directory.
 func DefaultPaths() (*Paths, error) {
-	home, err := os.UserHomeDir()
+	amuxHome, err := DataDir()
 	if err != nil {
 		return nil, err
 	}
-
-	amuxHome := filepath.Join(home, ".amux")
 
 	workspacesRoot := filepath.Join(amuxHome, "workspaces")
 	if override := strings.TrimSpace(os.Getenv(WorkspacesRootEnvVar)); override != "" {
@@ -42,6 +72,11 @@ func DefaultPaths() (*Paths, error) {
 		MetadataRoot:   filepath.Join(amuxHome, "workspaces-metadata"),
 		ConfigPath:     filepath.Join(amuxHome, "config.json"),
 	}, nil
+}
+
+// TranscriptsDir is the default destination for both saving and browsing transcripts.
+func (p *Paths) TranscriptsDir() string {
+	return filepath.Join(p.Home, "transcripts")
 }
 
 // EnsureDirectories creates all required directories if they don't exist.

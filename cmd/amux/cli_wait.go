@@ -75,8 +75,13 @@ func runWaitCommand(args []string) int {
 		fmt.Fprintf(os.Stderr, "amux wait: %v\n", err)
 		return 2
 	}
+	opts, err := cliTmuxOptions()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "amux wait: %v\n", err)
+		return 1
+	}
 	w := &waitWatcher{
-		opts: cliTmuxOptions(),
+		opts: opts,
 		want: want,
 		sel:  sel,
 	}

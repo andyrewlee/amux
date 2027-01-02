@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/andyrewlee/amux/internal/config"
 	"github.com/andyrewlee/amux/internal/logging"
 )
 
@@ -119,6 +120,7 @@ func TestPTYTraceDirFallbackNeverSharedTemp(t *testing.T) {
 	logging.Close()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv(config.DataDirEnvVar, "")
 
 	dir, err := ptyTraceDir()
 	if err != nil {
