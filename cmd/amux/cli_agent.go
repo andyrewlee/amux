@@ -118,7 +118,11 @@ func runAgentListCommand(args []string) int {
 		fmt.Fprintf(os.Stderr, "amux agent ls: unexpected argument %q\n", fs.Arg(0))
 		return 2
 	}
-	rows, err := hostedAgentRows(cliTmuxOptions())
+	var rows []agentListRow
+	opts, err := cliTmuxOptions()
+	if err == nil {
+		rows, err = hostedAgentRows(opts)
+	}
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "amux agent ls: %v\n", err)
 		if *asJSON {

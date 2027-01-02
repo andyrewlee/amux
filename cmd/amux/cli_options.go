@@ -20,14 +20,18 @@ import (
 // has to: the environment, then the config file, then the default. The file
 // is only read, and a missing or malformed one silently means "no value" — a
 // verb must not fail, or print warnings into a script's stderr, over a
-// setting it can default.
-func cliTmuxOptions() tmux.Options {
+// setting it can default. An invalid explicit data directory is different:
+// falling back could send input to the wrong server.
+func cliTmuxOptions() (tmux.Options, error) {
 	paths, err := config.DefaultPaths()
 	if err != nil {
-		return tmux.CLIOptions("", "")
+		if strings.TrimSpace(os.Getenv(config.DataDirEnvVar)) != "" {
+			return tmux.Options{}, err
+		}
+		return tmux.CLIOptions("", ""), nil
 	}
 	ui := (&config.Config{Paths: paths}).PersistedUISettings()
-	return tmux.CLIOptions(ui.TmuxServer, ui.TmuxConfigPath)
+	return tmux.CLIOptions(ui.TmuxServer, ui.TmuxConfigPath), nil
 }
 
 // sessionSelector is the session filter `agent ls`, `send`, and `wait` share,

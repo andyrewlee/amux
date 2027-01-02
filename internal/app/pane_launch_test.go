@@ -4,6 +4,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/andyrewlee/amux/internal/config"
 	"github.com/andyrewlee/amux/internal/fsatomic"
 	"github.com/andyrewlee/amux/internal/panelaunch"
 )
@@ -17,6 +18,8 @@ func TestMain(m *testing.M) {
 	if handled, code := panelaunch.HandleInvocation(os.Args[1:]); handled {
 		os.Exit(code)
 	}
+	// Keep tests that set a temporary HOME out of the caller's data directory.
+	_ = os.Unsetenv(config.DataDirEnvVar)
 	fsatomic.SkipSyncInTests()
 	os.Exit(m.Run())
 }

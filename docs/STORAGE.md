@@ -11,6 +11,10 @@ platforms without atomic rename the previous file shuffles to `.bak` and
 restores on failure). Cross-process serialization is per-file or
 per-identity flock, never assumed from the atomic write.
 
+Paths below use the default [data directory](CONFIG.md#data-directory).
+Setting `AMUX_DATA_DIR` replaces the `~/.amux` prefix for every store.
+`AMUX_WORKSPACES_ROOT` overrides the worktree location separately.
+
 | File | Store | Missing primary | Corrupt/undecodable primary | Newer schema version | Backup behavior |
 |------|-------|-----------------|-----------------------------|----------------------|-----------------|
 | `~/.amux/projects.json` | `Registry` | read falls back to `.bak` silently; absent backup = empty list | read recovers from `.bak`; both bad = joined error | read **refuses** (`ErrUnsupportedSchemaVersion`) — a newer-schema primary is intact data from a newer binary, never recovered over | `WriteJSON` rewrites primary after any backup recovery, healing the file |

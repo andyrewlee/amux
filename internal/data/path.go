@@ -29,13 +29,13 @@ func workspaceIdentity(repo, root string) string {
 	return NormalizePath(repo) + "\n" + NormalizePath(root)
 }
 
-// resolveExistingAncestor normalizes a path by resolving symlinks through the
+// ResolveExistingAncestor normalizes a path by resolving symlinks through the
 // deepest ancestor that currently exists, then re-appending the unresolved
 // tail. Unlike NormalizePath — whose EvalSymlinks is all-or-nothing, so a
 // missing leaf flips the result wholesale — the output is stable across the
 // leaf appearing or disappearing as long as the ancestors persist. It is used
 // to recognize metadata keys born under either normalization state.
-func resolveExistingAncestor(path string) string {
+func ResolveExistingAncestor(path string) string {
 	if path == "" {
 		return ""
 	}

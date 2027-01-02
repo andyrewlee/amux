@@ -6,7 +6,26 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/andyrewlee/amux/internal/config"
 )
+
+func TestCLITmuxOptionsDataDir(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("AMUX_TMUX_SERVER", "")
+	dir := t.TempDir()
+	t.Setenv(config.DataDirEnvVar, dir)
+	if err := os.WriteFile(filepath.Join(dir, "config.json"), []byte(`{"ui":{"tmux_server":"custom"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if opts, err := cliTmuxOptions(); err != nil || opts.ServerName != "custom" {
+		t.Fatalf("expected custom tmux server, got %+v, err=%v", opts, err)
+	}
+	t.Setenv(config.DataDirEnvVar, "relative")
+	if _, err := cliTmuxOptions(); err == nil {
+		t.Fatal("invalid data directory must not fall back to the default server")
+	}
+}
 
 func TestCLITmuxOptions(t *testing.T) {
 	const missing = "\x00missing"
@@ -39,7 +58,10 @@ func TestCLITmuxOptions(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			got := cliTmuxOptions()
+			got, err := cliTmuxOptions()
+			if err != nil {
+				t.Fatal(err)
+			}
 			if got.ServerName != tt.wantServer || got.ConfigPath != tt.wantConfig {
 				t.Fatalf("server, config = %q, %q; want %q, %q", got.ServerName, got.ConfigPath, tt.wantServer, tt.wantConfig)
 			}

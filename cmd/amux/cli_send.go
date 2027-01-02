@@ -72,7 +72,11 @@ func runSendCommand(args []string) int {
 		}
 	}
 
-	opts := cliTmuxOptions()
+	opts, err := cliTmuxOptions()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "amux send: %v\n", err)
+		return 1
+	}
 	target, err := resolveSendTarget(opts, sel)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "amux send: %v\n", err)

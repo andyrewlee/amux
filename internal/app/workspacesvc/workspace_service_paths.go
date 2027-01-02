@@ -198,12 +198,12 @@ func workspacePathAliases(path string) []string {
 
 // resolveFromExistingPrefix resolves symlinks through the deepest existing
 // prefix and re-appends the unresolved tail — the containment-check sibling
-// of data.resolveExistingAncestor. It differs on broken symlinks: Lstat still
+// of data.ResolveExistingAncestor. It differs on broken symlinks: Lstat still
 // sees a dangling link, and resolvePrefixAlias falls back to readlink so a
 // symlinked workspace root whose target is missing still resolves to its
 // target spelling. Worktree containment needs that: a record's stored root
 // may traverse a link that only exists during setup. Do not delegate to
-// data.resolveExistingAncestor — its EvalSymlinks loop treats a dangling link
+// data.ResolveExistingAncestor — its EvalSymlinks loop treats a dangling link
 // as nonexistent and would strand the containment alias.
 func resolveFromExistingPrefix(path string) (string, bool) {
 	full := lexicalWorkspacePath(path)

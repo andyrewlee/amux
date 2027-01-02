@@ -263,6 +263,12 @@ func (d *Dialog) SetInputValidate(fn InputValidateFunc) *Dialog {
 	return d
 }
 
+// SetInputCharLimit overrides the default input limit. Zero removes the limit.
+func (d *Dialog) SetInputCharLimit(limit int) *Dialog {
+	d.input.CharLimit = limit
+	return d
+}
+
 // SetInputValue prefills the input field's current value so a dialog opened for
 // editing (e.g. rename) renders the existing value ready to edit. It affects
 // input dialogs only. Call it after Show(), which resets the input to empty.

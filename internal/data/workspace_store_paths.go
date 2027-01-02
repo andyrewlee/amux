@@ -100,8 +100,8 @@ func (s *WorkspaceStore) sameStoredWorkspaceIdentity(id WorkspaceID, ws *Workspa
 	// combination of the two per-path forms — fully unresolved or resolved
 	// through the deepest existing ancestor (which equals full resolution
 	// whenever the path exists).
-	for _, repoForm := range []string{filepath.Clean(stored.Repo), resolveExistingAncestor(stored.Repo)} {
-		for _, rootForm := range []string{filepath.Clean(stored.Root), resolveExistingAncestor(stored.Root)} {
+	for _, repoForm := range []string{filepath.Clean(stored.Repo), ResolveExistingAncestor(stored.Repo)} {
+		for _, rootForm := range []string{filepath.Clean(stored.Root), ResolveExistingAncestor(stored.Root)} {
 			if id == workspaceIDFromIdentity(repoForm+"\n"+rootForm) {
 				return true
 			}

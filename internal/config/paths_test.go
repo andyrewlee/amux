@@ -3,8 +3,58 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"github.com/andyrewlee/amux/internal/data"
 )
+
+func TestDefaultPathsDataDir(t *testing.T) {
+	home := data.NormalizePath(t.TempDir())
+	t.Setenv("HOME", home)
+	t.Setenv(WorkspacesRootEnvVar, "")
+	custom := filepath.Join(data.NormalizePath(t.TempDir()), "amux data")
+	for _, tt := range []struct{ name, raw, want string }{
+		{"default", "", filepath.Join(home, ".amux")},
+		{"blank", "  ", filepath.Join(home, ".amux")},
+		{"absolute", custom, custom},
+		{"cleaned", custom + "/nested/..", custom},
+		{"home relative", "~/.local/share/amux", filepath.Join(home, ".local", "share", "amux")},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv(DataDirEnvVar, tt.raw)
+			paths, err := DefaultPaths()
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := Paths{
+				Home:           tt.want,
+				WorkspacesRoot: filepath.Join(tt.want, "workspaces"),
+				MetadataRoot:   filepath.Join(tt.want, "workspaces-metadata"),
+				ConfigPath:     filepath.Join(tt.want, "config.json"),
+				RegistryPath:   filepath.Join(tt.want, "projects.json"),
+			}
+			if *paths != want {
+				t.Errorf("DefaultPaths() = %+v, want %+v", *paths, want)
+			}
+		})
+	}
+}
+
+func TestDataDirRejectsRelativeAndSharedRoots(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	alias := filepath.Join(t.TempDir(), "home")
+	if err := os.Symlink(home, alias); err != nil {
+		t.Fatal(err)
+	}
+	for _, input := range []string{".", "relative/path", "~", home, alias, filepath.VolumeName(home) + string(os.PathSeparator)} {
+		t.Setenv(DataDirEnvVar, input)
+		if _, err := DefaultPaths(); err == nil || !strings.Contains(err.Error(), DataDirEnvVar) {
+			t.Errorf("DefaultPaths() with %q: want an error naming %s, got %v", input, DataDirEnvVar, err)
+		}
+	}
+}
 
 func TestPathsEnsureDirectories(t *testing.T) {
 	tmp := t.TempDir()
@@ -95,6 +145,7 @@ func TestPathsEnsureDirectoriesLeavesRelocatedWorkspacesRoot(t *testing.T) {
 }
 
 func TestDefaultPathsWorkspacesRootEnvOverride(t *testing.T) {
+	t.Setenv(DataDirEnvVar, filepath.Join(t.TempDir(), "amux"))
 	custom := filepath.Join(t.TempDir(), "custom-workspaces")
 	t.Setenv(WorkspacesRootEnvVar, custom)
 	paths, err := DefaultPaths()

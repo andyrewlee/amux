@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/andyrewlee/amux/internal/config"
 	"github.com/andyrewlee/amux/internal/data"
 )
 
@@ -52,10 +53,14 @@ func newProjectCLIEnv(t *testing.T) *projectCLIEnv {
 	t.Cleanup(cleanupBin)
 
 	home := t.TempDir()
-	// HOME is the whole isolation story: DefaultPaths keys off
-	// os.UserHomeDir, so the registry, metadata store, and workspaces root
-	// all live under this throwaway home.
-	envVars := append(stripTestEnv(os.Environ()), "HOME="+home)
+	// Exercise a linked data directory. Git reports physical paths, and
+	// registry locks must still work when the override is an absolute symlink.
+	amuxHome := filepath.Join(data.NormalizePath(home), "amux data")
+	alias := filepath.Join(home, "data-link")
+	if err := os.Symlink(amuxHome, alias); err != nil {
+		t.Fatal(err)
+	}
+	envVars := append(stripTestEnv(os.Environ()), "HOME="+home, config.DataDirEnvVar+"="+alias)
 	amux := func(args ...string) (string, int, error) {
 		cmd := exec.Command(bin, args...)
 		cmd.Env = envVars
@@ -111,7 +116,6 @@ func newProjectCLIEnv(t *testing.T) *projectCLIEnv {
 	registryJSON := fmt.Sprintf(`{"version":1,"projects":[`+
 		`{"name":"checkfu","path":%q},`+
 		`{"name":"checkfu","path":%q}]}`, codeCheckfu, otherCheckfu)
-	amuxHome := filepath.Join(home, ".amux")
 	if err := os.MkdirAll(amuxHome, 0o700); err != nil {
 		t.Fatalf("mkdir amux home: %v", err)
 	}

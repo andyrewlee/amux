@@ -1,8 +1,28 @@
 # Configuration
 
-amux reads a single user config file at `~/.amux/config.json` (optional —
+amux reads a single user config file at `~/.amux/config.json` by default (optional —
 missing or malformed sections fall back to defaults). This document covers
 each config section and the environment variables amux honors.
+
+## Data directory
+
+Set `AMUX_DATA_DIR` to choose where amux stores its config, project registry,
+workspace metadata, worktrees, logs, transcripts, and pane launcher. This
+setting is read before amux loads `config.json`.
+
+```bash
+export AMUX_DATA_DIR="$HOME/.local/share/amux"
+```
+
+Use a dedicated directory. amux creates it if needed and sets its permissions
+to `0700` on startup. Use an absolute path or a path starting with `~/`.
+An unset or blank value keeps the default `~/.amux`. Changing this variable
+leaves existing data in place. Paths shown under `~/.amux` in these docs
+are relative to the selected directory.
+
+`AMUX_WORKSPACES_ROOT` takes precedence for worktrees only. A repository's
+`.amux/workspaces.json` stays in that repository. To run independent sets of
+tmux sessions, also choose a distinct `AMUX_TMUX_SERVER`.
 
 ## The `ui` section
 
@@ -109,7 +129,8 @@ The rest:
 
 | Variable                  | Meaning                                                                                    |
 |---------------------------|--------------------------------------------------------------------------------------------|
-| `AMUX_WORKSPACES_ROOT`    | Relocate the workspace worktree root (default `~/.amux/workspaces`). The only knob for it — there is no config key. amux re-exports the resolved value under the same name so internal packages see one consistent root. |
+| `AMUX_DATA_DIR`           | [Data directory](#data-directory) for user settings and state (default `~/.amux`). |
+| `AMUX_WORKSPACES_ROOT`    | Relocate worktrees (default `workspaces/` under the data directory). amux re-exports the resolved value under the same name so internal packages see one consistent root. |
 | `AMUX_TMUX_SERVER`        | Same as `ui.tmux_server`.                                                                  |
 | `AMUX_TMUX_CONFIG`        | Same as `ui.tmux_config`.                                                                  |
 | `AMUX_TMUX_SYNC_INTERVAL` | Same as `ui.tmux_sync_interval`.                                                           |
@@ -142,11 +163,8 @@ not know about yet). This section describes that `assistants` config.
 
 ## Where the config lives
 
-amux reads a single user config file at:
-
-```
-~/.amux/config.json
-```
+amux reads `config.json` in the [data directory](#data-directory), by default
+`~/.amux/config.json`.
 
 The file is optional. A missing file, malformed JSON, or a broken `assistants`
 section falls back to the built-in defaults; a valid `assistants` section is

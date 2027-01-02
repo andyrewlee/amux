@@ -75,6 +75,9 @@ func (a *App) saveTranscriptCommand() tea.Cmd {
 	if text == "" {
 		return a.toast.ShowWarning("No transcript to save")
 	}
+	if a.config == nil || a.config.Paths == nil {
+		return a.toast.ShowError("Save transcript: amux paths not initialized")
+	}
 	a.requestOverlayOpen(func() {
 		a.dlg.transcript = text
 		name := "transcript"
@@ -83,9 +86,15 @@ func (a *App) saveTranscriptCommand() tea.Cmd {
 			// so the name is filename-safe as-is.
 			name = a.activeWorkspace.Name
 		}
-		defaultPath := fmt.Sprintf("~/.amux/transcripts/%s-%s.txt",
-			name, time.Now().UTC().Format("20060102-150405"))
-		a.dialog = common.NewInputDialog(DialogSaveTranscript, "Save Transcript", "file path...")
+		filename := fmt.Sprintf("%s-%s.txt", name, time.Now().UTC().Format("20060102-150405"))
+		defaultPath := filepath.Join(a.config.Paths.TranscriptsDir(), filename)
+		// Keep the usual ~/... spelling in the narrow input field.
+		if home, err := os.UserHomeDir(); err == nil {
+			if rel, ok := strings.CutPrefix(defaultPath, filepath.Clean(home)+string(filepath.Separator)); ok {
+				defaultPath = filepath.Join("~", rel)
+			}
+		}
+		a.dialog = common.NewInputDialog(DialogSaveTranscript, "Save Transcript", "file path...").SetInputCharLimit(0)
 		a.dialog.SetInputValidate(func(s string) string {
 			if strings.TrimSpace(s) == "" {
 				return "path cannot be empty"
@@ -99,10 +108,8 @@ func (a *App) saveTranscriptCommand() tea.Cmd {
 	return nil
 }
 
-// browseTranscriptsCommand opens a file picker rooted at ~/.amux/transcripts
-// — the dir saveTranscriptCommand pre-fills — so saved transcripts are
-// reviewable without leaving amux. The chosen file opens in the configured
-// file-viewer tab, which needs a workspace to host its tmux session.
+// browseTranscriptsCommand opens a file picker at the default save directory.
+// The configured file viewer needs a workspace to host its tmux session.
 func (a *App) browseTranscriptsCommand() tea.Cmd {
 	if a.activeWorkspace == nil {
 		return a.requireWorkspaceSelection("open transcript")
@@ -110,7 +117,7 @@ func (a *App) browseTranscriptsCommand() tea.Cmd {
 	if a.config == nil || a.config.Paths == nil {
 		return a.toast.ShowError("Open transcript: amux paths not initialized")
 	}
-	dir := filepath.Join(a.config.Paths.Home, "transcripts")
+	dir := a.config.Paths.TranscriptsDir()
 	entries, err := os.ReadDir(dir)
 	hasFile := false
 	if err == nil {

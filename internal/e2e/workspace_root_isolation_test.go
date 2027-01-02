@@ -8,8 +8,57 @@ import (
 	"time"
 
 	"github.com/andyrewlee/amux/internal/config"
+	"github.com/andyrewlee/amux/internal/data"
 	"github.com/andyrewlee/amux/internal/tmux"
 )
+
+// A custom data directory must cover early startup writes as well as the
+// registry and worktrees. The default location may belong to another program.
+func TestPTYSessionHonorsDataDir(t *testing.T) {
+	skipIfNoGit(t)
+	skipIfNoTmux(t)
+	home := t.TempDir()
+	other := filepath.Join(home, ".amux")
+	if err := os.Mkdir(other, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.Stat(other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(home, "custom data")
+	repo := initRepo(t)
+	if err := data.NewRegistry(filepath.Join(dir, "projects.json")).AddProject(repo); err != nil {
+		t.Fatal(err)
+	}
+	server := fmt.Sprintf("amux-e2e-%d", time.Now().UnixNano())
+	t.Cleanup(func() { killTmuxServer(t, server) })
+	// Clear the fixture's explicit worktree root to exercise the real default.
+	env := append(sessionEnv(home, server), config.DataDirEnvVar+"="+dir, config.WorkspacesRootEnvVar+"=")
+	session, cleanup, err := StartPTYSession(t, PTYOptions{Home: home, Env: env})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(cleanup)
+	waitForUIContains(t, session, filepath.Base(repo), workspaceAgentTimeout)
+	quitApp(t, session)
+	if err := session.WaitForExit(persistenceTimeout); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, path := range []string{"workspaces", "workspaces-metadata", "var/amux-pane-launcher", "logs/amux-*.log"} {
+		if matches, err := filepath.Glob(filepath.Join(dir, path)); err != nil || len(matches) == 0 {
+			t.Errorf("expected %s under %s, got %v (err %v)", path, dir, matches, err)
+		}
+	}
+	entries, err := os.ReadDir(other)
+	if err != nil || len(entries) != 0 {
+		t.Errorf("unexpected changes in ~/.amux: entries=%v, err=%v", entries, err)
+	}
+	if after, err := os.Stat(other); err != nil || after.Mode() != before.Mode() {
+		t.Errorf("unexpected change to ~/.amux permissions: before=%v, after=%v, err=%v", before, after, err)
+	}
+}
 
 // startIsolatedFixture boots amux under the given fixture HOME on a unique
 // tmux server and creates one workspace with the first assistant option. It
